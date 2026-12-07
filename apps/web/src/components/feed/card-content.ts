@@ -11,13 +11,18 @@
  * receipt: the subject plus one line of what's happening or how it ended.
  * History never shows in full collapsed; the expanded card owns it.
  *
- *                 subject  now  context  refs  wait  latest  ready
- *   needs_you        ✓      ✓     ✓       ✓     ✓      ✓       ✓
- *   sending          ✓      ✓     -       -     -      -       -
- *   agent_working    ✓      ✓     -       -     ✓      -       -
- *   snoozed          ✓      ✓     -       -     -      -       -
- *   handled          ✓      ✓     -       -     -      -       -
- *   done             ✓      ✓     -       -     -      -       -
+ *                 subject  now  context  links  overdue  latest  ready
+ *   needs_you        ✓      ✓     ✓        ✓       ✓       ✓       ✓
+ *   sending          ✓      ✓     -        -       -       -       -
+ *   agent_working    ✓      ✓     -        -       ✓       -       -
+ *   snoozed          ✓      ✓     -        -       -       -       -
+ *   handled          ✓      ✓     -        -       -       -       -
+ *   done             ✓      ✓     -        -       -       -       -
+ *
+ * Wait time is noise until it matters: `overdue` is only set once the loop
+ * is past its reply goal (REPLY_GOAL_HOURS, a stand-in for real SLAs).
+ * `links` are written for a person, not a database: "#1851" for one thread,
+ * "3 threads" for a group, "by Ana · open 3d" for a PR.
  *
  * `latest` and `ready` are offered for "needs you"; a variant may still leave
  * them out. Actions are only offered when the machine accepts their event
@@ -38,10 +43,10 @@ import type {
 export interface Disclosure {
   /** What happened so far. */
   context: boolean;
-  /** Thread numbers and issue keys. */
-  refs: boolean;
-  /** How long someone has waited. */
-  wait: boolean;
+  /** Where it lives, in human terms ("3 threads", "by Ana · open 3d"). */
+  links: boolean;
+  /** How long someone has waited, only once past the reply goal. */
+  overdue: boolean;
   /** The last couple of history entries. */
   latest: boolean;
   /** What the Agent prepared (draft preview or why there's none). */
@@ -51,21 +56,21 @@ export interface Disclosure {
 const NONE: Disclosure = {
   context: false,
   latest: false,
+  links: false,
+  overdue: false,
   ready: false,
-  refs: false,
-  wait: false,
 };
 
 export const DISCLOSURE: Record<CardStatus, Disclosure> = {
-  agent_working: { ...NONE, wait: true },
+  agent_working: { ...NONE, overdue: true },
   done: NONE,
   handled: NONE,
   needs_you: {
     context: true,
     latest: true,
+    links: true,
+    overdue: true,
     ready: true,
-    refs: true,
-    wait: true,
   },
   sending: NONE,
   snoozed: NONE,
@@ -100,13 +105,22 @@ export interface CardContent {
   /** How loud the card is: an ask, something in flight, or a receipt. */
   tone: "ask" | "progress" | "receipt";
   context?: string;
-  refs?: string[];
-  wait?: string;
+  links?: string[];
+  /** Set only when past the reply goal. */
+  overdue?: { waited: string; goal: string };
   latest?: HistoryEntry[];
   ready?: Ready;
   /** First non-quiet action is the card's main move. */
   actions: CardAction[];
 }
+
+/** Reply goal per priority, in hours. Stand-in until loops carry real SLAs. */
+export const REPLY_GOAL_HOURS: Record<Priority, number> = {
+  high: 4,
+  low: 72,
+  medium: 24,
+  urgent: 1,
+};
 
 export const PRIORITY_RANK: Record<Priority, number> = {
   high: 1,
@@ -193,21 +207,50 @@ export function cardContent(
   const show = DISCLOSURE[state.status];
   const actions = actionsFor(loop, state).filter((a) => can(state, a.event));
   const { text, tone } = nowFor(loop, state, now);
-  const refs = [
-    ...loop.threads.map((t) => `#${t.shortId}`),
-    ...(loop.issue ? [loop.issue.key] : []),
-  ];
+  const goalHours = REPLY_GOAL_HOURS[loop.priority];
+  const isOverdue = now - loop.waitingSince > goalHours * 3_600_000;
   return {
     actions,
     context: show.context ? loop.context : undefined,
     latest: show.latest ? loop.history.slice(-2) : undefined,
     now: text,
     ready: show.ready ? loop.ready : undefined,
-    refs: show.refs ? refs : undefined,
+    links: show.links ? linksFor(loop, now) : undefined,
+    overdue:
+      show.overdue && isOverdue
+        ? {
+            goal: formatWait(now - goalHours * 3_600_000, now),
+            waited: formatWait(loop.waitingSince, now),
+          }
+        : undefined,
     subject: subjectView(loop),
     tone,
-    wait: show.wait ? formatWait(loop.waitingSince, now) : undefined,
   };
+}
+
+/** Where the loop lives, phrased for a person scanning the feed. */
+function linksFor(loop: FeedLoop, now: number): string[] {
+  const issue = loop.issue ? [loop.issue.key] : [];
+  switch (loop.subject.kind) {
+    case "thread": {
+      return [`#${loop.threads[0]?.shortId}`, ...issue];
+    }
+    case "group": {
+      return [`${loop.threads.length} threads`, ...issue];
+    }
+    case "pr": {
+      const author = loop.subject.author.split(" ")[0];
+      return [
+        `by ${author}`,
+        `open ${formatWait(loop.subject.openedAt, now)}`,
+        ...(loop.issue ? [`fixes ${loop.issue.key}`] : []),
+      ];
+    }
+    default: {
+      const exhaustive: never = loop.subject;
+      return exhaustive;
+    }
+  }
 }
 
 function draftTarget(loop: FeedLoop) {

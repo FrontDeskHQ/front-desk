@@ -20,9 +20,9 @@ To change behavior: edit `machine.ts` (table comment and `TRANSITIONS`), then `c
 
 ## What a card shows: `DISCLOSURE`
 
-Every loop has the same parts (`mock-loops.ts`): **subject** (one thread, a group of threads, a PR), **context** (what happened), **now** (what matters now, per status), **history** (the timeline), **ready** (what the Agent prepared), plus refs, wait and the actions.
+Every loop has the same parts (`mock-loops.ts`): **subject** (one thread, a group of threads, a PR), **context** (what happened), **now** (what matters now, per status), **history** (the timeline), **ready** (what the Agent prepared), plus links, overdue and the actions.
 
-`DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, refs, the latest history and the draft. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. Variants render what `cardContent()` returns and nothing more, so they only compete on layout.
+`DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, links, the latest history and the draft. Wait time shows only once a loop is past its reply goal (`REPLY_GOAL_HOURS`, a stand-in for real SLAs). Links are phrased for people: "#1851" for one thread, "3 threads" for a group, "by Ana · open 3d · fixes ENG-421" for a PR. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. Variants render what `cardContent()` returns and nothing more, so they only compete on layout.
 
 Plural subjects: one customer gets an avatar and a name. A group of threads or a PR gets an icon, and the people become a list of companies. A single avatar never stands in for a group.
 
@@ -40,7 +40,7 @@ Plural subjects: one customer gets an avatar and a name. A group of threads or a
 
 ## Status
 
-- Collapsed view: five "needs you" layouts under comparison (`?variant=ask|story|inbox|latest|draft`, or keys 1-5; default `ask`).
-- Rejected so far: big-number tiles (reads like a metric), a step tracker on the collapsed card (may fit the expanded view), signals-card clones.
+- Collapsed view: five "needs you" layouts, all built on "Story" (`?variant=story|open|byline|gutter|inline`, or keys 1-5; default `story`). The old "Ask" card sets the most height any of them may take.
+- Rejected so far: big-number tiles (reads like a metric), a step tracker on the collapsed card (may fit the expanded view), signals-card clones, always-on wait time (now shown only past the reply goal), raw thread numbers on PR subjects.
 - Expanded view: not designed. `EXPAND` works and renders a placeholder.
 - Sorting: "Needs you" by priority then longest wait; other groups by longest wait.

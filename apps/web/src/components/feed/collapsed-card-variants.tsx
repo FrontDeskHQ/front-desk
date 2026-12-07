@@ -5,53 +5,70 @@
  * These variants only decide HOW. They share two things:
  *
  * - `QuietRow`: every status that isn't asking you for anything
- *   (agent_working, snoozed, handled, done) renders as one quiet line:
- *   subject + what's happening or how it ended. Same in every variant, so the
- *   comparison is about the card that asks for a decision.
+ *   (agent_working, snoozed, handled, done) renders as one quiet line.
  * - `SubjectMark`: the card's face. One customer → their avatar. Several
  *   threads → a stack icon. A PR → the PR icon. A single avatar never stands
  *   in for a group.
  *
- * The five "needs you" layouts:
- *   ask     What matters now leads, context under it.
- *   story   Context then ask as one paragraph, subject in a footer line.
- *   inbox   Dense two-line rows. Drops context to test if it's needed.
- *   latest  The last two history entries stand in for prose context.
- *   draft   What the Agent prepared is shown, not described.
+ * Batch 4: all five build on "Story" (what happened + the ask as one
+ * paragraph). The density ceiling is the old "Ask" card: no variant is
+ * taller than that. Three are cardless.
+ *
+ *   story   Bordered card: paragraph, then a footer line with the subject.
+ *   open    Cardless Story: same anatomy, rows split by dividers.
+ *   byline  Cardless: subject as a byline above the paragraph.
+ *   gutter  Cardless: subject mark in a left gutter, no dividers, just space.
+ *   inline  Cardless: the main action ends the paragraph as a link.
  */
 
 import { Avatar } from "@workspace/ui/components/avatar";
 import { ActionButton } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { AlarmClock, GitPullRequest, Layers, X } from "lucide-react";
+import {
+  AlarmClock,
+  ArrowRight,
+  GitPullRequest,
+  Layers,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { cardContent, formatWait } from "./card-content";
+import { cardContent } from "./card-content";
 import type { CardAction, CardContent, SubjectView } from "./card-content";
 import type { CardEvent, CardState, CardStatus } from "./machine";
 import type { FeedLoop } from "./mock-loops";
 
 export const COLLAPSED_VARIANTS = [
-  { hint: "What matters now leads, context under it", id: "ask", label: "Ask" },
-  { hint: "Context then ask as one paragraph", id: "story", label: "Story" },
-  { hint: "Dense rows, no context", id: "inbox", label: "Inbox" },
+  { hint: "Bordered card, subject in the footer", id: "story", label: "Story" },
+  { hint: "Cardless, divided rows", id: "open", label: "Open" },
   {
-    hint: "Last two history entries instead of context",
-    id: "latest",
-    label: "Latest",
+    hint: "Cardless, subject as a byline on top",
+    id: "byline",
+    label: "Byline",
   },
-  { hint: "Shows the prepared draft", id: "draft", label: "Draft" },
+  {
+    hint: "Cardless, mark in a gutter, no dividers",
+    id: "gutter",
+    label: "Gutter",
+  },
+  {
+    hint: "Cardless, action ends the paragraph",
+    id: "inline",
+    label: "Inline",
+  },
 ] as const;
 
 export type CollapsedVariantId = (typeof COLLAPSED_VARIANTS)[number]["id"];
 
+export type Arrangement = "stack" | "divided" | "spaced";
+
 /** How the list lays out "needs you" cards for a variant. Read by feed-list.tsx. */
-export const VARIANT_STACK: Record<CollapsedVariantId, "stack" | "divided"> = {
-  ask: "stack",
-  draft: "stack",
-  inbox: "divided",
-  latest: "stack",
+export const VARIANT_STACK: Record<CollapsedVariantId, Arrangement> = {
+  byline: "divided",
+  gutter: "spaced",
+  inline: "divided",
+  open: "divided",
   story: "stack",
 };
 
@@ -148,7 +165,7 @@ function SelectableShell({
 /** One customer → avatar. Several threads → stack icon. PR → PR icon. */
 function SubjectMark({
   subject,
-  size = "lg",
+  size = "md",
 }: {
   subject: SubjectView;
   size?: "md" | "lg";
@@ -170,41 +187,79 @@ function SubjectMark({
   );
 }
 
-/** Title + who, stacked. The subject's identity line. */
-function SubjectHeader({
-  subject,
-  trailing,
+/** "SSO login fails · Priya Nair · Lumen Health · #1851". One muted line. */
+function SubjectLine({
+  content,
+  withMark = true,
+  className,
 }: {
-  subject: SubjectView;
-  trailing?: ReactNode;
+  content: CardContent;
+  withMark?: boolean;
+  className?: string;
 }) {
+  const { subject, links } = content;
   return (
-    <div className="flex items-center gap-2">
-      <SubjectMark subject={subject} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm text-foreground-primary">
-          {subject.title}{" "}
-          <span className="tabular-nums text-foreground-secondary">
-            {subject.ref}
+    <div
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 text-xs text-foreground-secondary",
+        className
+      )}
+    >
+      {withMark && <SubjectMark subject={subject} />}
+      <span className="truncate">
+        <span className="text-foreground-primary">{subject.title}</span>
+        {" · "}
+        {subject.who}
+        {links && links.length > 0 && (
+          <span className="text-foreground-tertiary">
+            {" "}
+            · {links.join(" · ")}
           </span>
-        </span>
-        <span className="truncate text-xs text-foreground-secondary">
-          {subject.who}
-        </span>
-      </div>
-      {trailing}
+        )}
+      </span>
     </div>
   );
 }
 
-function Wait({ content }: { content: CardContent }) {
-  if (!content.wait) {
+/** Only rendered past the reply goal. Otherwise wait time is noise. */
+function Overdue({ content }: { content: CardContent }) {
+  if (!content.overdue) {
     return null;
   }
   return (
-    <span className="shrink-0 text-xs tabular-nums text-foreground-secondary">
-      waiting {content.wait}
+    <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-foreground-primary">
+      <span className="size-1.5 rounded-full bg-destructive" />
+      Waiting {content.overdue.waited} · goal {content.overdue.goal}
     </span>
+  );
+}
+
+/** What happened (muted) + what matters now (primary), as one paragraph. */
+function Story({
+  content,
+  className,
+  children,
+}: {
+  content: CardContent;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <p className={cn("text-sm", className)}>
+      {content.context && (
+        <span className="text-foreground-secondary">{content.context} </span>
+      )}
+      <span
+        className={
+          content.tone === "receipt"
+            ? "text-foreground-secondary"
+            : "text-foreground-primary"
+        }
+      >
+        {content.now}
+      </span>
+      {children}
+    </p>
   );
 }
 
@@ -216,8 +271,12 @@ function isIconAction(action: CardAction) {
   return action.id === "snooze" || action.id === "not-needed";
 }
 
-/** Snooze + Not needed (icons, on hover), then the main move. */
-function Actions({
+function mainActions(content: CardContent) {
+  return content.actions.filter((a) => !isIconAction(a));
+}
+
+/** Snooze + Not needed as ghost icons, revealed on hover. */
+function HoverIcons({
   content,
   onEvent,
 }: {
@@ -226,32 +285,44 @@ function Actions({
 }) {
   const snooze = content.actions.find((a) => a.id === "snooze");
   const notNeeded = content.actions.find((a) => a.id === "not-needed");
-  const main = content.actions.filter((a) => !isIconAction(a));
+  return (
+    <div className="flex opacity-0 transition-opacity group-hover/card:opacity-100">
+      {snooze && (
+        <ActionButton
+          size="sm"
+          variant="ghost"
+          tooltip="Snooze until tomorrow 9am"
+          onClick={fire(onEvent, snooze)}
+        >
+          <AlarmClock className="size-3.5" />
+        </ActionButton>
+      )}
+      {notNeeded && (
+        <ActionButton
+          size="sm"
+          variant="ghost"
+          tooltip="Not needed"
+          onClick={fire(onEvent, notNeeded)}
+        >
+          <X className="size-3.5" />
+        </ActionButton>
+      )}
+    </div>
+  );
+}
+
+/** Hover icons, then the main move as a button. */
+function Actions({
+  content,
+  onEvent,
+}: {
+  content: CardContent;
+  onEvent: (e: CardEvent) => void;
+}) {
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <div className="flex opacity-0 transition-opacity group-hover/card:opacity-100">
-        {snooze && (
-          <ActionButton
-            size="sm"
-            variant="ghost"
-            tooltip="Snooze until tomorrow 9am"
-            onClick={fire(onEvent, snooze)}
-          >
-            <AlarmClock className="size-3.5" />
-          </ActionButton>
-        )}
-        {notNeeded && (
-          <ActionButton
-            size="sm"
-            variant="ghost"
-            tooltip="Not needed"
-            onClick={fire(onEvent, notNeeded)}
-          >
-            <X className="size-3.5" />
-          </ActionButton>
-        )}
-      </div>
-      {main.map((action) => (
+      <HoverIcons content={content} onEvent={onEvent} />
+      {mainActions(content).map((action) => (
         <ActionButton
           key={action.id}
           size="sm"
@@ -269,31 +340,6 @@ function Actions({
   );
 }
 
-function NowLine({
-  content,
-  className,
-}: {
-  content: CardContent;
-  className?: string;
-}) {
-  return (
-    <p
-      className={cn(
-        "text-sm",
-        content.tone === "receipt"
-          ? "text-foreground-secondary"
-          : "text-foreground-primary",
-        className
-      )}
-    >
-      {content.now}
-    </p>
-  );
-}
-
-const CARD =
-  "group/card flex flex-col rounded-md border bg-background-tertiary";
-
 // ---------------------------------------------------------------------------
 // Quiet row — every status that isn't asking for a decision
 // ---------------------------------------------------------------------------
@@ -301,14 +347,14 @@ const CARD =
 function QuietRow({ content, onEvent }: VariantProps) {
   return (
     <div className="group/card flex min-h-10 items-center gap-2 px-1 py-1.5 text-sm">
-      <SubjectMark subject={content.subject} size="md" />
+      <SubjectMark subject={content.subject} />
       <span className="max-w-[40%] shrink-0 truncate text-foreground-primary">
         {content.subject.title}
       </span>
       <span className="min-w-0 flex-1 truncate text-foreground-secondary">
         {content.now}
       </span>
-      <Wait content={content} />
+      <Overdue content={content} />
       <div className="opacity-0 transition-opacity group-hover/card:opacity-100">
         <Actions content={content} onEvent={onEvent} />
       </div>
@@ -317,62 +363,16 @@ function QuietRow({ content, onEvent }: VariantProps) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Ask — what matters now leads, context under it
-// ---------------------------------------------------------------------------
-
-function AskVariant({ content, onEvent }: VariantProps) {
-  return (
-    <div className={cn(CARD, "gap-3 p-3")}>
-      <SubjectHeader
-        subject={content.subject}
-        trailing={<Wait content={content} />}
-      />
-      <div className="flex flex-col gap-1">
-        <NowLine content={content} />
-        {content.context && (
-          <p className="text-sm text-foreground-secondary">{content.context}</p>
-        )}
-      </div>
-      <div className="flex justify-end">
-        <Actions content={content} onEvent={onEvent} />
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 2. Story — context and ask as one paragraph, subject in the footer
+// 1. Story — bordered card, subject in the footer
 // ---------------------------------------------------------------------------
 
 function StoryVariant({ content, onEvent }: VariantProps) {
   return (
-    <div className={CARD}>
-      <p className="p-3 text-sm">
-        {content.context && (
-          <span className="text-foreground-secondary">{content.context} </span>
-        )}
-        <span
-          className={
-            content.tone === "receipt"
-              ? "text-foreground-secondary"
-              : "text-foreground-primary"
-          }
-        >
-          {content.now}
-        </span>
-      </p>
-      <div className="flex items-center gap-2 border-t px-3 py-2">
-        <SubjectMark subject={content.subject} size="md" />
-        <span className="min-w-0 truncate text-xs text-foreground-secondary">
-          {content.subject.title} · {content.subject.who}
-        </span>
-        {content.refs && (
-          <span className="shrink-0 text-xs tabular-nums text-foreground-tertiary">
-            {content.refs.join(" ")}
-          </span>
-        )}
-        <span className="ml-auto" />
-        <Wait content={content} />
+    <div className="group/card flex flex-col rounded-md border bg-background-tertiary">
+      <Story content={content} className="p-3" />
+      <div className="flex items-center gap-3 border-t px-3 py-2">
+        <SubjectLine content={content} className="flex-1" />
+        <Overdue content={content} />
         <Actions content={content} onEvent={onEvent} />
       </div>
     </div>
@@ -380,62 +380,16 @@ function StoryVariant({ content, onEvent }: VariantProps) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Inbox — dense rows, no context
+// 2. Open — cardless Story
 // ---------------------------------------------------------------------------
 
-function InboxVariant({ content, onEvent }: VariantProps) {
+function OpenVariant({ content, onEvent }: VariantProps) {
   return (
-    <div className="group/card flex items-center gap-3 px-1 py-3">
-      <SubjectMark subject={content.subject} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm text-foreground-primary">
-          {content.subject.title}
-          <span className="text-foreground-secondary">
-            {" "}
-            · {content.subject.who}
-          </span>
-        </span>
-        <span className="truncate text-sm text-foreground-secondary">
-          {content.now}
-        </span>
-      </div>
-      <Wait content={content} />
-      <Actions content={content} onEvent={onEvent} />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 4. Latest — the last history entries instead of prose context
-// ---------------------------------------------------------------------------
-
-function LatestVariant({ content, onEvent }: VariantProps) {
-  return (
-    <div className={cn(CARD, "gap-3 p-3")}>
-      <SubjectHeader
-        subject={content.subject}
-        trailing={<Wait content={content} />}
-      />
-      {content.latest && (
-        <ol className="flex flex-col gap-1 border-l pl-3 ml-3">
-          {content.latest.map((entry) => (
-            <li
-              key={`${entry.at}-${entry.text}`}
-              className="flex min-w-0 items-baseline gap-2 text-xs"
-            >
-              <span className="w-8 shrink-0 tabular-nums text-foreground-tertiary">
-                {formatWait(entry.at)}
-              </span>
-              <span className="truncate text-foreground-secondary">
-                <span className="text-foreground-primary">{entry.actor}</span>{" "}
-                {entry.text}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+    <div className="group/card flex flex-col gap-2 px-1 py-4">
+      <Story content={content} />
       <div className="flex items-center gap-3">
-        <NowLine content={content} className="min-w-0 flex-1" />
+        <SubjectLine content={content} className="flex-1" />
+        <Overdue content={content} />
         <Actions content={content} onEvent={onEvent} />
       </div>
     </div>
@@ -443,35 +397,72 @@ function LatestVariant({ content, onEvent }: VariantProps) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Draft — show what the Agent prepared
+// 3. Byline — subject on top, paragraph and action below
 // ---------------------------------------------------------------------------
 
-function DraftVariant({ content, onEvent }: VariantProps) {
-  const { ready } = content;
+function BylineVariant({ content, onEvent }: VariantProps) {
   return (
-    <div className={cn(CARD, "gap-3 p-3")}>
-      <SubjectHeader
-        subject={content.subject}
-        trailing={<Wait content={content} />}
-      />
-      <NowLine content={content} />
-      {ready?.kind === "draft" && (
-        <div className="flex flex-col gap-1 rounded-sm bg-background-secondary px-3 py-2">
-          <span className="text-xs text-foreground-secondary">
-            {ready.count ? `${ready.count} drafts · ` : ""}To {ready.to}
-          </span>
-          <p className="line-clamp-2 text-sm text-foreground-secondary">
-            {ready.preview}
-          </p>
-        </div>
-      )}
-      {ready?.kind === "nothing" && (
-        <div className="rounded-sm border border-dashed px-3 py-2 text-xs text-foreground-secondary">
-          Nothing drafted. {ready.reason}.
-        </div>
-      )}
-      <div className="flex justify-end">
+    <div className="group/card flex flex-col gap-1.5 px-1 py-4">
+      <div className="flex items-center gap-3">
+        <SubjectLine content={content} className="flex-1" />
+        <Overdue content={content} />
+      </div>
+      <div className="flex items-end gap-6">
+        <Story content={content} className="flex-1" />
         <Actions content={content} onEvent={onEvent} />
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Gutter — mark in a left gutter, separated by space only
+// ---------------------------------------------------------------------------
+
+function GutterVariant({ content, onEvent }: VariantProps) {
+  return (
+    <div className="group/card flex gap-3 px-1">
+      <div className="pt-0.5">
+        <SubjectMark subject={content.subject} size="lg" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <SubjectLine content={content} withMark={false} />
+        <Story content={content} />
+        <div className="flex min-h-6 items-center justify-end gap-3">
+          <Overdue content={content} />
+          <span className="flex-1" />
+          <Actions content={content} onEvent={onEvent} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5. Inline — the main action closes the paragraph
+// ---------------------------------------------------------------------------
+
+function InlineVariant({ content, onEvent }: VariantProps) {
+  const main = mainActions(content);
+  return (
+    <div className="group/card flex flex-col gap-2 px-1 py-4">
+      <Story content={content}>
+        {main.map((action) => (
+          <button
+            key={action.id}
+            type="button"
+            onClick={fire(onEvent, action)}
+            className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-brand hover:underline underline-offset-4"
+          >
+            {action.label}
+            <ArrowRight className="size-3.5" />
+          </button>
+        ))}
+      </Story>
+      <div className="flex items-center gap-3">
+        <SubjectLine content={content} className="flex-1" />
+        <Overdue content={content} />
+        <HoverIcons content={content} onEvent={onEvent} />
       </div>
     </div>
   );
@@ -481,9 +472,9 @@ const VARIANT_COMPONENTS: Record<
   CollapsedVariantId,
   React.ComponentType<VariantProps>
 > = {
-  ask: AskVariant,
-  draft: DraftVariant,
-  inbox: InboxVariant,
-  latest: LatestVariant,
+  byline: BylineVariant,
+  gutter: GutterVariant,
+  inline: InlineVariant,
+  open: OpenVariant,
   story: StoryVariant,
 };

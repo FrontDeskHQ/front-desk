@@ -19,7 +19,10 @@ import { Greeting } from "~/components/signals/greeting";
 
 import { PRIORITY_RANK } from "./card-content";
 import { FeedCard, VARIANT_STACK } from "./collapsed-card-variants";
-import type { CollapsedVariantId } from "./collapsed-card-variants";
+import type {
+  Arrangement,
+  CollapsedVariantId,
+} from "./collapsed-card-variants";
 import { FEED_GROUPS, groupFor } from "./machine";
 import type { CardEvent, CardState, FeedGroupId } from "./machine";
 import type { FeedLoop } from "./mock-loops";
@@ -28,6 +31,12 @@ import type { FeedLoop } from "./mock-loops";
 const EASE_OUT_CUBIC = [0.215, 0.61, 0.355, 1] as const;
 const EASE_IN_OUT_CUBIC = [0.645, 0.045, 0.355, 1] as const;
 const ENTER_S = 0.2;
+
+const ARRANGEMENT_CLASS: Record<Arrangement, string> = {
+  divided: "divide-y",
+  spaced: "gap-8",
+  stack: "gap-3",
+};
 const EXIT_S = 0.16;
 
 interface Props {
@@ -136,7 +145,7 @@ function CardStack({
   onSelect,
   onEvent,
   arrangement,
-}: Props & { items: FeedLoop[]; arrangement: "stack" | "divided" }) {
+}: Props & { items: FeedLoop[]; arrangement: Arrangement }) {
   const reduce = useReducedMotion();
   const enter = reduce
     ? { duration: 0 }
@@ -149,12 +158,7 @@ function CardStack({
     : { duration: ENTER_S, ease: EASE_IN_OUT_CUBIC };
 
   return (
-    <div
-      className={cn(
-        "flex flex-col",
-        arrangement === "stack" ? "gap-3" : "divide-y"
-      )}
-    >
+    <div className={cn("flex flex-col", ARRANGEMENT_CLASS[arrangement])}>
       <AnimatePresence initial={false} mode="popLayout">
         {items.map((loop) => {
           const card = cards[loop.id];

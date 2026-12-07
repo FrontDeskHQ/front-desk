@@ -53,7 +53,13 @@ export interface IssueRef {
 export type Subject =
   | { kind: "thread" }
   | { kind: "group"; title: string }
-  | { kind: "pr"; number: number; title: string };
+  | {
+      kind: "pr";
+      number: number;
+      title: string;
+      author: string;
+      openedAt: number;
+    };
 
 export interface HistoryEntry {
   at: number;
@@ -227,7 +233,13 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hey Ana, Mosaic and Tandem are asking about the Slack duplicates. Can #874 get a review this week?",
       to: "Ana (engineer)",
     },
-    subject: { kind: "pr", number: 874, title: "Dedupe Slack sync messages" },
+    subject: {
+      author: "Ana Ruiz",
+      kind: "pr",
+      number: 874,
+      openedAt: hrs(74),
+      title: "Dedupe Slack sync messages",
+    },
     threads: [
       {
         customer: { company: "Mosaic", name: "Kai Moreno" },
