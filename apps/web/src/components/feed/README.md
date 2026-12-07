@@ -26,12 +26,12 @@ To change behavior: edit `machine.ts` (table comment and `nextStatus`), then `ca
 | `mock-loops.ts` | Mocked loop content and each loop's initial state. |
 | `use-feed.ts` | Runs the machine for every card, the event log, and timers. |
 | `card-content.ts` | (loop × state) → headline, note, allowed actions. Shared by all variants. |
-| `collapsed-card-variants.tsx` | The five collapsed-card layouts behind one `FeedCard`. |
-| `feed-list.tsx` | Grouping, sort order, folding. |
-| `machine-controls.tsx` | Dev panel: variant switcher, events, jump-to-status, log. |
+| `collapsed-card-variants.tsx` | The five collapsed-card layouts behind one `FeedCard`. Built on the signals `ActionRow` and `ReplyDraftChrome`, so they share the app's card language. |
+| `feed-list.tsx` | Signals-style layout: greeting, "needs you" count, then grouping, sort order, folding. |
+| `machine-controls.tsx` | Dev panel: variant switcher, events, jump-to-status, log. Toggled by the "State machine" button in the page header. |
 
 ## Status
 
-- Collapsed view: five variants under comparison (`?variant=line|who|ready|clock|verb`, or keys 1-5).
+- Collapsed view: five variants under comparison (`?variant=row|compact|signal|draft|loop`, or keys 1-5; default `signal`).
 - Expanded view: not designed. `EXPAND` works and renders a placeholder.
 - Sorting: "Needs you" by priority then longest wait; other groups by longest wait.

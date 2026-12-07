@@ -1,38 +1,54 @@
 /**
  * Five layouts for the COLLAPSED feed card. Prototype: pick one, delete the rest.
  *
- * All five render the same `CardContent` (card-content.ts) and send events
- * through the same `onEvent`, so they differ only in what they put first.
+ * Built from the app's own pieces so they read like the rest of FrontDesk:
+ * the signals `ActionRow` card shell, `TreeJoin` guides, thread refs (avatar,
+ * title, #id), `ActionButton`, the shared indicators, `formatRelativeTime`,
+ * and the reply-draft chrome. All five render the same `CardContent`
+ * (card-content.ts) and send events through the same `onEvent`, so they
+ * differ only in layout and in how much they show collapsed.
  *
- *   line    One row. Priority, sentence, wait, one button. Densest.
- *   who     Who's waiting leads (avatars, name, company, wait), sentence below.
- *   ready   Sentence, then a peek at what the Agent prepared (the draft).
- *   clock   Wait time is the big left column; urgency by how long.
- *   verb    (unasked) The primary action is the title; the sentence explains it.
+ *   row      Thread-list row: same anatomy as /threads, the sentence replaces
+ *            the last-message line. Densest.
+ *   compact  ActionRow header only. Primary action sits on the thread line.
+ *   signal   Full ActionRow: header, tree-joined sentence, footer actions.
+ *   draft    ActionRow plus a one-line peek at the reply draft.
+ *   loop     (unasked) Sentence leads, and the threads the loop spans hang
+ *            under it as a tree. The one shape a one-thread signal can't show.
  */
 
+import type { UrgencyTier } from "@workspace/schemas/signals";
 import { Avatar } from "@workspace/ui/components/avatar";
-import { Button } from "@workspace/ui/components/button";
-import { cn } from "@workspace/ui/lib/utils";
+import { ActionButton } from "@workspace/ui/components/button";
 import {
-  ArrowUpRight,
-  CornerDownLeft,
-  MessageCircle,
-  PackageCheck,
-} from "lucide-react";
+  PriorityIndicator,
+  StatusIndicator,
+} from "@workspace/ui/components/indicator";
+import {
+  TREE_ROW_GAP_PX,
+  treeContentClassName,
+  TreeJoin,
+  treeRowClassName,
+} from "@workspace/ui/components/tree";
+import { cn, formatRelativeTime } from "@workspace/ui/lib/utils";
+import { AlarmClock, CircleDashed, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
-import { cardContent, KIND_LABEL } from "./card-content";
+import { ActionRow } from "~/components/signals/action-row/action-row";
+import { ReplyDraftChrome } from "~/components/signals/action-row/signal-reply-draft-editor";
+
+import { cardContent } from "./card-content";
 import type { CardAction, CardContent } from "./card-content";
 import type { CardEvent, CardState } from "./machine";
-import type { FeedLoop, LoopKind, Priority } from "./mock-loops";
+import type { FeedLoop, Priority, ThreadRef } from "./mock-loops";
 
 export const COLLAPSED_VARIANTS = [
-  { id: "line", label: "Line", hint: "One row, densest" },
-  { id: "who", label: "Who's waiting", hint: "Person leads" },
-  { id: "ready", label: "What's ready", hint: "Draft peek" },
-  { id: "clock", label: "Clock", hint: "Wait time leads" },
-  { id: "verb", label: "Verb first", hint: "Unasked: action is the title" },
+  { hint: "Thread-list row, densest", id: "row", label: "Row" },
+  { hint: "Card header only", id: "compact", label: "Compact" },
+  { hint: "Header, sentence, footer actions", id: "signal", label: "Signal" },
+  { hint: "Signal plus a draft peek", id: "draft", label: "Draft" },
+  { hint: "Unasked: threads hang under the loop", id: "loop", label: "Loop" },
 ] as const;
 
 export type CollapsedVariantId = (typeof COLLAPSED_VARIANTS)[number]["id"];
@@ -45,6 +61,8 @@ export interface FeedCardProps {
   onSelect: () => void;
 }
 
+type VariantProps = FeedCardProps & { content: CardContent };
+
 export function FeedCard({
   variant,
   ...props
@@ -52,22 +70,20 @@ export function FeedCard({
   const content = useCardContent(props.loop, props.state);
   const Variant = VARIANT_COMPONENTS[variant];
   return (
-    <CardShell {...props} isActionable={content.isActionable}>
+    <SelectableShell selected={props.selected} onSelect={props.onSelect}>
       <Variant {...props} content={content} />
       {props.state.view === "expanded" && (
-        <div className="mt-3 rounded-md border border-dashed px-3 py-6 text-center text-xs text-foreground-tertiary">
-          Expanded view isn't designed yet. Send COLLAPSE from the controls.
+        <div className="mt-2 rounded-md border border-dashed px-3 py-4 text-center text-xs text-foreground-secondary">
+          Expanded view isn't designed yet
         </div>
       )}
-    </CardShell>
+    </SelectableShell>
   );
 }
 
 // ---------------------------------------------------------------------------
 // Shared pieces
 // ---------------------------------------------------------------------------
-
-type VariantProps = FeedCardProps & { content: CardContent };
 
 /** Re-renders every 250ms while sending, so the undo countdown ticks. */
 function useCardContent(loop: FeedLoop, state: CardState): CardContent {
@@ -82,93 +98,113 @@ function useCardContent(loop: FeedLoop, state: CardState): CardContent {
   return cardContent(loop, state, now);
 }
 
-function CardShell({
+/**
+ * Click-to-select for the dev controls. A whole-card button sits under the
+ * content; only the content's own buttons take clicks. The selection ring is
+ * a dev affordance, not part of the design.
+ */
+function SelectableShell({
   selected,
   onSelect,
-  isActionable,
   children,
-}: Pick<FeedCardProps, "selected" | "onSelect"> & {
-  isActionable: boolean;
-  children: React.ReactNode;
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  children: ReactNode;
 }) {
   return (
     <div
       className={cn(
-        "group/card relative rounded-lg border bg-background-primary px-3 py-2.5 text-left transition-colors",
-        "hover:bg-background-secondary has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-ring/50",
-        !isActionable && "bg-transparent",
-        selected && "ring-2 ring-brand/60"
+        "relative rounded-md outline-offset-2",
+        selected &&
+          "outline outline-1 outline-dashed outline-foreground-tertiary"
       )}
     >
-      {/* Whole-card hit area that selects the card for the dev controls. The
-          content sits above it and only its own buttons take clicks. */}
       <button
         type="button"
         aria-label="Select card"
         onClick={onSelect}
-        className="absolute inset-0 rounded-lg outline-none"
+        className="absolute inset-0 rounded-md outline-none"
       />
-      <div className="pointer-events-none relative [&_button]:pointer-events-auto">
+      <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
         {children}
       </div>
     </div>
   );
 }
 
-const KIND_ICON: Record<
-  LoopKind,
-  React.ComponentType<{ className?: string }>
-> = {
-  customer_waiting: MessageCircle,
-  escalation: ArrowUpRight,
-  fix_shipped: PackageCheck,
+const PRIORITY_NUMBER: Record<Priority, number> = {
+  high: 3,
+  low: 1,
+  medium: 2,
+  urgent: 3,
 };
 
-function KindIcon({ kind, className }: { kind: LoopKind; className?: string }) {
-  const Icon = KIND_ICON[kind];
+const PRIORITY_TIER: Record<Priority, UrgencyTier> = {
+  high: "orange",
+  low: "yellow",
+  medium: "yellow",
+  urgent: "red",
+};
+
+/** Open for live loops, resolved once closed. Mirrors the thread's status. */
+function threadStatus(state: CardState): number {
+  return state.status === "handled" || state.status === "done" ? 2 : 0;
+}
+
+function ThreadRefInline({ thread }: { thread: ThreadRef }) {
   return (
-    <Icon className={cn("size-3.5 text-foreground-tertiary", className)} />
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm">
+      <Avatar variant="user" size="md" fallback={thread.customer.name} />
+      <span className="truncate text-foreground-primary">{thread.title}</span>
+      <span className="shrink-0 tabular-nums text-foreground-secondary">
+        #{thread.shortId}
+      </span>
+    </span>
   );
 }
 
-const PRIORITY_CLASS: Record<Priority, string> = {
-  high: "bg-orange-500",
-  low: "border border-foreground-tertiary bg-transparent",
-  medium: "bg-foreground-tertiary",
-  urgent: "bg-red-500",
-};
+function firstThread(loop: FeedLoop): ThreadRef {
+  const thread = loop.threads[0];
+  if (!thread) {
+    throw new Error(`Loop ${loop.id} has no threads`);
+  }
+  return thread;
+}
 
-function PriorityDot({ priority }: { priority: Priority }) {
+/** "+2 threads" when a loop spans more than one of your threads. */
+function MoreThreads({ loop }: { loop: FeedLoop }) {
+  const more = loop.threads.length - 1;
+  if (more <= 0) {
+    return null;
+  }
   return (
-    <span
-      title={`Priority: ${priority}`}
-      className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        PRIORITY_CLASS[priority]
-      )}
-    />
+    <ActionRow.Meta>
+      +{more} {more === 1 ? "thread" : "threads"}
+    </ActionRow.Meta>
   );
 }
 
-function Note({
-  content,
-  className,
-}: {
-  content: CardContent;
-  className?: string;
-}) {
+function Time({ loop }: { loop: FeedLoop }) {
+  return (
+    <ActionRow.Meta>
+      {formatRelativeTime(new Date(loop.waitingSince))}
+    </ActionRow.Meta>
+  );
+}
+
+/** The status line (sending in 4s, snoozed until…, you sent it…). */
+function Note({ content }: { content: CardContent }) {
   if (!content.note) {
     return null;
   }
   return (
     <span
       className={cn(
-        "text-xs",
-        content.note.tone === "progress" && "text-brand",
-        content.note.tone === "success" &&
-          "text-emerald-600 dark:text-emerald-500",
-        content.note.tone === "muted" && "text-foreground-tertiary",
-        className
+        "mr-auto text-xs",
+        content.note.tone === "progress"
+          ? "text-foreground-primary"
+          : "text-foreground-secondary"
       )}
     >
       {content.note.text}
@@ -176,263 +212,342 @@ function Note({
   );
 }
 
-function Actions({
-  actions,
-  onEvent,
-  className,
-}: {
-  actions: CardAction[];
-  onEvent: (e: CardEvent) => void;
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex shrink-0 items-center gap-1", className)}>
-      {actions.map((action) => (
-        <Button
-          key={action.id}
-          size="sm"
-          variant={action.emphasis === "primary" ? "primary" : "ghost"}
-          className={cn(
-            action.emphasis === "quiet" &&
-              "text-foreground-secondary opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100"
-          )}
-          onClick={(e) => {
-            e.stopPropagation();
-            onEvent(action.event);
-          }}
-        >
-          {action.label}
-        </Button>
-      ))}
-    </div>
-  );
+function fire(onEvent: (e: CardEvent) => void, action: CardAction) {
+  return () => onEvent(action.event);
 }
 
-function Headline({
+/** Footer buttons: quiet actions as secondary, the primary as primary. */
+function FooterButtons({
   content,
-  className,
+  onEvent,
 }: {
   content: CardContent;
-  className?: string;
+  onEvent: (e: CardEvent) => void;
 }) {
   return (
-    <p
-      className={cn(
-        "text-sm",
-        content.isActionable
-          ? "text-foreground-primary"
-          : "text-foreground-secondary",
-        className
-      )}
-    >
-      {content.headline}
-    </p>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 1. Line — one row
-// ---------------------------------------------------------------------------
-
-function LineVariant({ loop, content, onEvent }: VariantProps) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <PriorityDot priority={loop.priority} />
-      <KindIcon kind={loop.kind} />
-      <div className="min-w-0 flex-1">
-        <Headline content={content} className="truncate" />
-        {content.note && <Note content={content} className="block truncate" />}
-      </div>
-      {content.wait && (
-        <span className="shrink-0 text-xs tabular-nums text-foreground-tertiary">
-          {content.wait}
-        </span>
-      )}
-      <Actions actions={content.actions} onEvent={onEvent} />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 2. Who's waiting — person leads
-// ---------------------------------------------------------------------------
-
-function WhoVariant({ loop, content, onEvent }: VariantProps) {
-  const customers = loop.threads.map((t) => t.customer);
-  const first = customers[0] ?? loop.waitingOn;
-  const others = customers.length - 1;
-  return (
-    <div className="flex items-start gap-3">
-      <div className="flex shrink-0 -space-x-1.5 pt-0.5">
-        {customers.slice(0, 3).map((c) => (
-          <Avatar
-            key={c.name}
-            size="lg"
-            variant="user"
-            fallback={c.name}
-            className="ring-2 ring-background-primary"
-          />
-        ))}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-xs text-foreground-secondary">
-          <span className="font-medium text-foreground-primary">
-            {others > 0 ? `${first.company} +${others}` : first.name}
-          </span>
-          {others === 0 && first.company && <span>· {first.company}</span>}
-          {content.wait && <span>· waiting {content.wait}</span>}
-          <PriorityDot priority={loop.priority} />
-        </div>
-        <Headline content={content} className="mt-0.5" />
-        <Note content={content} className="mt-0.5 block" />
-      </div>
-      <Actions
-        actions={content.actions}
-        onEvent={onEvent}
-        className="self-center"
-      />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 3. What's ready — draft peek
-// ---------------------------------------------------------------------------
-
-function ReadyVariant({ loop, content, onEvent }: VariantProps) {
-  const showReady = content.isActionable;
-  return (
-    <div className="flex items-start gap-3">
-      <div className="flex shrink-0 items-center gap-1.5 pt-1">
-        <PriorityDot priority={loop.priority} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <Headline content={content} />
-        {showReady && loop.ready.kind === "draft" && (
-          <div className="mt-1.5 flex min-w-0 items-start gap-1.5 border-l-2 border-brand/40 pl-2 text-xs text-foreground-secondary">
-            <span className="shrink-0 font-medium">
-              {loop.ready.count
-                ? `${loop.ready.count} drafts`
-                : `To ${loop.ready.to}`}
-            </span>
-            <span className="truncate italic">“{loop.ready.preview}”</span>
-          </div>
-        )}
-        {showReady && loop.ready.kind === "nothing" && (
-          <div className="mt-1.5 border-l-2 border-amber-500/50 pl-2 text-xs text-foreground-secondary">
-            Nothing drafted: {loop.ready.reason}
-          </div>
-        )}
-        <Note content={content} className="mt-1 block" />
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        {content.wait && (
-          <span className="text-xs tabular-nums text-foreground-tertiary">
-            {content.wait}
-          </span>
-        )}
-        <Actions actions={content.actions} onEvent={onEvent} />
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 4. Clock — wait time leads
-// ---------------------------------------------------------------------------
-
-function clockTone(since: number): string {
-  const hours = (Date.now() - since) / 3_600_000;
-  if (hours >= 24) {
-    return "text-red-600 dark:text-red-400";
-  }
-  if (hours >= 2) {
-    return "text-amber-600 dark:text-amber-500";
-  }
-  return "text-foreground-primary";
-}
-
-function ClockVariant({ loop, content, onEvent }: VariantProps) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex w-12 shrink-0 flex-col items-center border-r pr-3">
-        <span
-          className={cn(
-            "text-lg font-semibold tabular-nums leading-tight",
-            content.isActionable
-              ? clockTone(loop.waitingSince)
-              : "text-foreground-tertiary"
-          )}
-        >
-          {content.wait ?? "—"}
-        </span>
-        <span className="text-[10px] uppercase tracking-wide text-foreground-tertiary">
-          {content.wait ? "waiting" : "closed"}
-        </span>
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-xs text-foreground-tertiary">
-          <PriorityDot priority={loop.priority} />
-          <KindIcon kind={loop.kind} className="size-3" />
-          <span>{KIND_LABEL[loop.kind]}</span>
-          <span>· {loop.waitingOn.company ?? loop.waitingOn.name}</span>
-        </div>
-        <Headline content={content} className="mt-0.5" />
-        <Note content={content} className="mt-0.5 block" />
-      </div>
-      <Actions actions={content.actions} onEvent={onEvent} />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 5. Verb first — the primary action is the title (unasked variant)
-// ---------------------------------------------------------------------------
-
-function VerbVariant({ loop, state, content, onEvent }: VariantProps) {
-  const primary = content.actions.find((a) => a.emphasis === "primary");
-  const quiet = content.actions.filter((a) => a.emphasis === "quiet");
-  const verbLeads = state.status === "needs_you" && primary !== undefined;
-  return (
-    <div className="flex items-start gap-3">
-      <div className="min-w-0 flex-1">
-        {verbLeads && primary ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEvent(primary.event);
-            }}
-            className="group/verb inline-flex items-center gap-1.5 text-[15px] font-semibold text-foreground-primary hover:text-brand"
+    <>
+      {content.actions
+        .filter((a) => a.id !== "snooze" && a.id !== "not-needed")
+        .map((action) => (
+          <ActionButton
+            key={action.id}
+            size="sm"
+            variant={action.emphasis === "primary" ? "primary" : "secondary"}
+            onClick={fire(onEvent, action)}
           >
-            <PriorityDot priority={loop.priority} />
-            {primary.label}
-            <CornerDownLeft className="size-3.5 text-foreground-tertiary group-hover/verb:text-brand" />
-          </button>
-        ) : (
-          <div className="flex items-center gap-1.5 text-sm font-medium text-foreground-secondary">
-            <KindIcon kind={loop.kind} />
-            {KIND_LABEL[loop.kind]}
+            {action.label}
+          </ActionButton>
+        ))}
+    </>
+  );
+}
+
+/** Top-right icon actions, like the signal card's dismiss. */
+function IconActions({
+  content,
+  onEvent,
+}: {
+  content: CardContent;
+  onEvent: (e: CardEvent) => void;
+}) {
+  const snooze = content.actions.find((a) => a.id === "snooze");
+  const notNeeded = content.actions.find((a) => a.id === "not-needed");
+  return (
+    <>
+      {snooze && (
+        <ActionButton
+          size="sm"
+          variant="ghost"
+          tooltip="Snooze until tomorrow 9am"
+          onClick={fire(onEvent, snooze)}
+        >
+          <AlarmClock className="size-3.5" />
+        </ActionButton>
+      )}
+      {notNeeded && (
+        <ActionButton
+          size="sm"
+          variant="ghost"
+          tooltip="Not needed"
+          onClick={fire(onEvent, notNeeded)}
+        >
+          <X className="size-3.5" />
+        </ActionButton>
+      )}
+    </>
+  );
+}
+
+/** Thread line → tree-joined sentence, the signal card's header anatomy. */
+function ThreadLineWithSentence({
+  loop,
+  content,
+  trailing,
+}: {
+  loop: FeedLoop;
+  content: CardContent;
+  trailing?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col">
+      <div
+        className={cn(
+          "flex min-h-8 w-full items-center gap-2 text-sm",
+          trailing ? "" : "pr-16"
+        )}
+      >
+        <ThreadRefInline thread={firstThread(loop)} />
+        <MoreThreads loop={loop} />
+        <Time loop={loop} />
+        {trailing && (
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            {trailing}
           </div>
         )}
-        <Headline
-          content={content}
-          className="mt-0.5 text-foreground-secondary"
-        />
-        <Note content={content} className="mt-0.5 block" />
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        {content.wait && (
-          <span className="text-xs tabular-nums text-foreground-tertiary">
-            {content.wait}
-          </span>
-        )}
-        <Actions
-          actions={verbLeads ? quiet : content.actions}
-          onEvent={onEvent}
+      <div className={cn(treeRowClassName, "items-start")}>
+        <TreeJoin
+          isLast
+          stretchStart={TREE_ROW_GAP_PX}
+          className="h-8 self-start"
         />
+        <div className={cn(treeContentClassName, "items-start")}>
+          <span
+            className={cn(
+              "text-sm",
+              content.isActionable
+                ? "text-foreground-primary"
+                : "text-foreground-secondary"
+            )}
+          >
+            {content.headline}
+          </span>
+        </div>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 1. Row — thread-list anatomy
+// ---------------------------------------------------------------------------
+
+function RowVariant({ loop, state, content, onEvent }: VariantProps) {
+  const thread = firstThread(loop);
+  return (
+    <div className="group/row flex flex-col gap-2 rounded-md p-3 hover:bg-muted">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-sm tabular-nums text-foreground-secondary">
+            #{thread.shortId}
+          </span>
+          <Avatar variant="user" size="md" fallback={thread.customer.name} />
+          <span className="truncate">{thread.title}</span>
+          <MoreThreads loop={loop} />
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <PriorityIndicator priority={PRIORITY_NUMBER[loop.priority]} />
+          <StatusIndicator status={threadStatus(state)} />
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+          {content.note ? `${content.note.text} · ` : ""}
+          {content.headline}
+        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="text-muted-foreground group-hover/row:hidden">
+            {formatRelativeTime(new Date(loop.waitingSince))}
+          </span>
+          <div className="hidden items-center gap-1 group-hover/row:flex">
+            {content.actions.map((action) => (
+              <ActionButton
+                key={action.id}
+                size="sm"
+                variant={action.emphasis === "primary" ? "primary" : "ghost"}
+                onClick={fire(onEvent, action)}
+              >
+                {action.label}
+              </ActionButton>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Compact — ActionRow header only
+// ---------------------------------------------------------------------------
+
+function CompactVariant({ loop, content, onEvent }: VariantProps) {
+  const primary = content.actions.find((a) => a.emphasis === "primary");
+  return (
+    <ActionRow.Root tier={PRIORITY_TIER[loop.priority]}>
+      <div className="bg-background-secondary relative flex flex-col gap-1 px-3 py-2 rounded-md">
+        <ThreadLineWithSentence
+          loop={loop}
+          content={content}
+          trailing={
+            <>
+              <IconActions content={content} onEvent={onEvent} />
+              {primary && (
+                <ActionButton
+                  size="sm"
+                  variant={
+                    primary.emphasis === "primary" && content.isActionable
+                      ? "primary"
+                      : "secondary"
+                  }
+                  onClick={fire(onEvent, primary)}
+                >
+                  {primary.label}
+                </ActionButton>
+              )}
+              {!primary &&
+                content.actions
+                  .filter((a) => a.id !== "snooze" && a.id !== "not-needed")
+                  .map((action) => (
+                    <ActionButton
+                      key={action.id}
+                      size="sm"
+                      variant="secondary"
+                      onClick={fire(onEvent, action)}
+                    >
+                      {action.label}
+                    </ActionButton>
+                  ))}
+            </>
+          }
+        />
+        {content.note && (
+          <div className="pl-5">
+            <Note content={content} />
+          </div>
+        )}
+      </div>
+    </ActionRow.Root>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Signal — header, tree-joined sentence, footer
+// ---------------------------------------------------------------------------
+
+function SignalVariant({ loop, content, onEvent }: VariantProps) {
+  return (
+    <ActionRow.Root tier={PRIORITY_TIER[loop.priority]}>
+      <ActionRow.Header>
+        <ThreadLineWithSentence loop={loop} content={content} />
+        <ActionRow.TopActions>
+          <IconActions content={content} onEvent={onEvent} />
+        </ActionRow.TopActions>
+      </ActionRow.Header>
+      <ActionRow.Actions>
+        <Note content={content} />
+        <FooterButtons content={content} onEvent={onEvent} />
+      </ActionRow.Actions>
+    </ActionRow.Root>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Draft — signal plus a peek at what's ready
+// ---------------------------------------------------------------------------
+
+function DraftVariant({ loop, content, onEvent }: VariantProps) {
+  return (
+    <ActionRow.Root tier={PRIORITY_TIER[loop.priority]}>
+      <ActionRow.Header>
+        <ThreadLineWithSentence loop={loop} content={content} />
+        <ActionRow.TopActions>
+          <IconActions content={content} onEvent={onEvent} />
+        </ActionRow.TopActions>
+      </ActionRow.Header>
+      {content.isActionable && loop.ready.kind === "draft" && (
+        <ReplyDraftChrome>
+          <p className="truncate text-sm text-foreground-secondary">
+            {loop.ready.count
+              ? `${loop.ready.count} drafts · `
+              : `To ${loop.ready.to} · `}
+            {loop.ready.preview}
+          </p>
+        </ReplyDraftChrome>
+      )}
+      {content.isActionable && loop.ready.kind === "nothing" && (
+        <div className="flex items-center gap-1.5 px-3 pt-3 text-xs text-foreground-secondary">
+          <CircleDashed className="size-3.5 shrink-0" />
+          <span>No draft. {loop.ready.reason}.</span>
+        </div>
+      )}
+      <ActionRow.Actions>
+        <Note content={content} />
+        <FooterButtons content={content} onEvent={onEvent} />
+      </ActionRow.Actions>
+    </ActionRow.Root>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5. Loop — sentence leads, threads hang under it (unasked)
+// ---------------------------------------------------------------------------
+
+function LoopVariant({ loop, state, content, onEvent }: VariantProps) {
+  const rows = loop.issue ? loop.threads.length + 1 : loop.threads.length;
+  return (
+    <ActionRow.Root tier={PRIORITY_TIER[loop.priority]}>
+      <ActionRow.Header>
+        <div className="flex flex-col">
+          <div className="flex min-h-8 w-full items-center gap-2 pr-16 text-sm">
+            <span
+              className={
+                content.isActionable
+                  ? "text-foreground-primary"
+                  : "text-foreground-secondary"
+              }
+            >
+              {content.headline}{" "}
+              <ActionRow.Meta>
+                {formatRelativeTime(new Date(loop.waitingSince))}
+              </ActionRow.Meta>
+            </span>
+          </div>
+          {loop.threads.map((thread, index) => (
+            <div key={thread.id} className={treeRowClassName}>
+              <TreeJoin
+                isLast={index === rows - 1}
+                stretchStart={TREE_ROW_GAP_PX}
+              />
+              <div className={cn(treeContentClassName, "items-center")}>
+                <ThreadRefInline thread={thread} />
+                <StatusIndicator status={threadStatus(state)} />
+              </div>
+            </div>
+          ))}
+          {loop.issue && (
+            <div className={treeRowClassName}>
+              <TreeJoin isLast stretchStart={TREE_ROW_GAP_PX} />
+              <div className={cn(treeContentClassName, "items-center")}>
+                <span className="text-sm tabular-nums text-foreground-secondary">
+                  {loop.issue.key}
+                </span>
+                <span className="truncate text-sm text-foreground-secondary">
+                  {loop.issue.title}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+        <ActionRow.TopActions>
+          <IconActions content={content} onEvent={onEvent} />
+        </ActionRow.TopActions>
+      </ActionRow.Header>
+      <ActionRow.Actions>
+        <Note content={content} />
+        <FooterButtons content={content} onEvent={onEvent} />
+      </ActionRow.Actions>
+    </ActionRow.Root>
   );
 }
 
@@ -440,9 +555,9 @@ const VARIANT_COMPONENTS: Record<
   CollapsedVariantId,
   React.ComponentType<VariantProps>
 > = {
-  clock: ClockVariant,
-  line: LineVariant,
-  ready: ReadyVariant,
-  verb: VerbVariant,
-  who: WhoVariant,
+  compact: CompactVariant,
+  draft: DraftVariant,
+  loop: LoopVariant,
+  row: RowVariant,
+  signal: SignalVariant,
 };

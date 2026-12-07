@@ -8,7 +8,8 @@
  * - A log of every event sent, accepted or rejected.
  */
 
-import { Button } from "@workspace/ui/components/button";
+import { ActionButton, Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -71,12 +72,10 @@ export function MachineControls({
   const selectedLoop = loops.find((l) => l.id === selectedId);
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col gap-5 overflow-y-auto border-l bg-background-secondary p-4 text-xs">
+    <aside className="flex h-full w-80 shrink-0 flex-col gap-5 overflow-y-auto border-l bg-background-tertiary p-4 text-sm">
       <div className="flex items-center justify-between">
-        <span className="font-semibold uppercase tracking-wide text-foreground-tertiary">
-          State machine controls
-        </span>
-        <Button size="sm" variant="outline" onClick={handleReset}>
+        <span className="text-foreground-primary">State machine</span>
+        <Button size="sm" variant="ghost" onClick={handleReset}>
           Reset
         </Button>
       </div>
@@ -94,23 +93,26 @@ export function MachineControls({
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
-        <p className="text-foreground-secondary">
+        <p className="text-xs text-foreground-secondary">
           {COLLAPSED_VARIANTS.find((v) => v.id === variant)?.label}:{" "}
           {COLLAPSED_VARIANTS.find((v) => v.id === variant)?.hint}
         </p>
-        <label className="flex items-center gap-2 text-foreground-secondary">
-          <input
-            type="checkbox"
+        <label
+          htmlFor="feed-auto-timers"
+          className="flex items-center gap-2 text-xs text-foreground-secondary"
+        >
+          <Checkbox
+            id="feed-auto-timers"
             checked={autoTimers}
-            onChange={(e) => onAutoTimersChange(e.target.checked)}
+            onCheckedChange={(checked) => onAutoTimersChange(checked === true)}
           />
-          Auto-fire UNDO_WINDOW_ELAPSED after 5s
+          Commit sends after the 5s undo window
         </label>
       </Section>
 
       <Section title="Card">
         <select
-          className="w-full rounded-md border bg-background-primary px-2 py-1.5"
+          className="h-7 w-full rounded-md border bg-background-secondary px-2 text-sm"
           value={selectedId ?? ""}
           onChange={(e) => onSelect(e.target.value)}
         >
@@ -128,7 +130,7 @@ export function MachineControls({
       {selected && selectedLoop ? (
         <>
           <Section title="Current state">
-            <pre className="overflow-x-auto rounded-md border bg-background-primary p-2 font-mono text-[11px] leading-relaxed">
+            <pre className="overflow-x-auto rounded-md border bg-background-secondary p-2 font-mono text-xs leading-relaxed text-foreground-secondary">
               {JSON.stringify(selected, null, 2)}
             </pre>
           </Section>
@@ -141,22 +143,18 @@ export function MachineControls({
                 ).map((preset) => {
                   const allowed = can(selected, preset.event);
                   return (
-                    <button
+                    <ActionButton
                       key={preset.label}
-                      type="button"
+                      size="sm"
+                      variant="outline"
                       disabled={!allowed}
                       onClick={() =>
                         selectedId && store.send(selectedId, preset.event)
                       }
-                      className={cn(
-                        "rounded border px-1.5 py-0.5 font-mono text-[10.5px]",
-                        allowed
-                          ? "bg-background-primary text-foreground-primary hover:border-brand hover:text-brand"
-                          : "cursor-not-allowed text-foreground-tertiary opacity-50"
-                      )}
+                      className="font-mono text-xs"
                     >
                       {preset.label}
-                    </button>
+                    </ActionButton>
                   );
                 })}
               </div>
@@ -166,34 +164,30 @@ export function MachineControls({
           <Section title="Jump to status (bypasses the machine)">
             <div className="flex flex-wrap gap-1">
               {CARD_STATUSES.map((status) => (
-                <button
+                <ActionButton
                   key={status}
-                  type="button"
+                  size="sm"
+                  variant={selected.status === status ? "secondary" : "ghost"}
                   onClick={() => selectedId && store.force(selectedId, status)}
-                  className={cn(
-                    "rounded border px-1.5 py-0.5 font-mono text-[10.5px]",
-                    selected.status === status
-                      ? "border-brand bg-brand/10 text-brand"
-                      : "bg-background-primary hover:border-foreground-tertiary"
-                  )}
+                  className="font-mono text-xs"
                 >
                   {status}
-                </button>
+                </ActionButton>
               ))}
             </div>
           </Section>
         </>
       ) : (
-        <p className="text-foreground-tertiary">
-          Select a card to drive its state.
+        <p className="text-xs text-foreground-secondary">
+          Click a card to drive its state.
         </p>
       )}
 
       <Section title="Event log">
         {store.log.length === 0 ? (
-          <p className="text-foreground-tertiary">No events yet.</p>
+          <p className="text-xs text-foreground-secondary">No events yet.</p>
         ) : (
-          <ol className="flex flex-col gap-0.5 font-mono text-[10.5px]">
+          <ol className="flex flex-col gap-0.5 font-mono text-xs">
             {store.log.map((entry) => (
               <li
                 key={entry.id}
@@ -201,7 +195,7 @@ export function MachineControls({
                   "truncate",
                   entry.accepted
                     ? "text-foreground-secondary"
-                    : "text-red-500 line-through"
+                    : "text-foreground-tertiary line-through"
                 )}
                 title={`${entry.cardId} ${entry.event} ${entry.from ?? ""} → ${entry.to ?? "rejected"}`}
               >
@@ -225,7 +219,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="font-medium text-foreground-secondary">{title}</h3>
+      <h3 className="text-xs text-foreground-secondary">{title}</h3>
       {children}
     </section>
   );

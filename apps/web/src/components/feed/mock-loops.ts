@@ -23,7 +23,16 @@ export interface Person {
 
 export interface ThreadRef {
   id: string;
+  /** The `#1842` number threads show everywhere in the app. */
+  shortId: number;
+  title: string;
   customer: Person;
+}
+
+/** The engineering issue a loop waits on or that shipped, if any. */
+export interface IssueRef {
+  key: string;
+  title: string;
 }
 
 /** What the Agent has prepared for the user, if anything. */
@@ -42,6 +51,7 @@ export interface FeedLoop {
   /** Only the current user's threads (spec: multi-thread loops are per-assignee). */
   threads: ThreadRef[];
   ready: Ready;
+  issue?: IssueRef;
   /** The primary action's label while the loop needs you. */
   primaryLabel: string;
   /** One sentence per status the copy differs in. */
@@ -70,6 +80,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "The CSV export fix shipped 2h ago and 3 customers haven't been told. Updates are drafted.",
     },
     id: "loop-csv-fix",
+    issue: { key: "ENG-412", title: "CSV export timeout on >10k rows" },
     initialState: { status: "needs_you", view: "collapsed" },
     kind: "fix_shipped",
     primaryLabel: "Send all 3",
@@ -82,9 +93,24 @@ export const MOCK_LOOPS: FeedLoop[] = [
       to: "Acme, Northwind, Globex",
     },
     threads: [
-      { customer: { company: "Acme", name: "Lena Ortiz" }, id: "t-101" },
-      { customer: { company: "Northwind", name: "Sam Patel" }, id: "t-102" },
-      { customer: { company: "Globex", name: "Ivy Chen" }, id: "t-103" },
+      {
+        customer: { company: "Acme", name: "Lena Ortiz" },
+        id: "t-101",
+        shortId: 1832,
+        title: "CSV export times out on large workspaces",
+      },
+      {
+        customer: { company: "Northwind", name: "Sam Patel" },
+        id: "t-102",
+        shortId: 1838,
+        title: "Export to CSV never finishes",
+      },
+      {
+        customer: { company: "Globex", name: "Ivy Chen" },
+        id: "t-103",
+        shortId: 1841,
+        title: "Report download stuck at 99%",
+      },
     ],
     waitingOn: { company: "Acme +2", name: "Lena Ortiz" },
     waitingSince: hrs(26),
@@ -112,6 +138,8 @@ export const MOCK_LOOPS: FeedLoop[] = [
       {
         customer: { company: "Lumen Health", name: "Priya Nair" },
         id: "t-201",
+        shortId: 1851,
+        title: "SSO login fails since this morning",
       },
     ],
     waitingOn: { company: "Lumen Health", name: "Priya Nair" },
@@ -127,6 +155,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Maya hasn't answered on the webhook timeouts in 2 days and Halcyon has waited since Tuesday. A nudge is drafted.",
     },
     id: "loop-webhook-escalation",
+    issue: { key: "ENG-377", title: "Webhook delivery timeouts" },
     initialState: { status: "needs_you", view: "collapsed" },
     kind: "escalation",
     primaryLabel: "Nudge Maya",
@@ -138,7 +167,12 @@ export const MOCK_LOOPS: FeedLoop[] = [
       to: "Maya (engineer)",
     },
     threads: [
-      { customer: { company: "Halcyon", name: "Noor Haddad" }, id: "t-301" },
+      {
+        customer: { company: "Halcyon", name: "Noor Haddad" },
+        id: "t-301",
+        shortId: 1790,
+        title: "Webhooks timing out on order events",
+      },
     ],
     waitingOn: { company: "Halcyon", name: "Noor Haddad" },
     waitingSince: hrs(52),
@@ -158,7 +192,12 @@ export const MOCK_LOOPS: FeedLoop[] = [
     priority: "medium",
     ready: { kind: "nothing", reason: "No pricing info in your docs" },
     threads: [
-      { customer: { company: "Brightline", name: "Tom Becker" }, id: "t-401" },
+      {
+        customer: { company: "Brightline", name: "Tom Becker" },
+        id: "t-401",
+        shortId: 1849,
+        title: "Volume pricing for 40 seats",
+      },
     ],
     waitingOn: { company: "Brightline", name: "Tom Becker" },
     waitingSince: hrs(3),
@@ -173,6 +212,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Jordan hasn't answered on the rate-limit bug (ENG-398) and Pinecrest is waiting. A nudge is drafted.",
     },
     id: "loop-rate-limit",
+    issue: { key: "ENG-398", title: "Rate limiter counts retries twice" },
     initialState: { status: "agent_working", view: "collapsed" },
     kind: "escalation",
     primaryLabel: "Nudge Jordan",
@@ -183,7 +223,12 @@ export const MOCK_LOOPS: FeedLoop[] = [
       to: "Jordan (engineer)",
     },
     threads: [
-      { customer: { company: "Pinecrest", name: "Ola Brandt" }, id: "t-501" },
+      {
+        customer: { company: "Pinecrest", name: "Ola Brandt" },
+        id: "t-501",
+        shortId: 1812,
+        title: "Hitting rate limits on bulk import",
+      },
     ],
     waitingOn: { company: "Pinecrest", name: "Ola Brandt" },
     waitingSince: hrs(5),
@@ -208,7 +253,12 @@ export const MOCK_LOOPS: FeedLoop[] = [
       to: "Wen",
     },
     threads: [
-      { customer: { company: "Kitebase", name: "Wen Zhao" }, id: "t-601" },
+      {
+        customer: { company: "Kitebase", name: "Wen Zhao" },
+        id: "t-601",
+        shortId: 1853,
+        title: "How do I rotate API keys?",
+      },
     ],
     waitingOn: { company: "Kitebase", name: "Wen Zhao" },
     waitingSince: min(25),
@@ -222,6 +272,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "The date-picker fix shipped and Orbital hasn't been told. An update is drafted.",
     },
     id: "loop-datepicker",
+    issue: { key: "ENG-355", title: "Date picker ignores workspace timezone" },
     initialState: { status: "handled", view: "collapsed" },
     kind: "fix_shipped",
     primaryLabel: "Send",
@@ -233,7 +284,12 @@ export const MOCK_LOOPS: FeedLoop[] = [
       to: "Rafa",
     },
     threads: [
-      { customer: { company: "Orbital", name: "Rafa Lima" }, id: "t-701" },
+      {
+        customer: { company: "Orbital", name: "Rafa Lima" },
+        id: "t-701",
+        shortId: 1760,
+        title: "Date picker shows the wrong timezone",
+      },
     ],
     waitingOn: { company: "Orbital", name: "Rafa Lima" },
     waitingSince: hrs(30),
@@ -248,6 +304,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Dana at Fieldnote wants dark mode in the embed widget. PR #881 is still open.",
     },
     id: "loop-dark-mode",
+    issue: { key: "PR #881", title: "Embed widget dark mode" },
     initialState: {
       status: "snoozed",
       until: { kind: "event", label: "PR #881 merges" },
@@ -258,7 +315,12 @@ export const MOCK_LOOPS: FeedLoop[] = [
     priority: "low",
     ready: { kind: "nothing", reason: "Waiting on PR #881" },
     threads: [
-      { customer: { company: "Fieldnote", name: "Dana Kim" }, id: "t-801" },
+      {
+        customer: { company: "Fieldnote", name: "Dana Kim" },
+        id: "t-801",
+        shortId: 1701,
+        title: "Dark mode for the embed widget",
+      },
     ],
     waitingOn: { company: "Fieldnote", name: "Dana Kim" },
     waitingSince: hrs(72),
