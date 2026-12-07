@@ -18,7 +18,7 @@ import { CaughtUpEmpty } from "~/components/signals/empty-states";
 import { Greeting } from "~/components/signals/greeting";
 
 import { PRIORITY_RANK } from "./card-content";
-import { FeedCard } from "./collapsed-card-variants";
+import { FeedCard, VARIANT_STACK } from "./collapsed-card-variants";
 import type { CollapsedVariantId } from "./collapsed-card-variants";
 import { FEED_GROUPS, groupFor } from "./machine";
 import type { CardEvent, CardState, FeedGroupId } from "./machine";
@@ -136,7 +136,13 @@ function CardStack({
     : { duration: ENTER_S, ease: EASE_IN_OUT_CUBIC };
 
   return (
-    <div className={cn("flex flex-col", variant === "row" ? "gap-0" : "gap-3")}>
+    <div
+      className={cn(
+        VARIANT_STACK[variant] === "stack" && "flex flex-col gap-3",
+        VARIANT_STACK[variant] === "divided" && "flex flex-col divide-y",
+        VARIANT_STACK[variant] === "grid" && "grid grid-cols-2 gap-3"
+      )}
+    >
       <AnimatePresence initial={false} mode="popLayout">
         {items.map((loop) => {
           const card = cards[loop.id];
