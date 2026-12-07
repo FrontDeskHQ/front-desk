@@ -1,12 +1,20 @@
 /**
  * Mocked loops for the feed prototype. Nothing here comes from the API.
  *
- * A `FeedLoop` is the loop's *content* (who, what, copy). Its *behavior* lives
- * in machine.ts as a `CardState`. Each loop declares the state it starts in;
- * from there only the machine moves it.
+ * A `FeedLoop` is the loop's *content*. Its *behavior* lives in machine.ts as
+ * a `CardState`. Each loop declares the state it starts in; from there only
+ * the machine moves it. What a card shows of this content, per state, is
+ * decided in card-content.ts (`DISCLOSURE`).
  *
- * Copy rule from the spec: each item is one sentence covering what happened,
- * who's waiting, and what's ready. "Loop" never appears in user-facing copy.
+ * Every loop carries the same parts:
+ *   subject   What we're talking about: one thread, a group of threads, a PR.
+ *   context   What happened so far, in one sentence. No ask in it.
+ *   now       What matters now, per status: the ask, what the Agent is doing,
+ *             or how it ended.
+ *   history   The loop's timeline. Spans threads, issues and PRs.
+ *   ready     What the Agent prepared (a draft, or nothing and why).
+ *
+ * Copy rule from the spec: users see sentences; "loop" never appears.
  */
 
 import type { CardState } from "./machine";
@@ -35,6 +43,25 @@ export interface IssueRef {
   title: string;
 }
 
+/**
+ * What the loop is about. Decides the card's "face":
+ * - thread: one customer, so their avatar and name are the face.
+ * - group:  several threads on one problem. The problem is the face; people
+ *           collapse to a count. Never one person standing in for a group.
+ * - pr:     a pull request is the face; threads hang off it.
+ */
+export type Subject =
+  | { kind: "thread" }
+  | { kind: "group"; title: string }
+  | { kind: "pr"; number: number; title: string };
+
+export interface HistoryEntry {
+  at: number;
+  /** Who did it: a person's name, "The Agent", or a system ("GitHub"). */
+  actor: string;
+  text: string;
+}
+
 /** What the Agent has prepared for the user, if anything. */
 export type Ready =
   | { kind: "draft"; to: string; preview: string; count?: number }
@@ -44,22 +71,22 @@ export interface FeedLoop {
   id: string;
   kind: LoopKind;
   priority: Priority;
-  /** Who is owed something. For escalations that's still the customer. */
-  waitingOn: Person;
-  /** When the person started waiting (ms epoch). Drives sort + wait time. */
+  subject: Subject;
+  /** When the owed person started waiting (ms epoch). Drives sort + wait. */
   waitingSince: number;
   /** Only the current user's threads (spec: multi-thread loops are per-assignee). */
   threads: ThreadRef[];
-  ready: Ready;
   issue?: IssueRef;
-  /** The primary action's label while the loop needs you. */
-  primaryLabel: string;
-  /** One sentence per status the copy differs in. */
-  copy: {
+  context: string;
+  now: {
     needsYou: string;
     agentWorking: string;
     handled: string;
   };
+  history: HistoryEntry[];
+  ready: Ready;
+  /** The primary action's label while the loop needs you. */
+  primaryLabel: string;
   initialState: CardState;
 }
 
@@ -71,18 +98,33 @@ export const CURRENT_USER = "Alex";
 
 export const MOCK_LOOPS: FeedLoop[] = [
   {
-    copy: {
-      agentWorking:
-        "The CSV export fix shipped. The Agent is drafting updates for the 3 customers who reported it.",
-      handled:
-        "Told Acme, Northwind and Globex that the CSV export fix shipped.",
-      needsYou:
-        "The CSV export fix shipped 2h ago and 3 customers haven't been told. Updates are drafted.",
-    },
+    context:
+      "Acme, Northwind and Globex reported CSV exports timing out. The fix for ENG-412 shipped 2h ago.",
+    history: [
+      { actor: "Lena Ortiz", at: hrs(26), text: "reported exports timing out" },
+      { actor: "Sam Patel", at: hrs(20), text: "reported the same timeout" },
+      {
+        actor: "Ivy Chen",
+        at: hrs(9),
+        text: "reported a download stuck at 99%",
+      },
+      {
+        actor: "The Agent",
+        at: hrs(9),
+        text: "linked all 3 threads to ENG-412",
+      },
+      { actor: "GitHub", at: hrs(2), text: "PR #866 merged, ENG-412 shipped" },
+      { actor: "The Agent", at: hrs(1), text: "drafted 3 updates" },
+    ],
     id: "loop-csv-fix",
-    issue: { key: "ENG-412", title: "CSV export timeout on >10k rows" },
     initialState: { status: "needs_you", view: "collapsed" },
+    issue: { key: "ENG-412", title: "CSV export timeout on >10k rows" },
     kind: "fix_shipped",
+    now: {
+      agentWorking: "The Agent is drafting updates for the 3 customers.",
+      handled: "Told Acme, Northwind and Globex that the fix shipped.",
+      needsYou: "None of them have been told. Updates are drafted for all 3.",
+    },
     primaryLabel: "Send all 3",
     priority: "high",
     ready: {
@@ -92,6 +134,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Good news: the CSV export bug you reported is fixed and live. Exports over 10k rows now finish…",
       to: "Acme, Northwind, Globex",
     },
+    subject: { kind: "group", title: "CSV export timeout on >10k rows" },
     threads: [
       {
         customer: { company: "Acme", name: "Lena Ortiz" },
@@ -112,20 +155,27 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "Report download stuck at 99%",
       },
     ],
-    waitingOn: { company: "Acme +2", name: "Lena Ortiz" },
     waitingSince: hrs(26),
   },
   {
-    copy: {
-      agentWorking:
-        "Priya at Lumen Health can't log in with SSO. The Agent is checking the SSO setup docs.",
-      handled: "Replied to Priya at Lumen Health with the SSO certificate fix.",
-      needsYou:
-        "Priya at Lumen Health can't log in with SSO since this morning. A reply is drafted from the SSO docs.",
-    },
+    context: "Priya at Lumen Health can't log in with SSO since this morning.",
+    history: [
+      { actor: "Priya Nair", at: min(47), text: "opened the thread" },
+      {
+        actor: "The Agent",
+        at: min(40),
+        text: "found the SSO certificate docs",
+      },
+      { actor: "The Agent", at: min(38), text: "drafted a reply" },
+    ],
     id: "loop-sso",
     initialState: { status: "needs_you", view: "collapsed" },
     kind: "customer_waiting",
+    now: {
+      agentWorking: "The Agent is checking the SSO setup docs.",
+      handled: "Replied to Priya with the SSO certificate fix.",
+      needsYou: "A reply is drafted from the SSO docs.",
+    },
     primaryLabel: "Send",
     priority: "urgent",
     ready: {
@@ -134,6 +184,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hi Priya, this looks like the IdP certificate rotated overnight. Could you re-upload the new…",
       to: "Priya",
     },
+    subject: { kind: "thread" },
     threads: [
       {
         customer: { company: "Lumen Health", name: "Priya Nair" },
@@ -142,22 +193,75 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "SSO login fails since this morning",
       },
     ],
-    waitingOn: { company: "Lumen Health", name: "Priya Nair" },
     waitingSince: min(47),
   },
   {
-    copy: {
-      agentWorking:
-        "Halcyon's webhook timeouts are escalated to Maya. The Agent asked her for an update.",
+    context:
+      "PR #874 fixes duplicate Slack messages for Mosaic and Tandem. It has waited 3 days for review.",
+    history: [
+      {
+        actor: "Kai Moreno",
+        at: hrs(96),
+        text: "reported duplicate Slack messages",
+      },
+      { actor: "Ana Ruiz", at: hrs(74), text: "opened PR #874" },
+      { actor: "June Park", at: hrs(30), text: "reported the same duplicates" },
+      { actor: "Kai Moreno", at: hrs(4), text: "asked for an update" },
+      { actor: "June Park", at: hrs(2), text: "asked for an update" },
+    ],
+    id: "loop-pr-review",
+    initialState: { status: "needs_you", view: "collapsed" },
+    issue: { key: "ENG-421", title: "Slack sync posts messages twice" },
+    kind: "escalation",
+    now: {
+      agentWorking: "The Agent asked Ana when PR #874 gets reviewed.",
+      handled: "PR #874 merged and the Agent told Mosaic and Tandem.",
+      needsYou:
+        "Both customers asked for an update today. A nudge to Ana is drafted.",
+    },
+    primaryLabel: "Nudge Ana",
+    priority: "high",
+    ready: {
+      kind: "draft",
+      preview:
+        "Hey Ana, Mosaic and Tandem are asking about the Slack duplicates. Can #874 get a review this week?",
+      to: "Ana (engineer)",
+    },
+    subject: { kind: "pr", number: 874, title: "Dedupe Slack sync messages" },
+    threads: [
+      {
+        customer: { company: "Mosaic", name: "Kai Moreno" },
+        id: "t-901",
+        shortId: 1777,
+        title: "Every Slack message shows up twice",
+      },
+      {
+        customer: { company: "Tandem", name: "June Park" },
+        id: "t-902",
+        shortId: 1821,
+        title: "Duplicate messages from Slack",
+      },
+    ],
+    waitingSince: hrs(96),
+  },
+  {
+    context:
+      "Halcyon's webhook timeouts were escalated to Maya on ENG-377 on Tuesday.",
+    history: [
+      { actor: "Noor Haddad", at: hrs(52), text: "reported webhook timeouts" },
+      { actor: "You", at: hrs(50), text: "escalated to Maya on ENG-377" },
+      { actor: "The Agent", at: hrs(1), text: "drafted a nudge to Maya" },
+    ],
+    id: "loop-webhook-escalation",
+    initialState: { status: "needs_you", view: "collapsed" },
+    issue: { key: "ENG-377", title: "Webhook delivery timeouts" },
+    kind: "escalation",
+    now: {
+      agentWorking: "The Agent asked Maya for an update.",
       handled:
         "Maya answered on ENG-377 and the Agent passed it on to Halcyon.",
-      needsYou:
-        "Maya hasn't answered on the webhook timeouts in 2 days and Halcyon has waited since Tuesday. A nudge is drafted.",
+      needsYou: "Maya hasn't answered in 2 days. A nudge is drafted.",
     },
-    id: "loop-webhook-escalation",
-    issue: { key: "ENG-377", title: "Webhook delivery timeouts" },
-    initialState: { status: "needs_you", view: "collapsed" },
-    kind: "escalation",
     primaryLabel: "Nudge Maya",
     priority: "high",
     ready: {
@@ -166,6 +270,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hey Maya, Halcyon is still seeing webhook timeouts on ENG-377. Any update I can pass on?",
       to: "Maya (engineer)",
     },
+    subject: { kind: "thread" },
     threads: [
       {
         customer: { company: "Halcyon", name: "Noor Haddad" },
@@ -174,23 +279,27 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "Webhooks timing out on order events",
       },
     ],
-    waitingOn: { company: "Halcyon", name: "Noor Haddad" },
     waitingSince: hrs(52),
   },
   {
-    copy: {
-      agentWorking:
-        "Tom at Brightline asked about volume pricing for 40 seats. The Agent is looking for an answer.",
-      handled: "Replied to Tom at Brightline with the volume pricing page.",
-      needsYou:
-        "Tom at Brightline asked about volume pricing for 40 seats. The Agent found nothing in your docs.",
-    },
+    context: "Tom at Brightline asked about volume pricing for 40 seats.",
+    history: [
+      { actor: "Tom Becker", at: hrs(3), text: "asked about volume pricing" },
+      { actor: "The Agent", at: hrs(3), text: "found nothing in your docs" },
+    ],
     id: "loop-pricing",
     initialState: { status: "needs_you", view: "collapsed" },
     kind: "customer_waiting",
+    now: {
+      agentWorking: "The Agent is looking for an answer.",
+      handled: "Replied to Tom with the volume pricing page.",
+      needsYou:
+        "Nothing in your docs covers it, so this one needs your answer.",
+    },
     primaryLabel: "Write reply",
     priority: "medium",
     ready: { kind: "nothing", reason: "No pricing info in your docs" },
+    subject: { kind: "thread" },
     threads: [
       {
         customer: { company: "Brightline", name: "Tom Becker" },
@@ -199,22 +308,29 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "Volume pricing for 40 seats",
       },
     ],
-    waitingOn: { company: "Brightline", name: "Tom Becker" },
     waitingSince: hrs(3),
   },
   {
-    copy: {
-      agentWorking:
-        "The Agent asked Jordan about the rate-limit bug on ENG-398 and checks back at 3pm.",
-      handled:
-        "Jordan confirmed a fix for ENG-398 and the Agent told Pinecrest.",
-      needsYou:
-        "Jordan hasn't answered on the rate-limit bug (ENG-398) and Pinecrest is waiting. A nudge is drafted.",
-    },
+    context:
+      "Pinecrest hits rate limits on bulk import. It's escalated to Jordan on ENG-398.",
+    history: [
+      {
+        actor: "Ola Brandt",
+        at: hrs(5),
+        text: "reported rate limits on import",
+      },
+      { actor: "You", at: hrs(4), text: "escalated to Jordan on ENG-398" },
+      { actor: "The Agent", at: hrs(1), text: "asked Jordan for an ETA" },
+    ],
     id: "loop-rate-limit",
-    issue: { key: "ENG-398", title: "Rate limiter counts retries twice" },
     initialState: { status: "agent_working", view: "collapsed" },
+    issue: { key: "ENG-398", title: "Rate limiter counts retries twice" },
     kind: "escalation",
+    now: {
+      agentWorking: "The Agent asked Jordan for an ETA and checks back at 3pm.",
+      handled: "Jordan confirmed a fix and the Agent told Pinecrest.",
+      needsYou: "Jordan hasn't answered. A nudge is drafted.",
+    },
     primaryLabel: "Nudge Jordan",
     priority: "medium",
     ready: {
@@ -222,6 +338,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
       preview: "Hey Jordan, any ETA on ENG-398? Pinecrest is asking.",
       to: "Jordan (engineer)",
     },
+    subject: { kind: "thread" },
     threads: [
       {
         customer: { company: "Pinecrest", name: "Ola Brandt" },
@@ -230,20 +347,26 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "Hitting rate limits on bulk import",
       },
     ],
-    waitingOn: { company: "Pinecrest", name: "Ola Brandt" },
     waitingSince: hrs(5),
   },
   {
-    copy: {
-      agentWorking:
-        "Wen at Kitebase asked how to rotate API keys. The Agent is drafting a reply.",
-      handled: "Replied to Wen at Kitebase with the API key rotation steps.",
-      needsYou:
-        "Wen at Kitebase asked how to rotate API keys. A reply is drafted from the API docs.",
-    },
+    context: "Wen at Kitebase asked how to rotate API keys.",
+    history: [
+      { actor: "Wen Zhao", at: min(25), text: "asked how to rotate API keys" },
+      {
+        actor: "The Agent",
+        at: min(22),
+        text: "replied with the rotation steps",
+      },
+    ],
     id: "loop-api-keys",
     initialState: { status: "handled", view: "collapsed" },
     kind: "customer_waiting",
+    now: {
+      agentWorking: "The Agent is drafting a reply.",
+      handled: "Replied to Wen with the API key rotation steps.",
+      needsYou: "A reply is drafted from the API docs.",
+    },
     primaryLabel: "Send",
     priority: "low",
     ready: {
@@ -252,6 +375,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hi Wen, you can rotate keys from Settings → API. The old key keeps working for 24h…",
       to: "Wen",
     },
+    subject: { kind: "thread" },
     threads: [
       {
         customer: { company: "Kitebase", name: "Wen Zhao" },
@@ -260,21 +384,25 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "How do I rotate API keys?",
       },
     ],
-    waitingOn: { company: "Kitebase", name: "Wen Zhao" },
     waitingSince: min(25),
   },
   {
-    copy: {
-      agentWorking:
-        "The date-picker fix shipped. The Agent is drafting an update for Orbital.",
+    context: "Orbital reported the date picker ignoring their timezone.",
+    history: [
+      { actor: "Rafa Lima", at: hrs(30), text: "reported the timezone bug" },
+      { actor: "GitHub", at: hrs(3), text: "ENG-355 shipped" },
+      { actor: "The Agent", at: hrs(2), text: "told Orbital the fix shipped" },
+    ],
+    id: "loop-datepicker",
+    initialState: { status: "handled", view: "collapsed" },
+    issue: { key: "ENG-355", title: "Date picker ignores workspace timezone" },
+    kind: "fix_shipped",
+    now: {
+      agentWorking: "The Agent is drafting an update for Orbital.",
       handled: "Told Orbital that the date-picker fix shipped.",
       needsYou:
-        "The date-picker fix shipped and Orbital hasn't been told. An update is drafted.",
+        "The fix shipped and Orbital hasn't been told. An update is drafted.",
     },
-    id: "loop-datepicker",
-    issue: { key: "ENG-355", title: "Date picker ignores workspace timezone" },
-    initialState: { status: "handled", view: "collapsed" },
-    kind: "fix_shipped",
     primaryLabel: "Send",
     priority: "low",
     ready: {
@@ -283,6 +411,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hi Rafa, the date-picker timezone bug is fixed and live as of this morning.",
       to: "Rafa",
     },
+    subject: { kind: "thread" },
     threads: [
       {
         customer: { company: "Orbital", name: "Rafa Lima" },
@@ -291,29 +420,32 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "Date picker shows the wrong timezone",
       },
     ],
-    waitingOn: { company: "Orbital", name: "Rafa Lima" },
     waitingSince: hrs(30),
   },
   {
-    copy: {
-      agentWorking:
-        "Dana at Fieldnote wants dark mode in the embed widget. The Agent is watching PR #881.",
-      handled:
-        "PR #881 merged and the Agent told Dana at Fieldnote that dark mode is live.",
-      needsYou:
-        "Dana at Fieldnote wants dark mode in the embed widget. PR #881 is still open.",
-    },
+    context: "Dana at Fieldnote wants dark mode in the embed widget.",
+    history: [
+      { actor: "Dana Kim", at: hrs(72), text: "asked for dark mode" },
+      { actor: "You", at: hrs(70), text: "linked PR #881" },
+      { actor: "You", at: hrs(70), text: "snoozed until PR #881 merges" },
+    ],
     id: "loop-dark-mode",
-    issue: { key: "PR #881", title: "Embed widget dark mode" },
     initialState: {
       status: "snoozed",
       until: { kind: "event", label: "PR #881 merges" },
       view: "collapsed",
     },
+    issue: { key: "PR #881", title: "Embed widget dark mode" },
     kind: "customer_waiting",
+    now: {
+      agentWorking: "The Agent is watching PR #881.",
+      handled: "PR #881 merged and the Agent told Dana that dark mode is live.",
+      needsYou: "PR #881 is still open.",
+    },
     primaryLabel: "Reply",
     priority: "low",
     ready: { kind: "nothing", reason: "Waiting on PR #881" },
+    subject: { kind: "thread" },
     threads: [
       {
         customer: { company: "Fieldnote", name: "Dana Kim" },
@@ -322,7 +454,6 @@ export const MOCK_LOOPS: FeedLoop[] = [
         title: "Dark mode for the embed widget",
       },
     ],
-    waitingOn: { company: "Fieldnote", name: "Dana Kim" },
     waitingSince: hrs(72),
   },
 ];

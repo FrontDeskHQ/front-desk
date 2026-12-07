@@ -16,22 +16,31 @@ The feed is a list of **feed cards**. Each card is one loop: something someone i
 - Side effects such as the undo-window timer live in `use-feed.ts` and fire ordinary events.
 - `force()` in `use-feed.ts` is a dev-only escape hatch for the controls panel. Product UI must not call it.
 
-To change behavior: edit `machine.ts` (table comment and `nextStatus`), then `card-content.ts` if a new action should appear on cards, then this file.
+To change behavior: edit `machine.ts` (table comment and `TRANSITIONS`), then `card-content.ts` if a new action should appear on cards, then this file.
+
+## What a card shows: `DISCLOSURE`
+
+Every loop has the same parts (`mock-loops.ts`): **subject** (one thread, a group of threads, a PR), **context** (what happened), **now** (what matters now, per status), **history** (the timeline), **ready** (what the Agent prepared), plus refs, wait and the actions.
+
+`DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, refs, the latest history and the draft. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. Variants render what `cardContent()` returns and nothing more, so they only compete on layout.
+
+Plural subjects: one customer gets an avatar and a name. A group of threads or a PR gets an icon, and the people become a list of companies. A single avatar never stands in for a group.
 
 ## Files
 
 | File | What |
 |---|---|
 | `machine.ts` | States, events, `transition()`, grouping. Pure. |
-| `mock-loops.ts` | Mocked loop content and each loop's initial state. |
+| `mock-loops.ts` | Mocked loop content (subject, context, now, history, ready) and each loop's initial state. |
 | `use-feed.ts` | Runs the machine for every card, the event log, and timers. |
-| `card-content.ts` | (loop × state) → headline, note, allowed actions. Shared by all variants. |
-| `collapsed-card-variants.tsx` | The five collapsed-card layouts behind one `FeedCard`. Five different formats on the app's tokens and primitives; `VARIANT_STACK` tells the list how to lay each one out (stack, divided, grid). |
-| `feed-list.tsx` | Signals-style layout: greeting, "needs you" count, then grouping, sort order, folding. |
+| `card-content.ts` | `DISCLOSURE` and (loop × state) → what the card shows, plus allowed actions. |
+| `collapsed-card-variants.tsx` | `QuietRow` (shared by all variants for non-asking statuses) and the five "needs you" layouts. |
+| `feed-list.tsx` | Greeting, grouping, sort order, folding. "Needs you" follows the variant's layout; other groups are divided rows. |
 | `machine-controls.tsx` | Dev panel: variant switcher, events, jump-to-status, log. Toggled by the "State machine" button in the page header. |
 
 ## Status
 
-- Collapsed view: five variants under comparison (`?variant=ledger|stepper|stream|ready|tiles`, or keys 1-5; default `ledger`).
+- Collapsed view: five "needs you" layouts under comparison (`?variant=ask|story|inbox|latest|draft`, or keys 1-5; default `ask`).
+- Rejected so far: big-number tiles (reads like a metric), a step tracker on the collapsed card (may fit the expanded view), signals-card clones.
 - Expanded view: not designed. `EXPAND` works and renders a placeholder.
 - Sorting: "Needs you" by priority then longest wait; other groups by longest wait.

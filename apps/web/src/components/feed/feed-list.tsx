@@ -81,7 +81,13 @@ export function FeedList(props: Props) {
       ) : (
         <CaughtUpEmpty />
       )}
-      {needsYou && <CardStack {...props} items={needsYou.items} />}
+      {needsYou && (
+        <CardStack
+          {...props}
+          items={needsYou.items}
+          arrangement={VARIANT_STACK[props.variant]}
+        />
+      )}
 
       <div className="mt-6 flex flex-col gap-4">
         {rest.map((group) => {
@@ -107,7 +113,13 @@ export function FeedList(props: Props) {
                 {group.label}
                 <span className="tabular-nums">{group.items.length}</span>
               </button>
-              {!isFolded && <CardStack {...props} items={group.items} />}
+              {!isFolded && (
+                <CardStack
+                  {...props}
+                  items={group.items}
+                  arrangement="divided"
+                />
+              )}
             </section>
           );
         })}
@@ -123,7 +135,8 @@ function CardStack({
   selectedId,
   onSelect,
   onEvent,
-}: Props & { items: FeedLoop[] }) {
+  arrangement,
+}: Props & { items: FeedLoop[]; arrangement: "stack" | "divided" }) {
   const reduce = useReducedMotion();
   const enter = reduce
     ? { duration: 0 }
@@ -138,9 +151,8 @@ function CardStack({
   return (
     <div
       className={cn(
-        VARIANT_STACK[variant] === "stack" && "flex flex-col gap-3",
-        VARIANT_STACK[variant] === "divided" && "flex flex-col divide-y",
-        VARIANT_STACK[variant] === "grid" && "grid grid-cols-2 gap-3"
+        "flex flex-col",
+        arrangement === "stack" ? "gap-3" : "divide-y"
       )}
     >
       <AnimatePresence initial={false} mode="popLayout">

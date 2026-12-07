@@ -44,7 +44,7 @@ export const Route = createFileRoute("/app/_workspace/_main/feed/")({
 function FeedPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const variant = search.variant ?? "ledger";
+  const variant = search.variant ?? "ask";
   const setVariant = useCallback(
     (v: CollapsedVariantId) =>
       navigate({ replace: true, search: (s) => ({ ...s, variant: v }) }),

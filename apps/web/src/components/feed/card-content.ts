@@ -1,15 +1,75 @@
 /**
- * Derives what a card shows from (loop content × machine state).
+ * Derives what a collapsed card shows from (loop content × machine state).
  *
- * Every variant in collapsed-card-variants.tsx renders this same content in a
- * different layout, so comparing variants compares layout, not copy. Actions
- * are only offered when the machine accepts their event (`can()`), so the UI
- * can never offer a move the machine would reject.
+ * The one decision that lives here is DISCLOSURE: which parts of a loop a
+ * collapsed card shows in each status. Variants decide layout only; they
+ * render whatever `cardContent()` returns and nothing else, so comparing
+ * variants compares layout, never information.
+ *
+ * The rule behind the table: only "needs you" asks for a decision from the
+ * collapsed card, so only it carries context. Every other status is a
+ * receipt: the subject plus one line of what's happening or how it ended.
+ * History never shows in full collapsed; the expanded card owns it.
+ *
+ *                 subject  now  context  refs  wait  latest  ready
+ *   needs_you        ✓      ✓     ✓       ✓     ✓      ✓       ✓
+ *   sending          ✓      ✓     -       -     -      -       -
+ *   agent_working    ✓      ✓     -       -     ✓      -       -
+ *   snoozed          ✓      ✓     -       -     -      -       -
+ *   handled          ✓      ✓     -       -     -      -       -
+ *   done             ✓      ✓     -       -     -      -       -
+ *
+ * `latest` and `ready` are offered for "needs you"; a variant may still leave
+ * them out. Actions are only offered when the machine accepts their event
+ * (`can()`), so the UI never offers a move the machine rejects.
  */
 
 import { can } from "./machine";
-import type { CardEvent, CardState } from "./machine";
-import type { FeedLoop, LoopKind, Priority } from "./mock-loops";
+import type { CardEvent, CardState, CardStatus } from "./machine";
+import type {
+  FeedLoop,
+  HistoryEntry,
+  Person,
+  Priority,
+  Ready,
+  Subject,
+} from "./mock-loops";
+
+export interface Disclosure {
+  /** What happened so far. */
+  context: boolean;
+  /** Thread numbers and issue keys. */
+  refs: boolean;
+  /** How long someone has waited. */
+  wait: boolean;
+  /** The last couple of history entries. */
+  latest: boolean;
+  /** What the Agent prepared (draft preview or why there's none). */
+  ready: boolean;
+}
+
+const NONE: Disclosure = {
+  context: false,
+  latest: false,
+  ready: false,
+  refs: false,
+  wait: false,
+};
+
+export const DISCLOSURE: Record<CardStatus, Disclosure> = {
+  agent_working: { ...NONE, wait: true },
+  done: NONE,
+  handled: NONE,
+  needs_you: {
+    context: true,
+    latest: true,
+    ready: true,
+    refs: true,
+    wait: true,
+  },
+  sending: NONE,
+  snoozed: NONE,
+};
 
 export interface CardAction {
   id: string;
@@ -18,28 +78,35 @@ export interface CardAction {
   emphasis: "primary" | "quiet";
 }
 
-export interface CardNote {
-  text: string;
-  tone: "muted" | "progress" | "success";
+/**
+ * The card's face. One person owed → that person. Several → the problem or
+ * PR, with people collapsed to their companies. No single avatar stands in
+ * for a group.
+ */
+export interface SubjectView {
+  kind: Subject["kind"];
+  title: string;
+  /** "#1851", "ENG-412", "PR #874". */
+  ref: string;
+  people: Person[];
+  /** "Priya Nair · Lumen Health", or "Acme, Northwind, Globex". */
+  who: string;
 }
 
 export interface CardContent {
-  headline: string;
-  /** Status-specific line (snoozed until, sending, sent…). Absent when the headline says it all. */
-  note?: CardNote;
-  /** First `primary` action is the card's main move. Quiet ones show on hover. */
+  subject: SubjectView;
+  /** What matters now. Present in every status. */
+  now: string;
+  /** How loud the card is: an ask, something in flight, or a receipt. */
+  tone: "ask" | "progress" | "receipt";
+  context?: string;
+  refs?: string[];
+  wait?: string;
+  latest?: HistoryEntry[];
+  ready?: Ready;
+  /** First non-quiet action is the card's main move. */
   actions: CardAction[];
-  /** False for statuses where the headline is history, not a request. */
-  isActionable: boolean;
-  /** Wait time, or null once the loop is closed (nobody is waiting any more). */
-  wait: string | null;
 }
-
-export const KIND_LABEL: Record<LoopKind, string> = {
-  customer_waiting: "Customer waiting",
-  escalation: "Escalation",
-  fix_shipped: "Fix shipped",
-};
 
 export const PRIORITY_RANK: Record<Priority, number> = {
   high: 1,
@@ -61,6 +128,54 @@ export function formatWait(since: number, now = Date.now()): string {
   return `${Math.round(hours / 24)}d`;
 }
 
+export function subjectView(loop: FeedLoop): SubjectView {
+  const people = loop.threads.map((t) => t.customer);
+  const [first] = loop.threads;
+  if (!first) {
+    throw new Error(`Loop ${loop.id} has no threads`);
+  }
+  const companies = people.map((p) => p.company ?? p.name);
+  const plural =
+    companies.length <= 3
+      ? companies.join(", ")
+      : `${companies.length} customers`;
+  switch (loop.subject.kind) {
+    case "thread": {
+      return {
+        kind: "thread",
+        people,
+        ref: `#${first.shortId}`,
+        title: first.title,
+        who: first.customer.company
+          ? `${first.customer.name} · ${first.customer.company}`
+          : first.customer.name,
+      };
+    }
+    case "group": {
+      return {
+        kind: "group",
+        people,
+        ref: loop.issue?.key ?? `${loop.threads.length} threads`,
+        title: loop.subject.title,
+        who: plural,
+      };
+    }
+    case "pr": {
+      return {
+        kind: "pr",
+        people,
+        ref: `PR #${loop.subject.number}`,
+        title: loop.subject.title,
+        who: plural,
+      };
+    }
+    default: {
+      const exhaustive: never = loop.subject;
+      return exhaustive;
+    }
+  }
+}
+
 const SNOOZE_TOMORROW: CardEvent = {
   type: "SNOOZE",
   until: {
@@ -75,68 +190,63 @@ export function cardContent(
   state: CardState,
   now = Date.now()
 ): CardContent {
-  const candidates = actionsFor(loop, state);
-  const actions = candidates.filter((a) => can(state, a.event));
-  const content = baseContent(loop, state, actions, now);
-  const closed = state.status === "handled" || state.status === "done";
+  const show = DISCLOSURE[state.status];
+  const actions = actionsFor(loop, state).filter((a) => can(state, a.event));
+  const { text, tone } = nowFor(loop, state, now);
+  const refs = [
+    ...loop.threads.map((t) => `#${t.shortId}`),
+    ...(loop.issue ? [loop.issue.key] : []),
+  ];
   return {
-    ...content,
-    wait: closed ? null : formatWait(loop.waitingSince, now),
+    actions,
+    context: show.context ? loop.context : undefined,
+    latest: show.latest ? loop.history.slice(-2) : undefined,
+    now: text,
+    ready: show.ready ? loop.ready : undefined,
+    refs: show.refs ? refs : undefined,
+    subject: subjectView(loop),
+    tone,
+    wait: show.wait ? formatWait(loop.waitingSince, now) : undefined,
   };
 }
 
-function baseContent(
+function draftTarget(loop: FeedLoop) {
+  return loop.ready.kind === "draft" ? loop.ready.to : "the customer";
+}
+
+function nowFor(
   loop: FeedLoop,
   state: CardState,
-  actions: CardAction[],
   now: number
-): Omit<CardContent, "wait"> {
+): { text: string; tone: CardContent["tone"] } {
   switch (state.status) {
     case "needs_you": {
-      return { actions, headline: loop.copy.needsYou, isActionable: true };
+      return { text: loop.now.needsYou, tone: "ask" };
     }
     case "sending": {
       const secs = Math.max(0, Math.ceil((state.undoUntil - now) / 1000));
       return {
-        actions,
-        headline: loop.copy.needsYou,
-        isActionable: true,
-        note: {
-          text: `Sending to ${loop.ready.kind === "draft" ? loop.ready.to : "the customer"} in ${secs}s`,
-          tone: "progress",
-        },
+        text: `Sending to ${draftTarget(loop)} in ${secs}s.`,
+        tone: "progress",
       };
     }
     case "agent_working": {
-      return { actions, headline: loop.copy.agentWorking, isActionable: false };
+      return { text: loop.now.agentWorking, tone: "progress" };
     }
     case "snoozed": {
-      return {
-        actions,
-        headline: loop.copy.needsYou,
-        isActionable: false,
-        note: {
-          text: `Snoozed until ${state.until.label}`,
-          tone: "muted",
-        },
-      };
+      return { text: `Until ${state.until.label}.`, tone: "receipt" };
     }
     case "handled": {
-      return { actions, headline: loop.copy.handled, isActionable: false };
+      return { text: loop.now.handled, tone: "receipt" };
     }
     case "done": {
       const text =
         state.outcome === "sent"
-          ? `You sent it to ${loop.ready.kind === "draft" ? loop.ready.to : "the customer"}`
+          ? `You sent it to ${draftTarget(loop)}.`
           : state.outcome === "not_needed"
-            ? "You marked this not needed"
-            : `You assigned this to ${state.assignedTo ?? "someone else"}`;
-      return {
-        actions,
-        headline: loop.copy.needsYou,
-        isActionable: false,
-        note: { text, tone: state.outcome === "sent" ? "success" : "muted" },
-      };
+            ? "You marked this not needed."
+            : `You assigned this to ${state.assignedTo ?? "someone else"}.`;
+      return { text, tone: "receipt" };
     }
     default: {
       const exhaustive: never = state;
