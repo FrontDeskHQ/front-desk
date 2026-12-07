@@ -18,11 +18,7 @@ import { CaughtUpEmpty } from "~/components/signals/empty-states";
 import { Greeting } from "~/components/signals/greeting";
 
 import { PRIORITY_RANK } from "./card-content";
-import { FeedCard, VARIANT_STACK } from "./collapsed-card-variants";
-import type {
-  Arrangement,
-  CollapsedVariantId,
-} from "./collapsed-card-variants";
+import { FeedCard } from "./feed-card";
 import { FEED_GROUPS, groupFor } from "./machine";
 import type { CardEvent, CardState, FeedGroupId } from "./machine";
 import type { FeedLoop } from "./mock-loops";
@@ -32,17 +28,11 @@ const EASE_OUT_CUBIC = [0.215, 0.61, 0.355, 1] as const;
 const EASE_IN_OUT_CUBIC = [0.645, 0.045, 0.355, 1] as const;
 const ENTER_S = 0.2;
 
-const ARRANGEMENT_CLASS: Record<Arrangement, string> = {
-  divided: "divide-y",
-  spaced: "gap-8",
-  stack: "gap-3",
-};
 const EXIT_S = 0.16;
 
 interface Props {
   loops: FeedLoop[];
   cards: Record<string, CardState>;
-  variant: CollapsedVariantId;
   userName: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -90,13 +80,7 @@ export function FeedList(props: Props) {
       ) : (
         <CaughtUpEmpty />
       )}
-      {needsYou && (
-        <CardStack
-          {...props}
-          items={needsYou.items}
-          arrangement={VARIANT_STACK[props.variant]}
-        />
-      )}
+      {needsYou && <CardStack {...props} items={needsYou.items} />}
 
       <div className="mt-6 flex flex-col gap-4">
         {rest.map((group) => {
@@ -122,13 +106,7 @@ export function FeedList(props: Props) {
                 {group.label}
                 <span className="tabular-nums">{group.items.length}</span>
               </button>
-              {!isFolded && (
-                <CardStack
-                  {...props}
-                  items={group.items}
-                  arrangement="divided"
-                />
-              )}
+              {!isFolded && <CardStack {...props} items={group.items} />}
             </section>
           );
         })}
@@ -140,12 +118,10 @@ export function FeedList(props: Props) {
 function CardStack({
   items,
   cards,
-  variant,
   selectedId,
   onSelect,
   onEvent,
-  arrangement,
-}: Props & { items: FeedLoop[]; arrangement: Arrangement }) {
+}: Props & { items: FeedLoop[] }) {
   const reduce = useReducedMotion();
   const enter = reduce
     ? { duration: 0 }
@@ -158,7 +134,7 @@ function CardStack({
     : { duration: ENTER_S, ease: EASE_IN_OUT_CUBIC };
 
   return (
-    <div className={cn("flex flex-col", ARRANGEMENT_CLASS[arrangement])}>
+    <div className="flex flex-col divide-y">
       <AnimatePresence initial={false} mode="popLayout">
         {items.map((loop) => {
           const card = cards[loop.id];
@@ -176,7 +152,6 @@ function CardStack({
               style={{ transformOrigin: "top center" }}
             >
               <FeedCard
-                variant={variant}
                 loop={loop}
                 state={card}
                 selected={selectedId === loop.id}

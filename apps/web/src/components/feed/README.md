@@ -22,7 +22,7 @@ To change behavior: edit `machine.ts` (table comment and `TRANSITIONS`), then `c
 
 Every loop has the same parts (`mock-loops.ts`): **subject** (one thread, a group of threads, a PR), **context** (what happened), **now** (what matters now, per status), **history** (the timeline), **ready** (what the Agent prepared), plus links, overdue and the actions.
 
-`DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, links, the latest history and the draft. Wait time shows only once a loop is past its reply goal (`REPLY_GOAL_HOURS`, a stand-in for real SLAs). Links are phrased for people: "#1851" for one thread, "3 threads" for a group, "by Ana · open 3d · fixes ENG-421" for a PR. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. Variants render what `cardContent()` returns and nothing more, so they only compete on layout.
+`DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, links, the latest history and the draft. Wait time shows only once a loop is past its reply goal (`REPLY_GOAL_HOURS`, a stand-in for real SLAs). Links are phrased for people: "#1851" for one thread, "3 threads" for a group, "by Ana · open 3d · fixes ENG-421" for a PR. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. `feed-card.tsx` renders what `cardContent()` returns and nothing more.
 
 Plural subjects: one customer gets an avatar and a name. A group of threads or a PR gets an icon, and the people become a list of companies. A single avatar never stands in for a group.
 
@@ -34,13 +34,13 @@ Plural subjects: one customer gets an avatar and a name. A group of threads or a
 | `mock-loops.ts` | Mocked loop content (subject, context, now, history, ready) and each loop's initial state. |
 | `use-feed.ts` | Runs the machine for every card, the event log, and timers. |
 | `card-content.ts` | `DISCLOSURE` and (loop × state) → what the card shows, plus allowed actions. |
-| `collapsed-card-variants.tsx` | `QuietRow` (shared by all variants for non-asking statuses) and the five "needs you" layouts. |
-| `feed-list.tsx` | Greeting, grouping, sort order, folding. "Needs you" follows the variant's layout; other groups are divided rows. |
-| `machine-controls.tsx` | Dev panel: variant switcher, events, jump-to-status, log. Toggled by the "State machine" button in the page header. |
+| `feed-card.tsx` | The collapsed card: `NeedsYouRow` (needs you, sending) and `QuietRow` (everything else). |
+| `feed-list.tsx` | Greeting, grouping, sort order, folding. Every group is a divided, cardless list. |
+| `machine-controls.tsx` | Dev panel: undo-timer toggle, events, jump-to-status, log. Toggled by the "State machine" button in the page header. |
 
 ## Status
 
-- Collapsed view: five "needs you" layouts, all built on "Story" (`?variant=story|open|byline|gutter|inline`, or keys 1-5; default `story`). The old "Ask" card sets the most height any of them may take.
-- Rejected so far: big-number tiles (reads like a metric), a step tracker on the collapsed card (may fit the expanded view), signals-card clones, always-on wait time (now shown only past the reply goal), raw thread numbers on PR subjects.
+- Collapsed view: LOCKED to "Open" (2026-12-07). Cardless rows split by dividers: one paragraph (muted "what happened", then the ask), and a footer line with the subject, overdue marker and actions. Four rounds of variants led here; they're in this branch's git history (`collapsed-card-variants.tsx` before the rename) if you need to look back.
+- Rejected along the way: big-number tiles (read like a metric), a step tracker on the collapsed card (may fit the expanded view), signals-card clones, bordered cards for everything (too heavy), always-on wait time (now only past the reply goal), raw thread numbers on PR subjects (now "by Ana · open 3d · fixes ENG-421").
 - Expanded view: not designed. `EXPAND` works and renders a placeholder.
 - Sorting: "Needs you" by priority then longest wait; other groups by longest wait.

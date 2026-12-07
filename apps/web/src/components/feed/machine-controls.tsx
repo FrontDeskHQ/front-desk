@@ -1,7 +1,7 @@
 /**
  * DEV CONTROLS for the feed card state machine. Prototype only.
  *
- * - Variant switcher (keys 1-5).
+ * - Undo-window timer toggle.
  * - For the selected card: its full state, every event (disabled when the
  *   machine would reject it), and "jump to status" buttons that bypass the
  *   machine via `force()`.
@@ -10,14 +10,8 @@
 
 import { ActionButton, Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@workspace/ui/components/segmented-control";
 import { cn } from "@workspace/ui/lib/utils";
 
-import { COLLAPSED_VARIANTS } from "./collapsed-card-variants";
-import type { CollapsedVariantId } from "./collapsed-card-variants";
 import { CARD_STATUSES, can, EVENT_SOURCE, EXAMPLE_EVENTS } from "./machine";
 import type { CardEvent } from "./machine";
 import type { FeedLoop } from "./mock-loops";
@@ -53,8 +47,6 @@ export function MachineControls({
   store,
   selectedId,
   onSelect,
-  variant,
-  onVariantChange,
   autoTimers,
   onAutoTimersChange,
 }: {
@@ -62,8 +54,6 @@ export function MachineControls({
   store: FeedStore;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  variant: CollapsedVariantId;
-  onVariantChange: (v: CollapsedVariantId) => void;
   autoTimers: boolean;
   onAutoTimersChange: (v: boolean) => void;
 }) {
@@ -80,23 +70,7 @@ export function MachineControls({
         </Button>
       </div>
 
-      <Section title="Collapsed variant (keys 1-5)">
-        <SegmentedControl
-          size="sm"
-          value={variant}
-          onValueChange={(v) => onVariantChange(v as CollapsedVariantId)}
-          className="w-full"
-        >
-          {COLLAPSED_VARIANTS.map((v, i) => (
-            <SegmentedControlItem key={v.id} value={v.id} className="flex-1">
-              {i + 1}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-        <p className="text-xs text-foreground-secondary">
-          {COLLAPSED_VARIANTS.find((v) => v.id === variant)?.label}:{" "}
-          {COLLAPSED_VARIANTS.find((v) => v.id === variant)?.hint}
-        </p>
+      <Section title="Timers">
         <label
           htmlFor="feed-auto-timers"
           className="flex items-center gap-2 text-xs text-foreground-secondary"
