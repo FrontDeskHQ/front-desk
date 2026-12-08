@@ -186,7 +186,7 @@ function SubjectLine({
           </span>
           {person.company && (
             <span className={cn(PILL, "pl-1")}>
-              <Avatar variant="org" size="sm" fallback={person.company} />
+              <Avatar variant="org" size="sm" className={ORG_AVATAR} fallback={person.company} />
               {person.company}
             </span>
           )}
@@ -197,6 +197,12 @@ function SubjectLine({
     </div>
   );
 }
+
+/**
+ * `rounded-sm` is 6px in this theme, which turns a 12px org avatar into a
+ * circle. 3px keeps it a rounded square at pill size.
+ */
+const ORG_AVATAR = "rounded-[3px]";
 
 const PILL =
   "flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border bg-background-tertiary px-2 text-xs text-foreground-primary";
@@ -230,7 +236,7 @@ function PillStack({ items }: { items: string[] }) {
         className={cn(PILL, "relative pl-1")}
         style={{ zIndex: items.length }}
       >
-        <Avatar variant="org" size="sm" fallback={front} />
+        <Avatar variant="org" size="sm" className={ORG_AVATAR} fallback={front} />
         {front}
       </span>
       {rest.map((item, i) => (
@@ -243,7 +249,7 @@ function PillStack({ items }: { items: string[] }) {
           )}
           style={{ zIndex: rest.length - i }}
         >
-          <Avatar variant="org" size="sm" fallback={item} />
+          <Avatar variant="org" size="sm" className={ORG_AVATAR} fallback={item} />
           {item}
         </span>
       ))}
