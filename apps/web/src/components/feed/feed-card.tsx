@@ -180,11 +180,16 @@ function SubjectLine({
       </span>
       {single ? (
         <>
-          <span className={cn(PILL, "pl-0.5")}>
-            <Avatar variant="user" size="md" fallback={person.name} />
+          <span className={cn(PILL, "pl-1")}>
+            <Avatar variant="user" size="sm" fallback={person.name} />
             {person.name}
           </span>
-          {person.company && <span className={PILL}>{person.company}</span>}
+          {person.company && (
+            <span className={cn(PILL, "pl-1")}>
+              <Avatar variant="org" size="sm" fallback={person.company} />
+              {person.company}
+            </span>
+          )}
         </>
       ) : (
         <PillStack items={subject.companies} />
@@ -194,7 +199,7 @@ function SubjectLine({
 }
 
 const PILL =
-  "flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-background-tertiary px-2 text-xs text-foreground-primary";
+  "flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border bg-background-tertiary px-2 text-xs text-foreground-primary";
 
 /**
  * The shadow the pill in front casts on this one. A transparent pill-shaped
@@ -221,7 +226,11 @@ function PillStack({ items }: { items: string[] }) {
       className="group/stack flex shrink-0 items-center"
       aria-label={items.join(", ")}
     >
-      <span className={cn(PILL, "relative")} style={{ zIndex: items.length }}>
+      <span
+        className={cn(PILL, "relative pl-1")}
+        style={{ zIndex: items.length }}
+      >
+        <Avatar variant="org" size="sm" fallback={front} />
         {front}
       </span>
       {rest.map((item, i) => (
@@ -229,11 +238,12 @@ function PillStack({ items }: { items: string[] }) {
           key={item}
           className={cn(
             PILL,
-            "relative -ml-2.5 overflow-hidden pl-4 transition-[margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:pl-2",
+            "relative -ml-2.5 overflow-hidden pl-3.5 transition-[margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:pl-1",
             STACK_SHADOW
           )}
           style={{ zIndex: rest.length - i }}
         >
+          <Avatar variant="org" size="sm" fallback={item} />
           {item}
         </span>
       ))}
