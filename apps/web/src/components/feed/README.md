@@ -24,7 +24,7 @@ Every loop has the same parts (`mock-loops.ts`): **subject** (one thread, a grou
 
 `DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, links, the latest history and the draft. Links are phrased for people: "#1851" for one thread, "3 threads" for a group, "by Ana · open 3d · fixes ENG-421" for a PR. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. `feed-card.tsx` renders what `cardContent()` returns and nothing more.
 
-Plural subjects: one customer gets an avatar, shown next to their name in the footer line. A group of threads or a PR gets an icon, and the people become a list of companies. A single avatar never stands in for a group.
+Plural subjects: one customer gets an avatar, shown next to their name in the footer line. A group of threads or a PR gets no mark (the stack and PR icons were dropped 2026-12-08), and the people become a list of companies. A single avatar never stands in for a group.
 
 ## Files
 

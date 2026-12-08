@@ -12,15 +12,14 @@
  * - `QuietRow` (agent_working, snoozed, handled, done): one line, subject +
  *   what's happening or how it ended. Actions show on hover.
  *
- * `SubjectMark` is the face: one customer → their avatar; several threads →
- * a stack icon; a PR → the PR icon. A single avatar never stands in for a
- * group.
+ * `SubjectMark` is the face: one customer → their avatar. A group of threads
+ * or a PR gets no mark at all; a single avatar never stands in for a group.
  */
 
 import { Avatar } from "@workspace/ui/components/avatar";
 import { ActionButton } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { AlarmClock, GitPullRequest, Layers, X } from "lucide-react";
+import { AlarmClock, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -151,25 +150,20 @@ function SelectableShell({
   );
 }
 
-/** One customer → avatar. Several threads → stack icon. PR → PR icon. */
+/** One customer → avatar. A group or PR → nothing. */
 function SubjectMark({ subject }: { subject: SubjectView }) {
   const [person] = subject.people;
   if (subject.kind === "thread" && person) {
     return <Avatar variant="user" size="md" fallback={person.name} />;
   }
-  const Icon = subject.kind === "pr" ? GitPullRequest : Layers;
-  return (
-    <span className="flex size-4 shrink-0 items-center justify-center rounded-sm border bg-background-secondary text-foreground-secondary">
-      <Icon className="size-2.5" />
-    </span>
-  );
+  return null;
 }
 
 /**
  * "SSO login fails · (avatar) Priya Nair · Lumen Health · #1851". Title and
  * people in primary, links in tertiary; each piece is its own segment so the
  * line reads as separate facts, not a sentence. The avatar sits with the
- * person; a group or PR keeps its icon by the title.
+ * person; a group or PR has no mark.
  */
 function SubjectLine({
   content,
@@ -188,7 +182,6 @@ function SubjectLine({
         className
       )}
     >
-      {!single && <SubjectMark subject={subject} />}
       <span className="min-w-0 truncate text-foreground-primary">
         {subject.title}
       </span>
