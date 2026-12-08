@@ -160,10 +160,8 @@ function SubjectMark({ subject }: { subject: SubjectView }) {
 }
 
 /**
- * "SSO login fails · (avatar) Priya Nair · Lumen Health", all in primary.
- * No muted extras (links were removed). Each piece is its own segment so the
- * line reads as separate facts, not a sentence. The avatar sits with the
- * person; a group or PR has no mark.
+ * The footer facts as pills: title, then (avatar) person, then company. Every
+ * pill is primary text; nothing muted. Several companies → `PillStack`.
  */
 function SubjectLine({
   content,
@@ -176,47 +174,59 @@ function SubjectLine({
   const [person] = subject.people;
   const single = subject.kind === "thread" && person;
   return (
-    <div
-      className={cn(
-        "flex min-w-0 items-center gap-2 overflow-hidden text-xs text-foreground-tertiary",
-        className
-      )}
-    >
-      <span className="min-w-0 truncate text-foreground-primary">
-        {subject.title}
+    <div className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      <span className={cn(PILL, "min-w-0 shrink")}>
+        <span className="truncate">{subject.title}</span>
       </span>
       {single ? (
         <>
-          <Dot />
-          <span className="flex shrink-0 items-center gap-1.5 text-foreground-primary">
+          <span className={cn(PILL, "pl-0.5")}>
             <Avatar variant="user" size="md" fallback={person.name} />
             {person.name}
           </span>
-          {person.company && (
-            <>
-              <Dot />
-              <span className="shrink-0 text-foreground-primary">
-                {person.company}
-              </span>
-            </>
-          )}
+          {person.company && <span className={PILL}>{person.company}</span>}
         </>
       ) : (
-        <>
-          <Dot />
-          <span className="shrink-0 text-foreground-primary">
-            {subject.who}
-          </span>
-        </>
+        <PillStack items={subject.companies} />
       )}
     </div>
   );
 }
 
-function Dot() {
+const PILL =
+  "flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-background-tertiary px-2 text-xs text-foreground-primary";
+
+/**
+ * Several pills piled up: the first in front, the rest tucked behind it with
+ * just an edge showing. Hovering the stack fans them out so every name reads.
+ */
+function PillStack({ items }: { items: string[] }) {
+  const [front, ...rest] = items;
+  if (!front) {
+    return null;
+  }
   return (
-    <span aria-hidden className="shrink-0 text-foreground-tertiary">
-      ·
+    <span
+      className="group/stack flex shrink-0 items-center"
+      aria-label={items.join(", ")}
+    >
+      <span className={cn(PILL, "relative")} style={{ zIndex: items.length }}>
+        {front}
+      </span>
+      {rest.map((item, i) => (
+        <span
+          key={item}
+          className={cn(
+            PILL,
+            "relative -ml-4 max-w-5 overflow-hidden transition-[max-width,margin] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:max-w-40"
+          )}
+          style={{ zIndex: rest.length - i }}
+        >
+          <span className="opacity-0 transition-opacity duration-200 ease-out group-hover/stack:opacity-100">
+            {item}
+          </span>
+        </span>
+      ))}
     </span>
   );
 }

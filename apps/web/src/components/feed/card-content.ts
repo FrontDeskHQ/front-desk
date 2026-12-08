@@ -84,8 +84,8 @@ export interface SubjectView {
   /** "#1851", "ENG-412", "PR #874". */
   ref: string;
   people: Person[];
-  /** "Priya Nair · Lumen Health", or "Acme, Northwind, Globex". */
-  who: string;
+  /** Every distinct company (or the name, when there's no company). */
+  companies: string[];
 }
 
 export interface CardContent {
@@ -114,11 +114,7 @@ export function subjectView(loop: FeedLoop): SubjectView {
   if (!first) {
     throw new Error(`Loop ${loop.id} has no threads`);
   }
-  const companies = people.map((p) => p.company ?? p.name);
-  const plural =
-    companies.length <= 3
-      ? companies.join(", ")
-      : `${companies.length} customers`;
+  const companies = [...new Set(people.map((p) => p.company ?? p.name))];
   switch (loop.subject.kind) {
     case "thread": {
       return {
@@ -126,9 +122,7 @@ export function subjectView(loop: FeedLoop): SubjectView {
         people,
         ref: `#${first.shortId}`,
         title: first.title,
-        who: first.customer.company
-          ? `${first.customer.name} · ${first.customer.company}`
-          : first.customer.name,
+        companies,
       };
     }
     case "group": {
@@ -137,7 +131,7 @@ export function subjectView(loop: FeedLoop): SubjectView {
         people,
         ref: loop.issue?.key ?? `${loop.threads.length} threads`,
         title: loop.subject.title,
-        who: plural,
+        companies,
       };
     }
     case "pr": {
@@ -146,7 +140,7 @@ export function subjectView(loop: FeedLoop): SubjectView {
         people,
         ref: `PR #${loop.subject.number}`,
         title: loop.subject.title,
-        who: plural,
+        companies,
       };
     }
     default: {
