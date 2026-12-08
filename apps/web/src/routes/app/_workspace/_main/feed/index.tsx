@@ -54,7 +54,7 @@ function FeedPage() {
         </CardAction>
       </CardHeader>
       <div className="flex min-h-0 flex-1">
-        <CardContent className="overflow-y-auto py-10!">
+        <CardContent className="overflow-y-auto py-10! [scrollbar-gutter:stable]">
           <FeedList
             loops={MOCK_LOOPS}
             cards={store.cards}

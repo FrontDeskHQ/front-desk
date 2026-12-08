@@ -137,7 +137,7 @@ function CardFrame({ expanded }: { expanded: boolean }) {
         radius="lg"
         elevation="sm"
         className={cn(
-          "pointer-events-none absolute! inset-y-0 -inset-x-3 before:bg-background-primary transition-opacity duration-200",
+          "pointer-events-none absolute! inset-y-0 -inset-x-3 before:bg-background-tertiary transition-opacity duration-200",
           expanded ? "opacity-100" : "opacity-0"
         )}
       />
