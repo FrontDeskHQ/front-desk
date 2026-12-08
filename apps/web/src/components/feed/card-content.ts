@@ -11,16 +11,15 @@
  * receipt: the subject plus one line of what's happening or how it ended.
  * History never shows in full collapsed; the expanded card owns it.
  *
- *                 subject  now  context  links  overdue  latest  ready
- *   needs_you        ✓      ✓     ✓        ✓       ✓       ✓       ✓
- *   sending          ✓      ✓     -        -       -       -       -
- *   agent_working    ✓      ✓     -        -       ✓       -       -
- *   snoozed          ✓      ✓     -        -       -       -       -
- *   handled          ✓      ✓     -        -       -       -       -
- *   done             ✓      ✓     -        -       -       -       -
+ *                 subject  now  context  links  latest  ready
+ *   needs_you        ✓      ✓     ✓        ✓       ✓       ✓
+ *   sending          ✓      ✓     -        -       -       -
+ *   agent_working    ✓      ✓     -        -       -       -
+ *   snoozed          ✓      ✓     -        -       -       -
+ *   handled          ✓      ✓     -        -       -       -
+ *   done             ✓      ✓     -        -       -       -
  *
- * Wait time is noise until it matters: `overdue` is only set once the loop
- * is past its reply goal (REPLY_GOAL_HOURS, a stand-in for real SLAs).
+ * Wait time is not shown at all (removed 2026-12-08).
  * `links` are written for a person, not a database: "#1851" for one thread,
  * "3 threads" for a group, "by Ana · open 3d" for a PR.
  *
@@ -45,8 +44,6 @@ export interface Disclosure {
   context: boolean;
   /** Where it lives, in human terms ("3 threads", "by Ana · open 3d"). */
   links: boolean;
-  /** How long someone has waited, only once past the reply goal. */
-  overdue: boolean;
   /** The last couple of history entries. */
   latest: boolean;
   /** What the Agent prepared (draft preview or why there's none). */
@@ -57,19 +54,17 @@ const NONE: Disclosure = {
   context: false,
   latest: false,
   links: false,
-  overdue: false,
   ready: false,
 };
 
 export const DISCLOSURE: Record<CardStatus, Disclosure> = {
-  agent_working: { ...NONE, overdue: true },
+  agent_working: NONE,
   done: NONE,
   handled: NONE,
   needs_you: {
     context: true,
     latest: true,
     links: true,
-    overdue: true,
     ready: true,
   },
   sending: NONE,
@@ -106,21 +101,11 @@ export interface CardContent {
   tone: "ask" | "progress" | "receipt";
   context?: string;
   links?: string[];
-  /** Set only when past the reply goal. */
-  overdue?: { waited: string; goal: string };
   latest?: HistoryEntry[];
   ready?: Ready;
   /** First non-quiet action is the card's main move. */
   actions: CardAction[];
 }
-
-/** Reply goal per priority, in hours. Stand-in until loops carry real SLAs. */
-export const REPLY_GOAL_HOURS: Record<Priority, number> = {
-  high: 4,
-  low: 72,
-  medium: 24,
-  urgent: 1,
-};
 
 export const PRIORITY_RANK: Record<Priority, number> = {
   high: 1,
@@ -207,8 +192,6 @@ export function cardContent(
   const show = DISCLOSURE[state.status];
   const actions = actionsFor(loop, state).filter((a) => can(state, a.event));
   const { text, tone } = nowFor(loop, state, now);
-  const goalHours = REPLY_GOAL_HOURS[loop.priority];
-  const isOverdue = now - loop.waitingSince > goalHours * 3_600_000;
   return {
     actions,
     context: show.context ? loop.context : undefined,
@@ -216,13 +199,6 @@ export function cardContent(
     now: text,
     ready: show.ready ? loop.ready : undefined,
     links: show.links ? linksFor(loop, now) : undefined,
-    overdue:
-      show.overdue && isOverdue
-        ? {
-            goal: formatWait(now - goalHours * 3_600_000, now),
-            waited: formatWait(loop.waitingSince, now),
-          }
-        : undefined,
     subject: subjectView(loop),
     tone,
   };

@@ -6,8 +6,8 @@
  * This file only decides HOW, with two shapes:
  *
  * - `NeedsYouRow` (needs_you, sending): cardless. One paragraph, muted
- *   "what happened" then the ask, and a footer line with the subject, the
- *   overdue marker (only past the reply goal) and the actions. Rows are
+ *   "what happened" then the ask, and a footer line with the subject and
+ *   the actions. Rows are
  *   separated by dividers in feed-list.tsx; no border or background.
  * - `QuietRow` (agent_working, snoozed, handled, done): one line, subject +
  *   what's happening or how it ended. Actions show on hover.
@@ -72,7 +72,6 @@ function NeedsYouRow({ content, onEvent }: RowProps) {
       <Story content={content} />
       <div className="flex items-center gap-3">
         <SubjectLine content={content} className="flex-1" />
-        <Overdue content={content} />
         <Actions content={content} onEvent={onEvent} />
       </div>
     </div>
@@ -93,7 +92,6 @@ function QuietRow({ content, onEvent }: RowProps) {
       <span className="min-w-0 flex-1 truncate text-foreground-secondary">
         {content.now}
       </span>
-      <Overdue content={content} />
       <div className="opacity-0 transition-opacity group-hover/card:opacity-100">
         <Actions content={content} onEvent={onEvent} />
       </div>
@@ -167,7 +165,12 @@ function SubjectMark({ subject }: { subject: SubjectView }) {
   );
 }
 
-/** "SSO login fails · Priya Nair · Lumen Health · #1851". One muted line. */
+/**
+ * "SSO login fails · (avatar) Priya Nair · Lumen Health · #1851". Title and
+ * people in primary, links in tertiary; each piece is its own segment so the
+ * line reads as separate facts, not a sentence. The avatar sits with the
+ * person; a group or PR keeps its icon by the title.
+ */
 function SubjectLine({
   content,
   className,
@@ -176,38 +179,57 @@ function SubjectLine({
   className?: string;
 }) {
   const { subject, links } = content;
+  const [person] = subject.people;
+  const single = subject.kind === "thread" && person;
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-1.5 text-xs text-foreground-secondary",
+        "flex min-w-0 items-center gap-2 overflow-hidden text-xs text-foreground-tertiary",
         className
       )}
     >
-      <SubjectMark subject={subject} />
-      <span className="truncate">
-        <span className="text-foreground-primary">{subject.title}</span>
-        {" · "}
-        {subject.who}
-        {links && links.length > 0 && (
-          <span className="text-foreground-tertiary">
-            {" "}
-            · {links.join(" · ")}
-          </span>
-        )}
+      {!single && <SubjectMark subject={subject} />}
+      <span className="min-w-0 truncate text-foreground-primary">
+        {subject.title}
       </span>
+      {single ? (
+        <>
+          <Dot />
+          <span className="flex shrink-0 items-center gap-1.5 text-foreground-primary">
+            <Avatar variant="user" size="md" fallback={person.name} />
+            {person.name}
+          </span>
+          {person.company && (
+            <>
+              <Dot />
+              <span className="shrink-0 text-foreground-primary">
+                {person.company}
+              </span>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <Dot />
+          <span className="shrink-0 text-foreground-primary">
+            {subject.who}
+          </span>
+        </>
+      )}
+      {links?.map((link) => (
+        <span key={link} className="flex shrink-0 items-center gap-2">
+          <Dot />
+          {link}
+        </span>
+      ))}
     </div>
   );
 }
 
-/** Only rendered past the reply goal. Otherwise wait time is noise. */
-function Overdue({ content }: { content: CardContent }) {
-  if (!content.overdue) {
-    return null;
-  }
+function Dot() {
   return (
-    <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-foreground-primary">
-      <span className="size-1.5 rounded-full bg-destructive" />
-      Waiting {content.overdue.waited} · goal {content.overdue.goal}
+    <span aria-hidden className="shrink-0 text-foreground-tertiary">
+      ·
     </span>
   );
 }
