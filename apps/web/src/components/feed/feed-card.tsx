@@ -199,7 +199,8 @@ const PILL =
 /**
  * Several pills piled up: the first in front, each next one tucked under the
  * one before, cut short with its name fading out, enough to glance at but
- * not read in full. Hovering the stack fans them out so every name reads.
+ * not read in full. The name is clipped to the pill's content box, so the
+ * fade is fully transparent before the right padding starts. Hovering the stack fans them out so every name reads.
  */
 function PillStack({ items }: { items: string[] }) {
   const [front, ...rest] = items;
@@ -223,7 +224,7 @@ function PillStack({ items }: { items: string[] }) {
           )}
           style={{ zIndex: rest.length - i }}
         >
-          <span className="mask-r-from-40% group-hover/stack:mask-none">
+          <span className="min-w-0 overflow-hidden mask-r-from-40% mask-r-to-100% group-hover/stack:mask-none">
             {item}
           </span>
         </span>
