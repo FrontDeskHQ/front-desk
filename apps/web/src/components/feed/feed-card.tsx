@@ -180,12 +180,12 @@ function SubjectLine({
       </span>
       {single ? (
         <>
-          <span className={cn(PILL, "pl-1")}>
+          <span className={cn(PILL, "pl-[3px]")}>
             <Avatar variant="user" size="sm" fallback={person.name} />
             {person.name}
           </span>
           {person.company && (
-            <span className={cn(PILL, "pl-1")}>
+            <span className={cn(PILL, "pl-[3px]")}>
               <Avatar variant="org" size="sm" className={ORG_AVATAR} fallback={person.company} />
               {person.company}
             </span>
@@ -235,7 +235,7 @@ function PillStack({ items }: { items: string[] }) {
       aria-label={items.join(", ")}
     >
       <span
-        className={cn(PILL, "relative pl-1")}
+        className={cn(PILL, "relative pl-[3px]")}
         style={{ zIndex: items.length }}
       >
         <Avatar variant="org" size="sm" className={ORG_AVATAR} fallback={front} />
@@ -246,7 +246,7 @@ function PillStack({ items }: { items: string[] }) {
           key={item}
           className={cn(
             PILL,
-            "relative -ml-2.5 overflow-hidden pl-3.5 transition-[margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:pl-1",
+            "relative -ml-2.5 overflow-hidden pl-[13px] transition-[margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:pl-[3px]",
             STACK_SHADOW
           )}
           style={{ zIndex: rest.length - i }}
