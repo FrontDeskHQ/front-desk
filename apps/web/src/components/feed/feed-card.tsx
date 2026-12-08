@@ -45,7 +45,6 @@ export interface FeedCardProps {
   loop: FeedLoop;
   state: CardState;
   onEvent: (event: CardEvent) => void;
-  selected: boolean;
   onSelect: () => void;
 }
 
@@ -77,11 +76,7 @@ export function FeedCard(props: FeedCardProps) {
       initial={false}
       animate={{ marginBottom: expanded ? 8 : 0, marginTop: expanded ? 8 : 0 }}
       transition={motionT}
-      className={cn(
-        "group/row relative rounded-lg outline-offset-4",
-        props.selected &&
-          "outline outline-1 outline-dashed outline-foreground-tertiary"
-      )}
+      className="group/row relative rounded-lg"
     >
       <CardFrame expanded={expanded} />
       <div className="relative">

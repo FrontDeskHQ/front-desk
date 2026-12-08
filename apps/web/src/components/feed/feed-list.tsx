@@ -118,7 +118,6 @@ export function FeedList(props: Props) {
 function CardStack({
   items,
   cards,
-  selectedId,
   onSelect,
   onEvent,
 }: Props & { items: FeedLoop[] }) {
@@ -141,7 +140,8 @@ function CardStack({
           if (!card) {
             return null;
           }
-          // An expanded card is framed, so no divider touches it.
+          // An expanded card is framed, so no divider touches it. Same for a
+          // hovered row (its own divider, and the next row's via `*:hover+&`).
           const prev = items[i - 1];
           const divider =
             i > 0 &&
@@ -157,14 +157,13 @@ function CardStack({
               transition={{ ...enter, layout }}
               style={{ transformOrigin: "top center" }}
               className={cn(
-                "border-t transition-colors duration-200",
+                "border-t transition-colors duration-200 hover:border-transparent [*:hover+&]:border-transparent",
                 !divider && "border-transparent"
               )}
             >
               <FeedCard
                 loop={loop}
                 state={card}
-                selected={selectedId === loop.id}
                 onSelect={() => onSelect(loop.id)}
                 onEvent={(event) => {
                   onSelect(loop.id);
