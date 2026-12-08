@@ -134,13 +134,19 @@ function CardStack({
     : { duration: ENTER_S, ease: EASE_IN_OUT_CUBIC };
 
   return (
-    <div className="flex flex-col divide-y">
+    <div className="flex flex-col">
       <AnimatePresence initial={false} mode="popLayout">
-        {items.map((loop) => {
+        {items.map((loop, i) => {
           const card = cards[loop.id];
           if (!card) {
             return null;
           }
+          // An expanded card is framed, so no divider touches it.
+          const prev = items[i - 1];
+          const divider =
+            i > 0 &&
+            card.view !== "expanded" &&
+            (!prev || cards[prev.id]?.view !== "expanded");
           return (
             <motion.div
               key={loop.id}
@@ -150,6 +156,10 @@ function CardStack({
               exit={{ opacity: 0, scale: 0.95, transition: exit, y: -6 }}
               transition={{ ...enter, layout }}
               style={{ transformOrigin: "top center" }}
+              className={cn(
+                "border-t transition-colors duration-200",
+                !divider && "border-transparent"
+              )}
             >
               <FeedCard
                 loop={loop}

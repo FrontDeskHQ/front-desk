@@ -54,8 +54,8 @@
  *
  *        collapsed ──EXPAND──▶ expanded ──COLLAPSE──▶ collapsed
  *
- *     Only the collapsed view is designed so far. The expanded view renders a
- *     placeholder.
+ *     The expanded card's content isn't designed yet; its body is a
+ *     placeholder. One card at a time is a feed rule, enforced in use-feed.ts.
  *
  *  Event sources:
  *     system/Agent  AGENT_NEEDS_YOU, AGENT_CLOSED_LOOP, LOOP_REOPENED,

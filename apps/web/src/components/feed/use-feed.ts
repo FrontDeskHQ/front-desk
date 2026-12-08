@@ -6,6 +6,8 @@
  * - `force(cardId, status)` is a DEV-ONLY escape hatch for the controls panel.
  *   It skips the machine to jump a card into any status. Product UI must never
  *   call it.
+ * - Only one card is expanded at a time. That's a feed rule, not a card
+ *   rule, so it lives here: an accepted EXPAND collapses every other card.
  * - Timers (the undo window) are side effects, so they live here, not in the
  *   pure machine. They fire ordinary events (`UNDO_WINDOW_ELAPSED`).
  */
@@ -48,6 +50,16 @@ function appendLog(log: LogEntry[], entry: Omit<LogEntry, "id">): LogEntry[] {
   return [{ ...entry, id: logSeq }, ...log].slice(0, LOG_LIMIT);
 }
 
+/** One card is expanded at a time: expanding one collapses the rest. */
+function collapseAll(cards: Record<string, CardState>) {
+  return Object.fromEntries(
+    Object.entries(cards).map(([id, card]) => [
+      id,
+      card.view === "expanded" ? { ...card, view: "collapsed" as const } : card,
+    ])
+  );
+}
+
 function reducer(state: FeedStoreState, action: Action): FeedStoreState {
   switch (action.type) {
     case "send": {
@@ -64,9 +76,18 @@ function reducer(state: FeedStoreState, action: Action): FeedStoreState {
         from: current.status,
         to: next?.status ?? null,
       });
-      return next
-        ? { cards: { ...state.cards, [action.cardId]: next }, log }
-        : { ...state, log };
+      if (!next) {
+        return { ...state, log };
+      }
+      return {
+        cards: {
+          ...(action.event.type === "EXPAND"
+            ? collapseAll(state.cards)
+            : state.cards),
+          [action.cardId]: next,
+        },
+        log,
+      };
     }
     case "force": {
       const current = state.cards[action.cardId];

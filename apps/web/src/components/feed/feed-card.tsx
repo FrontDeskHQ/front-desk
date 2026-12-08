@@ -12,16 +12,21 @@
  * - `QuietRow` (agent_working, snoozed, handled, done): one line, subject +
  *   what's happening or how it ended. Actions show on hover.
  *
+ * Clicking a row expands it into a card (`CardFrame` + a taller body); one
+ * card is expanded at a time (use-feed.ts). Clicking the expanded card's
+ * row, or Escape, collapses it. The expanded content isn't designed yet.
+ *
  * `SubjectMark` is the face: one customer → their avatar. A group of threads
  * or a PR gets no mark at all; a single avatar never stands in for a group.
  */
 
 import { Avatar } from "@workspace/ui/components/avatar";
 import { ActionButton } from "@workspace/ui/components/button";
+import { SurfaceFrame } from "@workspace/ui/components/surface-frame";
 import { cn } from "@workspace/ui/lib/utils";
 import { AlarmClock, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
 
 import { cardContent } from "./card-content";
 import type { CardAction, CardContent, SubjectView } from "./card-content";
@@ -47,17 +52,101 @@ export interface FeedCardProps {
 type RowProps = FeedCardProps & { content: CardContent };
 
 export function FeedCard(props: FeedCardProps) {
-  const content = useCardContent(props.loop, props.state);
-  const Row = QUIET_STATUSES.has(props.state.status) ? QuietRow : NeedsYouRow;
+  const { state, onEvent, onSelect } = props;
+  const content = useCardContent(props.loop, state);
+  const Row = QUIET_STATUSES.has(state.status) ? QuietRow : NeedsYouRow;
+  const expanded = state.view === "expanded";
+  const reduce = useReducedMotion();
+  const motionT = reduce ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT_CUBIC };
+
+  useEffect(() => {
+    if (!expanded) {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onEvent({ type: "COLLAPSE" });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded, onEvent]);
+
   return (
-    <SelectableShell selected={props.selected} onSelect={props.onSelect}>
-      <Row {...props} content={content} />
-      {props.state.view === "expanded" && (
-        <div className="mb-3 rounded-md border border-dashed px-3 py-4 text-center text-xs text-foreground-secondary">
-          Expanded view isn't designed yet
-        </div>
+    <motion.div
+      initial={false}
+      animate={{ marginBottom: expanded ? 8 : 0, marginTop: expanded ? 8 : 0 }}
+      transition={motionT}
+      className={cn(
+        "group/row relative rounded-lg outline-offset-4",
+        props.selected &&
+          "outline outline-1 outline-dashed outline-foreground-tertiary"
       )}
-    </SelectableShell>
+    >
+      <CardFrame expanded={expanded} />
+      <div className="relative">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Collapse card" : "Expand card"}
+          onClick={() => {
+            onSelect();
+            onEvent({ type: expanded ? "COLLAPSE" : "EXPAND" });
+          }}
+          className="absolute inset-y-0 -inset-x-3 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+          <Row {...props} content={content} />
+        </div>
+      </div>
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            key="body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={motionT}
+            className="relative overflow-hidden"
+          >
+            <div className="flex min-h-56 items-center justify-center px-1 pb-4 text-xs text-foreground-tertiary">
+              Expanded content isn't designed yet
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+const EASE_OUT_CUBIC = [0.215, 0.61, 0.355, 1] as const;
+
+/**
+ * What turns a cardless row into a card. Collapsed, it's only a faint hover
+ * tint so the row reads as clickable. Expanded, it's a full surface frame:
+ * border, fill and elevation. It sits 12px outside the row (`-inset-x-3`)
+ * so the row's text doesn't move when the frame appears.
+ */
+function CardFrame({ expanded }: { expanded: boolean }) {
+  return (
+    <>
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-y-0 -inset-x-3 rounded-lg bg-foreground-primary/[0.03] opacity-0 transition-opacity duration-150",
+          !expanded && "group-hover/row:opacity-100"
+        )}
+      />
+      <SurfaceFrame
+        aria-hidden
+        radius="lg"
+        elevation="sm"
+        className={cn(
+          "pointer-events-none absolute! inset-y-0 -inset-x-3 before:bg-background-primary transition-opacity duration-200",
+          expanded ? "opacity-100" : "opacity-0"
+        )}
+      />
+    </>
   );
 }
 
@@ -113,41 +202,6 @@ function useCardContent(loop: FeedLoop, state: CardState): CardContent {
     return () => clearInterval(id);
   }, [state.status]);
   return cardContent(loop, state, now);
-}
-
-/**
- * Click-to-select for the dev controls. A whole-card button sits under the
- * content; only the content's own buttons take clicks. The selection ring is
- * a dev affordance, not part of the design.
- */
-function SelectableShell({
-  selected,
-  onSelect,
-  children,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "relative rounded-md outline-offset-2",
-        selected &&
-          "outline outline-1 outline-dashed outline-foreground-tertiary"
-      )}
-    >
-      <button
-        type="button"
-        aria-label="Select card"
-        onClick={onSelect}
-        className="absolute inset-0 rounded-md outline-none"
-      />
-      <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
-        {children}
-      </div>
-    </div>
-  );
 }
 
 /** One customer → avatar. A group or PR → nothing. */
