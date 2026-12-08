@@ -160,8 +160,8 @@ function SubjectMark({ subject }: { subject: SubjectView }) {
 }
 
 /**
- * "SSO login fails · (avatar) Priya Nair · Lumen Health · #1851". Title and
- * people in primary, links in tertiary; each piece is its own segment so the
+ * "SSO login fails · (avatar) Priya Nair · Lumen Health", all in primary.
+ * No muted extras (links were removed). Each piece is its own segment so the
  * line reads as separate facts, not a sentence. The avatar sits with the
  * person; a group or PR has no mark.
  */
@@ -172,7 +172,7 @@ function SubjectLine({
   content: CardContent;
   className?: string;
 }) {
-  const { subject, links } = content;
+  const { subject } = content;
   const [person] = subject.people;
   const single = subject.kind === "thread" && person;
   return (
@@ -209,12 +209,6 @@ function SubjectLine({
           </span>
         </>
       )}
-      {links?.map((link) => (
-        <span key={link} className="flex shrink-0 items-center gap-2">
-          <Dot />
-          {link}
-        </span>
-      ))}
     </div>
   );
 }

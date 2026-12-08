@@ -11,17 +11,16 @@
  * receipt: the subject plus one line of what's happening or how it ended.
  * History never shows in full collapsed; the expanded card owns it.
  *
- *                 subject  now  context  links  latest  ready
- *   needs_you        ✓      ✓     ✓        ✓       ✓       ✓
- *   sending          ✓      ✓     -        -       -       -
- *   agent_working    ✓      ✓     -        -       -       -
- *   snoozed          ✓      ✓     -        -       -       -
- *   handled          ✓      ✓     -        -       -       -
- *   done             ✓      ✓     -        -       -       -
+ *                 subject  now  context  latest  ready
+ *   needs_you        ✓      ✓     ✓        ✓       ✓
+ *   sending          ✓      ✓     -        -       -
+ *   agent_working    ✓      ✓     -        -       -
+ *   snoozed          ✓      ✓     -        -       -
+ *   handled          ✓      ✓     -        -       -
+ *   done             ✓      ✓     -        -       -
  *
- * Wait time is not shown at all (removed 2026-12-08).
- * `links` are written for a person, not a database: "#1851" for one thread,
- * "3 threads" for a group, "by Ana · open 3d" for a PR.
+ * Not shown at all (removed 2026-12-08): wait time, and links such as
+ * "#1851", "3 threads" or "by Ana · open 3d · fixes ENG-421".
  *
  * `latest` and `ready` are offered for "needs you"; a variant may still leave
  * them out. Actions are only offered when the machine accepts their event
@@ -42,8 +41,6 @@ import type {
 export interface Disclosure {
   /** What happened so far. */
   context: boolean;
-  /** Where it lives, in human terms ("3 threads", "by Ana · open 3d"). */
-  links: boolean;
   /** The last couple of history entries. */
   latest: boolean;
   /** What the Agent prepared (draft preview or why there's none). */
@@ -53,7 +50,6 @@ export interface Disclosure {
 const NONE: Disclosure = {
   context: false,
   latest: false,
-  links: false,
   ready: false,
 };
 
@@ -64,7 +60,6 @@ export const DISCLOSURE: Record<CardStatus, Disclosure> = {
   needs_you: {
     context: true,
     latest: true,
-    links: true,
     ready: true,
   },
   sending: NONE,
@@ -100,7 +95,6 @@ export interface CardContent {
   /** How loud the card is: an ask, something in flight, or a receipt. */
   tone: "ask" | "progress" | "receipt";
   context?: string;
-  links?: string[];
   latest?: HistoryEntry[];
   ready?: Ready;
   /** First non-quiet action is the card's main move. */
@@ -113,19 +107,6 @@ export const PRIORITY_RANK: Record<Priority, number> = {
   medium: 2,
   urgent: 0,
 };
-
-/** Compact wait: "47m", "3h", "2d". */
-export function formatWait(since: number, now = Date.now()): string {
-  const mins = Math.max(1, Math.round((now - since) / 60_000));
-  if (mins < 60) {
-    return `${mins}m`;
-  }
-  const hours = Math.round(mins / 60);
-  if (hours < 24) {
-    return `${hours}h`;
-  }
-  return `${Math.round(hours / 24)}d`;
-}
 
 export function subjectView(loop: FeedLoop): SubjectView {
   const people = loop.threads.map((t) => t.customer);
@@ -198,35 +179,9 @@ export function cardContent(
     latest: show.latest ? loop.history.slice(-2) : undefined,
     now: text,
     ready: show.ready ? loop.ready : undefined,
-    links: show.links ? linksFor(loop, now) : undefined,
     subject: subjectView(loop),
     tone,
   };
-}
-
-/** Where the loop lives, phrased for a person scanning the feed. */
-function linksFor(loop: FeedLoop, now: number): string[] {
-  const issue = loop.issue ? [loop.issue.key] : [];
-  switch (loop.subject.kind) {
-    case "thread": {
-      return [`#${loop.threads[0]?.shortId}`, ...issue];
-    }
-    case "group": {
-      return [`${loop.threads.length} threads`, ...issue];
-    }
-    case "pr": {
-      const author = loop.subject.author.split(" ")[0];
-      return [
-        `by ${author}`,
-        `open ${formatWait(loop.subject.openedAt, now)}`,
-        ...(loop.issue ? [`fixes ${loop.issue.key}`] : []),
-      ];
-    }
-    default: {
-      const exhaustive: never = loop.subject;
-      return exhaustive;
-    }
-  }
 }
 
 function draftTarget(loop: FeedLoop) {

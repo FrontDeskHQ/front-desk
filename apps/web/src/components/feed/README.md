@@ -20,9 +20,9 @@ To change behavior: edit `machine.ts` (table comment and `TRANSITIONS`), then `c
 
 ## What a card shows: `DISCLOSURE`
 
-Every loop has the same parts (`mock-loops.ts`): **subject** (one thread, a group of threads, a PR), **context** (what happened), **now** (what matters now, per status), **history** (the timeline), **ready** (what the Agent prepared), plus links and the actions.
+Every loop has the same parts (`mock-loops.ts`): **subject** (one thread, a group of threads, a PR), **context** (what happened), **now** (what matters now, per status), **history** (the timeline), **ready** (what the Agent prepared), plus the actions.
 
-`DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, links, the latest history and the draft. Links are phrased for people: "#1851" for one thread, "3 threads" for a group, "by Ana · open 3d · fixes ENG-421" for a PR. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. `feed-card.tsx` renders what `cardContent()` returns and nothing more.
+`DISCLOSURE` in `card-content.ts` decides which of those a collapsed card shows in each status. Only "needs you" carries context, the latest history and the draft. Every other status is a receipt: subject plus one line. Full history belongs to the expanded card. `feed-card.tsx` renders what `cardContent()` returns and nothing more.
 
 Plural subjects: one customer gets an avatar, shown next to their name in the footer line. A group of threads or a PR gets no mark (the stack and PR icons were dropped 2026-12-08), and the people become a list of companies. A single avatar never stands in for a group.
 
@@ -40,7 +40,7 @@ Plural subjects: one customer gets an avatar, shown next to their name in the fo
 
 ## Status
 
-- Collapsed view: LOCKED to "Open" (2026-12-07). Cardless rows split by dividers: one paragraph (muted "what happened", then the ask), and a footer line with the subject and actions. The footer pieces are separate segments with dots between them: title, then (avatar) person, then company, all in primary, then links in tertiary. Four rounds of variants led here; they're in this branch's git history (`collapsed-card-variants.tsx` before the rename) if you need to look back.
-- Rejected along the way: big-number tiles (read like a metric), a step tracker on the collapsed card (may fit the expanded view), signals-card clones, bordered cards for everything (too heavy), wait time of any kind (removed 2026-12-08), raw thread numbers on PR subjects (now "by Ana · open 3d · fixes ENG-421").
+- Collapsed view: LOCKED to "Open" (2026-12-07). Cardless rows split by dividers: one paragraph (muted "what happened", then the ask), and a footer line with the subject and actions. The footer pieces are separate segments with dots between them: title, then (avatar) person, then company, all in primary. Nothing muted on that line. Four rounds of variants led here; they're in this branch's git history (`collapsed-card-variants.tsx` before the rename) if you need to look back.
+- Rejected along the way: big-number tiles (read like a metric), a step tracker on the collapsed card (may fit the expanded view), signals-card clones, bordered cards for everything (too heavy), wait time of any kind (removed 2026-12-08), raw thread numbers on PR subjects, and then any muted links on the footer line at all ("#1851", "by Ana · open 3d"; removed 2026-12-08).
 - Expanded view: not designed. `EXPAND` works and renders a placeholder.
 - Sorting: "Needs you" by priority then longest wait; other groups by longest wait.
