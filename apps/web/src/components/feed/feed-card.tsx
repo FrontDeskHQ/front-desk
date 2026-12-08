@@ -197,8 +197,9 @@ const PILL =
   "flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-background-tertiary px-2 text-xs text-foreground-primary";
 
 /**
- * Several pills piled up: the first in front, the rest tucked behind it with
- * just an edge showing. Hovering the stack fans them out so every name reads.
+ * Several pills piled up: the first in front, each next one tucked under the
+ * one before, cut short with its name fading out, enough to glance at but
+ * not read in full. Hovering the stack fans them out so every name reads.
  */
 function PillStack({ items }: { items: string[] }) {
   const [front, ...rest] = items;
@@ -218,11 +219,11 @@ function PillStack({ items }: { items: string[] }) {
           key={item}
           className={cn(
             PILL,
-            "relative -ml-4 max-w-5 overflow-hidden transition-[max-width,margin] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:max-w-40"
+            "relative -ml-2.5 max-w-16 overflow-hidden pl-4 transition-[max-width,margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:max-w-40 group-hover/stack:pl-2"
           )}
           style={{ zIndex: rest.length - i }}
         >
-          <span className="opacity-0 transition-opacity duration-200 ease-out group-hover/stack:opacity-100">
+          <span className="mask-r-from-40% group-hover/stack:mask-none">
             {item}
           </span>
         </span>
