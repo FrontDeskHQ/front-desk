@@ -197,6 +197,16 @@ const PILL =
   "flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-background-tertiary px-2 text-xs text-foreground-primary";
 
 /**
+ * The shadow the pill in front casts on this one. A transparent pill-shaped
+ * ghost sits exactly where the front pill's right end overlaps (10px in, as
+ * `-ml-2.5`), and only its shadow shows. The pill's `overflow-hidden` clips
+ * it, so the shadow lands on this pill and nowhere else. Gone on hover, when
+ * the stack fans out.
+ */
+const STACK_SHADOW =
+  "before:-inset-y-px before:pointer-events-none before:absolute before:right-[calc(100%-10px)] before:w-5 before:rounded-full before:shadow-[1px_0_4px_rgb(0_0_0/0.35)] before:transition-opacity before:duration-200 before:content-[''] group-hover/stack:before:opacity-0";
+
+/**
  * Several pills piled up: the first in front, each next one tucked under the
  * one before, cut short with its name fading out, enough to glance at but
  * not read in full. The name is clipped to the pill's content box, so the
@@ -220,7 +230,8 @@ function PillStack({ items }: { items: string[] }) {
           key={item}
           className={cn(
             PILL,
-            "relative -ml-2.5 max-w-16 overflow-hidden pl-4 transition-[max-width,margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:max-w-40 group-hover/stack:pl-2"
+            "relative -ml-2.5 max-w-16 overflow-hidden pl-4 transition-[max-width,margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:max-w-40 group-hover/stack:pl-2",
+            STACK_SHADOW
           )}
           style={{ zIndex: rest.length - i }}
         >
