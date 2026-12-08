@@ -207,10 +207,9 @@ const STACK_SHADOW =
   "before:-inset-y-px before:pointer-events-none before:absolute before:right-[calc(100%-10px)] before:w-5 before:rounded-full before:shadow-[1px_0_4px_rgb(0_0_0/0.35)] before:transition-opacity before:duration-200 before:content-[''] group-hover/stack:before:opacity-0";
 
 /**
- * Several pills piled up: the first in front, each next one tucked under the
- * one before, cut short with its name fading out, enough to glance at but
- * not read in full. The name is clipped to the pill's content box, so the
- * fade is fully transparent before the right padding starts. Hovering the stack fans them out so every name reads.
+ * Several pills piled up: the first in front, each next one tucked 10px
+ * under the one before. Every pill is as wide as its name. Hovering the
+ * stack spreads them apart.
  */
 function PillStack({ items }: { items: string[] }) {
   const [front, ...rest] = items;
@@ -230,14 +229,12 @@ function PillStack({ items }: { items: string[] }) {
           key={item}
           className={cn(
             PILL,
-            "relative -ml-2.5 max-w-16 overflow-hidden pl-4 transition-[max-width,margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:max-w-40 group-hover/stack:pl-2",
+            "relative -ml-2.5 overflow-hidden pl-4 transition-[margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:pl-2",
             STACK_SHADOW
           )}
           style={{ zIndex: rest.length - i }}
         >
-          <span className="min-w-0 overflow-hidden mask-r-from-40% mask-r-to-100% group-hover/stack:mask-none">
-            {item}
-          </span>
+          {item}
         </span>
       ))}
     </span>
