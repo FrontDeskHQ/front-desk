@@ -157,7 +157,7 @@ function CardStack({
               transition={{ ...enter, layout }}
               style={{ transformOrigin: "top center" }}
               className={cn(
-                "border-t transition-colors duration-200 hover:border-transparent [*:hover+&]:border-transparent",
+                "border-t hover:border-transparent [*:hover+&]:border-transparent",
                 !divider && "border-transparent"
               )}
             >

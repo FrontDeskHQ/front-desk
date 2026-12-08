@@ -128,7 +128,7 @@ function CardFrame({ expanded }: { expanded: boolean }) {
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-y-0 -inset-x-3 rounded-lg bg-foreground-primary/[0.03] opacity-0 transition-opacity duration-150",
+          "pointer-events-none absolute inset-y-0 -inset-x-3 rounded-lg bg-foreground-primary/[0.03] opacity-0",
           !expanded && "group-hover/row:opacity-100"
         )}
       />
@@ -175,7 +175,7 @@ function QuietRow({ content, onEvent }: RowProps) {
       <span className="min-w-0 flex-1 truncate text-foreground-secondary">
         {content.now}
       </span>
-      <div className="opacity-0 transition-opacity group-hover/card:opacity-100">
+      <div className="opacity-0 group-hover/card:opacity-100">
         <Actions content={content} onEvent={onEvent} />
       </div>
     </div>
@@ -267,7 +267,7 @@ const PILL =
  * the stack fans out.
  */
 const STACK_SHADOW =
-  "before:-inset-y-px before:pointer-events-none before:absolute before:right-[calc(100%-10px)] before:w-5 before:rounded-full before:shadow-[1px_0_4px_rgb(0_0_0/0.35)] before:transition-opacity before:duration-200 before:content-[''] group-hover/stack:before:opacity-0";
+  "before:-inset-y-px before:pointer-events-none before:absolute before:right-[calc(100%-10px)] before:w-5 before:rounded-full before:shadow-[1px_0_4px_rgb(0_0_0/0.35)] before:content-[''] group-hover/stack:before:opacity-0";
 
 /**
  * Several pills piled up: the first in front, each next one tucked 10px
@@ -296,7 +296,7 @@ function PillStack({ items }: { items: string[] }) {
           key={item}
           className={cn(
             PILL,
-            "relative -ml-2.5 overflow-hidden pl-[13px] transition-[margin,padding] duration-200 ease-out group-hover/stack:ml-1.5 group-hover/stack:pl-[3px]",
+            "relative -ml-2.5 overflow-hidden pl-[13px] group-hover/stack:ml-1.5 group-hover/stack:pl-[3px]",
             STACK_SHADOW
           )}
           style={{ zIndex: rest.length - i }}
@@ -349,7 +349,7 @@ function Actions({
   const notNeeded = content.actions.find((a) => a.id === "not-needed");
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <div className="flex opacity-0 transition-opacity group-hover/card:opacity-100">
+      <div className="flex opacity-0 group-hover/card:opacity-100">
         {snooze && (
           <ActionButton
             size="sm"
