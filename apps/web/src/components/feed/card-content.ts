@@ -11,13 +11,17 @@
  * receipt: the subject plus one line of what's happening or how it ended.
  * History never shows in full collapsed; the expanded card owns it.
  *
- *                 subject  now  context  latest  ready
- *   needs_you        ✓      ✓     ✓        ✓       ✓
- *   sending          ✓      ✓     -        -       -
- *   agent_working    ✓      ✓     -        -       -
- *   snoozed          ✓      ✓     -        -       -
- *   handled          ✓      ✓     -        -       -
- *   done             ✓      ✓     -        -       -
+ *                 subject  now  context  latest  ready  line
+ *   needs_you        ✓      ✓     ✓        ✓       ✓      ✓
+ *   sending          ✓      ✓     -        -       -      -
+ *   agent_working    ✓      ✓     -        -       -      -
+ *   snoozed          ✓      ✓     -        -       -      -
+ *   handled          ✓      ✓     -        -       -      -
+ *   done             ✓      ✓     -        -       -      -
+ *
+ * `line` is the Agent's own sentence for the row (person first, stakes in
+ * words, ends on a question). When there is one, the needs-you row shows it
+ * instead of context + now.
  *
  * Not shown at all (removed 2026-12-08): wait time, and links such as
  * "#1851", "3 threads" or "by Ana · open 3d · fixes ENG-421".
@@ -30,6 +34,7 @@
 import { can } from "./machine";
 import type { CardEvent, CardState, CardStatus } from "./machine";
 import type {
+  AgentLine,
   FeedLoop,
   HistoryEntry,
   Person,
@@ -45,11 +50,14 @@ export interface Disclosure {
   latest: boolean;
   /** What the Agent prepared (draft preview or why there's none). */
   ready: boolean;
+  /** The Agent's line for the row (`FeedLoop.agentLine`). */
+  line: boolean;
 }
 
 const NONE: Disclosure = {
   context: false,
   latest: false,
+  line: false,
   ready: false,
 };
 
@@ -60,6 +68,7 @@ export const DISCLOSURE: Record<CardStatus, Disclosure> = {
   needs_you: {
     context: true,
     latest: true,
+    line: true,
     ready: true,
   },
   sending: NONE,
@@ -97,6 +106,7 @@ export interface CardContent {
   context?: string;
   latest?: HistoryEntry[];
   ready?: Ready;
+  line?: AgentLine;
   /** First non-quiet action is the card's main move. */
   actions: CardAction[];
 }
@@ -171,6 +181,7 @@ export function cardContent(
     actions,
     context: show.context ? loop.context : undefined,
     latest: show.latest ? loop.history.slice(-2) : undefined,
+    line: show.line ? loop.agentLine : undefined,
     now: text,
     ready: show.ready ? loop.ready : undefined,
     subject: subjectView(loop),

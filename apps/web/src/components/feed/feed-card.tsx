@@ -1,14 +1,17 @@
 /**
- * The COLLAPSED feed card. Locked layout: "Open" (picked 2026-12-07 after
- * four rounds; the rejected variants live in git history on this branch).
+ * The COLLAPSED feed card. The needs-you row is locked to "Who first + ask"
+ * (2026-12-10, see README.md).
  *
  * WHAT a card shows per status is fixed in card-content.ts (`DISCLOSURE`).
  * This file only decides HOW, with two shapes:
  *
- * - `NeedsYouRow` (needs_you, sending): cardless. One paragraph, muted
- *   "what happened" then the ask, and a footer line with the subject and
- *   the actions. Rows are
- *   separated by dividers in feed-list.tsx; no border or background.
+ * - `NeedsYouRow` (needs_you, sending): cardless. One paragraph in the
+ *   Agent's words with the actions at its bottom-right: the lead (person
+ *   first, stakes in words) in primary, then the ask, a question the main
+ *   button answers, muted. People, companies, issues and PRs are mention
+ *   chips with hover cards (rich-text.tsx). Without an Agent line (sending,
+ *   or a loop that has none) it falls back to context (muted) + now. Rows
+ *   are separated by dividers in feed-list.tsx; no border or background.
  * - `QuietRow` (agent_working, snoozed, handled, done): one line, subject +
  *   what's happening or how it ended. Actions show on hover.
  *
@@ -27,8 +30,9 @@ import { AlarmClock, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cardContent } from "./card-content";
-import { Story, SubjectLine, SubjectMark } from "./card-pieces";
+import { SubjectMark } from "./card-pieces";
 import { ExpandedCard } from "./expanded-card";
+import { AgentText } from "./rich-text";
 import type { CardAction, CardContent } from "./card-content";
 import type { CardEvent, CardState, CardStatus } from "./machine";
 import type { FeedLoop } from "./mock-loops";
@@ -115,14 +119,24 @@ export function FeedCard(props: FeedCardProps) {
 // Needs you (and sending)
 // ---------------------------------------------------------------------------
 
-function NeedsYouRow({ content, onEvent }: RowProps) {
+function NeedsYouRow({ loop, content, onEvent }: RowProps) {
+  const segments = content.line
+    ? [
+        { className: "text-foreground-primary", text: content.line.lead },
+        { className: "text-foreground-secondary", text: content.line.ask },
+      ]
+    : [
+        ...(content.context
+          ? [{ className: "text-foreground-secondary", text: content.context }]
+          : []),
+        { className: "text-foreground-primary", text: content.now },
+      ];
   return (
-    <div className="group/card flex flex-col gap-2 px-1 py-4">
-      <Story content={content} />
-      <div className="flex items-center gap-3">
-        <SubjectLine content={content} className="flex-1" />
-        <Actions content={content} onEvent={onEvent} />
-      </div>
+    <div className="group/card flex items-end gap-4 px-1 py-4">
+      <p className="min-w-0 flex-1 text-sm leading-6">
+        <AgentText loop={loop} segments={segments} />
+      </p>
+      <Actions content={content} onEvent={onEvent} />
     </div>
   );
 }

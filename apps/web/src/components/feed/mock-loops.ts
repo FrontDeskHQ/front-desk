@@ -13,6 +13,7 @@
  *             or how it ended.
  *   history   The loop's timeline. Spans threads, issues and PRs.
  *   ready     What the Agent prepared (a draft, or nothing and why).
+ *   agentLine What the Agent writes on the needs-you row (lead + ask).
  *
  * Copy rule from the spec: users see sentences; "loop" never appears.
  */
@@ -81,6 +82,14 @@ export type Ready =
     }
   | { kind: "nothing"; reason: string };
 
+/** The needs-you row: `lead` (primary) then `ask` (muted). */
+export interface AgentLine {
+  /** Opens with the person; says the stakes in words. */
+  lead: string;
+  /** Ends on a question the main button answers. */
+  ask: string;
+}
+
 export interface FeedLoop {
   id: string;
   kind: LoopKind;
@@ -91,6 +100,12 @@ export interface FeedLoop {
   /** Only the current user's threads (spec: multi-thread loops are per-assignee). */
   threads: ThreadRef[];
   issue?: IssueRef;
+  /**
+   * What the Agent writes on the needs-you row, as rich text with mentions
+   * (`@{kind:key|label}`, see rich-text.tsx). Writing rules in
+   * product/agent/feed.md, "How the agent writes a card".
+   */
+  agentLine?: AgentLine;
   context: string;
   now: {
     needsYou: string;
@@ -110,8 +125,19 @@ const hrs = (n: number) => NOW - n * 3_600_000;
 
 export const CURRENT_USER = "Alex";
 
+/** Teammates the Agent's lines mention. Real ones come from members. */
+export const MOCK_TEAMMATES: Record<string, { name: string; role: string }> = {
+  Ana: { name: "Ana Ruiz", role: "Engineer" },
+  Jordan: { name: "Jordan Lee", role: "Engineer" },
+  Maya: { name: "Maya Okafor", role: "Engineer" },
+};
+
 export const MOCK_LOOPS: FeedLoop[] = [
   {
+    agentLine: {
+      ask: "Send each of them the update?",
+      lead: "@{person:Lena Ortiz|Lena}, @{person:Sam Patel|Sam} and @{person:Ivy Chen|Ivy} are still waiting on the CSV export timeouts, but the fix shipped 2h ago in @{issue:ENG-412}.",
+    },
     context:
       "Acme, Northwind and Globex reported CSV exports timing out. The fix for ENG-412 shipped 2h ago.",
     history: [
@@ -174,6 +200,10 @@ export const MOCK_LOOPS: FeedLoop[] = [
     waitingSince: hrs(26),
   },
   {
+    agentLine: {
+      ask: "Send @{person:Priya Nair|Priya} the fix?",
+      lead: "@{person:Priya Nair|Priya}'s whole team at @{company:Lumen Health} has been locked out since this morning, likely a rotated SSO certificate.",
+    },
     context: "Priya at Lumen Health can't log in with SSO since this morning.",
     history: [
       { actor: "Priya Nair", at: min(47), text: "opened the thread" },
@@ -214,6 +244,10 @@ export const MOCK_LOOPS: FeedLoop[] = [
     waitingSince: min(47),
   },
   {
+    agentLine: {
+      ask: "Nudge @{teammate:Ana} to review it?",
+      lead: "@{person:Kai Moreno|Kai} at @{company:Mosaic} and @{person:June Park|June} at @{company:Tandem} both asked for an update today. Their fix, @{pr:874}, has waited 3 days for review.",
+    },
     context:
       "PR #874 fixes duplicate Slack messages for Mosaic and Tandem. It has waited 3 days for review.",
     history: [
@@ -271,6 +305,10 @@ export const MOCK_LOOPS: FeedLoop[] = [
     waitingSince: hrs(96),
   },
   {
+    agentLine: {
+      ask: "Nudge @{teammate:Maya}?",
+      lead: "@{person:Noor Haddad|Noor} at @{company:Halcyon} is retrying order webhooks by hand while @{issue:ENG-377} waits on @{teammate:Maya}, who hasn't replied in 2 days.",
+    },
     context:
       "Halcyon's webhook timeouts were escalated to Maya on ENG-377 on Tuesday.",
     history: [
@@ -310,6 +348,10 @@ export const MOCK_LOOPS: FeedLoop[] = [
     waitingSince: hrs(52),
   },
   {
+    agentLine: {
+      ask: "Your docs don't cover it. Can you write this one?",
+      lead: "@{person:Tom Becker|Tom} at @{company:Brightline} is sizing a 40-seat deal and wants volume pricing.",
+    },
     context: "Tom at Brightline asked about volume pricing for 40 seats.",
     history: [
       { actor: "Tom Becker", at: hrs(3), text: "asked about volume pricing" },
