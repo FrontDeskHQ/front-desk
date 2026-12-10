@@ -1,0 +1,9 @@
+apps/web/src/components/feed/feed-card.tsx
+  ai_agent 205-206,208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2722c47ba0c20e5853720efe77288d7241e47ae1",
+  "prompts": {}
+}
