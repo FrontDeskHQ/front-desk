@@ -138,21 +138,49 @@ export type CreateIssueAction = z.infer<typeof createIssueActionSchema>;
 // --- Thread status taxonomy -----------------------------------------------
 
 /**
- * The five thread statuses. The numbering is a bare enumeration, **not** an
+ * The four thread statuses. The numbering is a bare enumeration, **not** an
  * ordering: "live", "finished" and "syncs upstream" are three different subsets
  * of it and none of them is expressible as a `>=` comparison. Always test
  * membership (see [ADR 0015](../../../docs/adr/0015-witness-gated-thread-finishing.md)).
+ *
+ * `3` is retired: it was Closed, which merged into Done (FRO-228). Existing
+ * rows were migrated, and {@link threadStatusSchema} rejects it on write.
  */
 export const STATUS_OPEN = 0;
 export const STATUS_IN_PROGRESS = 1;
-export const STATUS_RESOLVED = 2;
-export const STATUS_CLOSED = 3;
+export const STATUS_DONE = 2;
 export const STATUS_DUPLICATED = 4;
+
+export const THREAD_STATUSES: readonly number[] = [
+  STATUS_OPEN,
+  STATUS_IN_PROGRESS,
+  STATUS_DONE,
+  STATUS_DUPLICATED,
+];
+
+export const isThreadStatus = (status: number): boolean =>
+  THREAD_STATUSES.includes(status);
+
+/** The retired Closed value, kept only to read records written before FRO-228. */
+const LEGACY_STATUS_CLOSED = 3;
+
+/**
+ * Maps a status read from a record written before the merge (an undo
+ * snapshot, a stored agent proposal) onto the current taxonomy. Never use it
+ * on user input: write paths reject the retired value instead.
+ */
+export const fromStoredStatus = (status: number): number =>
+  status === LEGACY_STATUS_CLOSED ? STATUS_DONE : status;
+
+/** The status any write path accepts. */
+export const threadStatusSchema = z
+  .number()
+  .int()
+  .refine(isThreadStatus, { message: "Unknown thread status" });
 
 /** A thread that has left the working set, whatever the outcome. */
 export const FINISHED_STATUSES: ReadonlySet<number> = new Set([
-  STATUS_RESOLVED,
-  STATUS_CLOSED,
+  STATUS_DONE,
   STATUS_DUPLICATED,
 ]);
 
@@ -164,8 +192,7 @@ export const FINISHED_STATUSES: ReadonlySet<number> = new Set([
  * issue still tracks it.
  */
 export const UPSTREAM_SYNCING_STATUSES: ReadonlySet<number> = new Set([
-  STATUS_RESOLVED,
-  STATUS_CLOSED,
+  STATUS_DONE,
 ]);
 
 export const isFinishedStatus = (status: number): boolean =>
@@ -182,11 +209,14 @@ export const syncsUpstream = (status: number): boolean =>
  * `inlineSuggestion.confidence` (a classifier scalar).
  */
 export const STATUS_WITNESS_CLASSES = [
-  /** The customer said so in-thread. Justifies RESOLVED. */
+  /** The customer said so in-thread. Justifies DONE. */
   "customer_confirmed",
-  /** A linked PR merged, or a linked issue closed. Justifies RESOLVED. */
+  /** A linked PR merged, or a linked issue closed. Justifies DONE. */
   "entity_settled",
-  /** An `sla` trigger fired with no customer response. Justifies CLOSED. */
+  /**
+   * An `sla` trigger fired with no customer response. Justifies DONE, and is
+   * the one class that may finish without a reply.
+   */
   "abandoned",
   /** Everything else. Never auto-executes. */
   "inferred",
@@ -236,9 +266,9 @@ export const WITNESS_JUSTIFIES: Record<
   StatusWitnessClass,
   ReadonlySet<number>
 > = {
-  abandoned: new Set([STATUS_CLOSED]),
-  customer_confirmed: new Set([STATUS_RESOLVED]),
-  entity_settled: new Set([STATUS_RESOLVED]),
+  abandoned: new Set([STATUS_DONE]),
+  customer_confirmed: new Set([STATUS_DONE]),
+  entity_settled: new Set([STATUS_DONE]),
   inferred: new Set<number>(),
 };
 
@@ -1140,8 +1170,7 @@ export type PrMatchJobData = z.infer<typeof prMatchJobDataSchema>;
 export const STATUS_LABELS: Record<number, string> = {
   [STATUS_OPEN]: "Open",
   [STATUS_IN_PROGRESS]: "In progress",
-  [STATUS_RESOLVED]: "Resolved",
-  [STATUS_CLOSED]: "Closed",
+  [STATUS_DONE]: "Done",
   [STATUS_DUPLICATED]: "Duplicated",
 };
 

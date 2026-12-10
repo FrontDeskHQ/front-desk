@@ -52,7 +52,7 @@ const ACTION_GATES: Partial<Record<ActionKind, ActionGate>> = {
  * The order gated kinds are evaluated in, so a gate that asks about a sibling
  * asks *after* that sibling's own verdict is known.
  *
- * `set_status` → Resolved requires a reply that is actually sending, so reply
+ * `set_status` → Done requires a reply that is actually sending, so reply
  * must be decided first. Reply's own gate only ever asks about ungated kinds
  * (`link_pr`, `link_issue`), so nothing precedes it. Kinds absent here are
  * ungated and never evaluated.

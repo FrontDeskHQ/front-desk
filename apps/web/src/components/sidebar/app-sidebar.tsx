@@ -11,17 +11,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarRail,
 } from "@workspace/ui/components/sidebar";
-import {
-  TreeJoin,
-  TreeSkip,
-  treeRowClassName,
-} from "@workspace/ui/components/tree";
-import { cn } from "@workspace/ui/lib/utils";
 import { Activity, MessagesSquare, Search } from "lucide-react";
 
 import { FirstStepsChecklist } from "~/components/onboarding/first-steps-checklist";
@@ -29,15 +20,11 @@ import { FirstStepsChecklist } from "~/components/onboarding/first-steps-checkli
 import { OrgSwitcher } from "./organization-switcher";
 import { Widget } from "./widget";
 
-const TREE_GAP_PX = 2;
-
 interface Item {
   title: string;
   url: string;
   route: string;
   icon?: React.ComponentType<Record<string, never>>;
-  items?: Item[];
-  collapsible?: boolean;
 }
 
 const items: Item[] = [
@@ -49,18 +36,6 @@ const items: Item[] = [
   },
   {
     icon: MessagesSquare,
-    items: [
-      {
-        title: "Open",
-        url: "/app/threads/open",
-        route: "/app/_workspace/_main/threads/open",
-      },
-      {
-        title: "Assigned to me",
-        url: "/app/threads/assigned",
-        route: "/app/_workspace/_main/threads/assigned",
-      },
-    ],
     route: "/app/_workspace/_main/threads/",
     title: "Threads",
     url: "/app/threads/",
@@ -93,7 +68,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {items.map((item) => (
-                <SidebarMenuItem key={item.title} className="flex flex-col gap-0.5">
+                <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     asChild
                     data-active={matches.some(
@@ -105,41 +80,6 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
-                  {item.items && item.items.length > 0 && (
-                    <SidebarMenuSub className="ml-0 translate-x-0 gap-0.5 border-l-0 py-0 pl-2">
-                      {item.items.map((subItem, index, subItems) => {
-                        const isLast = index === subItems.length - 1;
-
-                        return (
-                          <SidebarMenuSubItem
-                            key={subItem.title}
-                            className={cn(treeRowClassName, "min-h-7")}
-                          >
-                            {isLast ? (
-                              <TreeJoin isLast stretchStart={TREE_GAP_PX} />
-                            ) : (
-                              <TreeSkip
-                                stretchStart={TREE_GAP_PX}
-                                stretchEnd={TREE_GAP_PX}
-                              />
-                            )}
-                            <SidebarMenuSubButton
-                              asChild
-                              className="min-w-0 flex-1 translate-x-0"
-                              isActive={matches.some(
-                                (match) => match.routeId === subItem.route
-                              )}
-                            >
-                              <Link to={subItem.url}>
-                                {subItem.icon && <subItem.icon />}
-                                <span>{subItem.title}</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        );
-                      })}
-                    </SidebarMenuSub>
-                  )}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

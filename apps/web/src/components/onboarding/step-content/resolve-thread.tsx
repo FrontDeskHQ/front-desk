@@ -6,8 +6,8 @@ export function ResolveThreadContent() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        When a support issue is handled, mark the thread as resolved to notify
-        the customer and keep your queue clean.
+        When a support issue is handled, mark the thread as done to notify the
+        customer and keep your queue clean.
       </p>
       <div className="grid grid-cols-2 gap-4 pt-2 -mt-2 border-t">
         <Button
@@ -19,7 +19,7 @@ export function ResolveThreadContent() {
               href="/docs/threads"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Learn more about resolving threads"
+              aria-label="Learn more about thread statuses"
             />
           }
         >

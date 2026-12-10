@@ -1,5 +1,5 @@
 import type { Action } from "@workspace/schemas/signals";
-import { STATUS_RESOLVED } from "@workspace/schemas/signals";
+import { STATUS_DONE } from "@workspace/schemas/signals";
 import { describe, expect, it, vi } from "vitest";
 
 import { executeBundle } from "./execute-bundle";
@@ -12,7 +12,7 @@ const reply: Action = {
 };
 const finish: Action = {
   kind: "set_status",
-  status: STATUS_RESOLVED,
+  status: STATUS_DONE,
   witness: {
     class: "entity_settled",
     outcome: "delivered",

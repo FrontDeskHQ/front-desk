@@ -38,11 +38,11 @@ export const onboardingSteps: OnboardingStep[] = [
     title: "Create labels",
   },
   {
-    description: "Mark a thread as resolved when the issue is handled",
+    description: "Mark a thread as done when the issue is handled",
     id: "resolve-thread",
     isComplete: (context: OnboardingContext) =>
       context.hasResolvedThread ?? false,
     popoverContent: <ResolveThreadContent />,
-    title: "Resolve a thread",
+    title: "Mark a thread done",
   },
 ];

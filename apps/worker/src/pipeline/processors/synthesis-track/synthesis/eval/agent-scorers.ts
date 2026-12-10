@@ -919,8 +919,8 @@ export const recommendationIssueLink = createScorer<In, Out, Expected>({
 
 /**
  * The status *value*, not just the verb. The taxonomy's failure mode is a
- * plausible neighbour — Resolved for a thread still waiting on engineering,
- * Closed as a stronger Resolved — and a scorer that only checked for the
+ * plausible neighbour — Done for a thread still waiting on engineering — and
+ * a scorer that only checked for the
  * presence of set_status would call every one of those a pass.
  */
 export const statusValueAlignment = createScorer<In, Out, Expected>({

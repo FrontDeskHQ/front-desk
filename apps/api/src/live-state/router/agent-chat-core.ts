@@ -71,8 +71,8 @@ IMPORTANT: When the user references a specific thread by ID (e.g., "01jnqxk5vg3m
 export const STATUS_LABELS: Record<number, string> = {
   0: "Open",
   1: "In Progress",
-  2: "Resolved",
-  3: "Closed",
+  2: "Done",
+  4: "Duplicated",
 };
 
 export const PRIORITY_LABELS: Record<number, string> = {
@@ -275,7 +275,7 @@ export function buildAgentChatTools(
         "Browse recent support threads in the organization, optionally filtered by status or priority. Use this to get an overview of current issues or find threads with a specific status.",
       inputSchema: z.object({
         status: z
-          .enum(["Open", "In Progress", "Resolved", "Closed"])
+          .enum(["Open", "In Progress", "Done", "Duplicated"])
           .optional()
           .describe("Filter by thread status"),
         priority: z

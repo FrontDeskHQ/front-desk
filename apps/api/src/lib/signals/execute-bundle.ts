@@ -1,4 +1,5 @@
 import {
+  fromStoredStatus,
   isFinishedStatus,
   isIssueAction,
   isReversible,
@@ -32,7 +33,8 @@ const partitionBundle = (bundle: Action[]) => {
   // a failed status update after a persisted reply is safe to retry alone.
   const finishesThread = (action: Action): boolean =>
     action.kind === "mark_duplicate" ||
-    (action.kind === "set_status" && isFinishedStatus(action.status));
+    (action.kind === "set_status" &&
+      isFinishedStatus(fromStoredStatus(action.status)));
   const finishingActions = nonReversibles.filter(finishesThread);
   const orderedNonReversibles = [
     ...nonReversibles.filter((action) => !finishesThread(action)),

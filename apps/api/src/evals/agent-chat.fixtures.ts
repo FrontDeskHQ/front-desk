@@ -216,7 +216,7 @@ const DEFAULT_THREAD_SEARCH_RESULTS: SearchThreadsResult[] = [
     name: "Password reset link expired immediately",
     priority: "Medium",
     score: 0.87,
-    status: "Resolved",
+    status: "Done",
   },
   {
     _id: "01jnqxk8rp4bfcw2ax9d6e3tyn",
@@ -227,7 +227,7 @@ const DEFAULT_THREAD_SEARCH_RESULTS: SearchThreadsResult[] = [
     name: "Cannot log in after password change",
     priority: "High",
     score: 0.72,
-    status: "Resolved",
+    status: "Done",
   },
 ];
 
@@ -266,7 +266,7 @@ const DEFAULT_UPLOAD_BUG_THREAD_SEARCH_RESULTS: SearchThreadsResult[] = [
     name: "File upload fails with large attachments",
     priority: "High",
     score: 0.91,
-    status: "Resolved",
+    status: "Done",
   },
   {
     _id: "01jnqxktwx5jknqr3csu9gyezb",
@@ -350,7 +350,7 @@ const DEFAULT_GET_THREAD_RESULT: GetThreadResult = {
   ],
   name: "Password reset link expired immediately",
   priority: "Medium",
-  status: "Resolved",
+  status: "Done",
 };
 
 const DUPLICATE_GET_THREAD_RESULT: GetThreadResult = {

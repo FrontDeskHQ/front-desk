@@ -36,7 +36,7 @@ describe(filterRedundantLinkActions, () => {
     expect(result.primary).toStrictEqual([resolve, reply]);
     expect(result.removedPrimary).toBeTruthy();
     expect(recommendationAfterRedundantLink(result.primary as Action[])).toBe(
-      "Reply with the verified update and resolve the thread."
+      "Reply with the verified update and mark the thread done."
     );
   });
 

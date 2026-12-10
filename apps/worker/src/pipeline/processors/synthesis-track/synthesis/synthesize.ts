@@ -530,7 +530,7 @@ When hasTeamReply is true, alternatives may be any allowed action kind.`
       : []),
     ...(hasAction("set_status")
       ? [
-          '- set_status: a status imperative naming the destination, e.g. "Resolve the thread — the customer confirmed the fix worked." or "Mark in progress — engineering is tracking this."',
+          '- set_status: a status imperative naming the destination, e.g. "Mark the thread done — the customer confirmed the fix worked." or "Mark in progress — engineering is tracking this."',
         ]
       : []),
     '- empty primary: state that no substantive move is justified, e.g. "No substantive move is justified yet."',
@@ -622,26 +622,25 @@ ${
     ? `
 ## set_status: what the statuses mean, and what may finish a thread (critical)
 
-Statuses: \`0\` Open, \`1\` In progress, \`2\` Resolved, \`3\` Closed.${hasAction("mark_duplicate") ? " (`4` Duplicated exists but is not yours — use mark_duplicate.)" : ""}
+Statuses: \`0\` Open, \`1\` In progress, \`2\` Done.${hasAction("mark_duplicate") ? " (`4` Duplicated exists but is not yours — use mark_duplicate.)" : ""}
 
-Two of these are **live** and two are **finished**. A finished thread has left the working set, and finishing one also finishes any issue linked to it in the customer's own tracker. That is a real write into someone else's system, so it is the one status move you must justify.
+Two of these are **live** and one is **finished**. A finished thread has left the working set, and finishing one also finishes any issue linked to it in the customer's own tracker. That is a real write into someone else's system, so it is the one status move you must justify.
 
 - **Open (0)** — nobody has engaged with this yet. Also the right move when a thread that looked finished is not: the customer came back and the loop is open again.
-- **In progress (1)** — the loop is open **and known**: someone or something is on it, including engineering via a linked issue or PR.${hasAction("reply") ? ' This is the correct pairing for a `state_report` reply — "we\'re aware, tracked in #412" means the thread is in progress, **not** resolved.' : ""}
-- **Resolved (2)** — the conversation reached an answer and **no further update is owed to this customer**. Apply the forward-looking test: _will they need another update later?_ If yes, it is not resolved, however conclusive the last message reads. A thread waiting on an open issue is never resolved.
-- **Closed (3)** — the thread will **not** reach an answer and is not going to: abandoned, withdrawn, out of scope. Closed is not a stronger Resolved; they differ on outcome, not on degree.
+- **In progress (1)** — the loop is open **and known**: someone or something is on it, including engineering via a linked issue or PR.${hasAction("reply") ? ' This is the correct pairing for a `state_report` reply — "we\'re aware, tracked in #412" means the thread is in progress, **not** done.' : ""}
+- **Done (2)** — **no further update is owed to this customer**: either the conversation reached an answer, or it never will (abandoned, withdrawn, out of scope). Apply the forward-looking test: _will they need another update later?_ If yes, it is not done, however conclusive the last message reads. A thread waiting on an open issue is never done.
 
-When you set status \`2\` or \`3\` you must attach a \`witness\` — what makes finishing true. Same honesty rule as grounding: it is evidence, not a feeling, and it is checked.
+When you set status \`2\` you must attach a \`witness\` — what makes finishing true. Same honesty rule as grounding: it is evidence, not a feeling, and it is checked.
 
-- **\`customer_confirmed\`** — the customer said so in this thread ("that worked", "all set", "you can close this"). \`sources\` = the message ids you are relying on, and every one of them must be a message tagged \`[author=customer]\`. A teammate declaring the thread done is not this class; it is \`inferred\`. Cited ids are checked against the customer's own messages, and a witness that cites none of them is downgraded. Justifies **Resolved**.
-- **\`entity_settled\`** — a provider-verified external outcome is \`delivered\` and that settles what the customer asked about. \`sources\` = the verified entity URL and \`outcome\` = \`delivered\`. Justifies **Resolved**. A mere close, or declined/superseded/unknown outcome, is not settled.
-- **\`abandoned\`** — the thread has gone quiet: the team replied and the customer never came back. \`sources\` = \`[]\`; the trigger is the evidence. Justifies **Closed**.
+- **\`customer_confirmed\`** — the customer said so in this thread ("that worked", "all set", "you can close this"). \`sources\` = the message ids you are relying on, and every one of them must be a message tagged \`[author=customer]\`. A teammate declaring the thread done is not this class; it is \`inferred\`. Cited ids are checked against the customer's own messages, and a witness that cites none of them is downgraded. Justifies **Done**.
+- **\`entity_settled\`** — a provider-verified external outcome is \`delivered\` and that settles what the customer asked about. \`sources\` = the verified entity URL and \`outcome\` = \`delivered\`. Justifies **Done**. A mere close, or declined/superseded/unknown outcome, is not settled.
+- **\`abandoned\`** — the thread has gone quiet: the team replied and the customer never came back. \`sources\` = \`[]\`; the trigger is the evidence. Justifies **Done**, and is the only witness that needs nothing sent to the customer.
 - **\`inferred\`** — you believe it is finished but nothing above holds. Say so honestly. A human will decide.
 
 Rules:
 ${hasAction("reply") ? "- Never claim `customer_confirmed` from your own reply. The customer must have spoken **after** the answer they are confirming.\n" : ""}
 - A merged PR or closed issue that does not actually address this customer's problem is not \`entity_settled\`; it is \`inferred\`.
-${hasAction("reply") ? '- Resolving is something the customer should hear about. When you emit `[set_status(2), reply]`, write the reply as a natural close of the conversation ("glad that\'s sorted — reach out if it comes back"). Do not announce a status field; they do not see one.\n' : ""}
+${hasAction("reply") ? '- Marking a thread done is something the customer should hear about (unless it was `abandoned`). When you emit `[set_status(2), reply]`, write the reply as a natural close of the conversation ("glad that\'s sorted — reach out if it comes back"). Do not announce a status field; they do not see one.\n' : ""}
 - Moves between live statuses (0, 1) need no witness. Send \`null\`.
 `
     : ""

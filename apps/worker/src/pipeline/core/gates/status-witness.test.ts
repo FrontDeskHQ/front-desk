@@ -1,8 +1,8 @@
 import {
-  STATUS_CLOSED,
+  STATUS_DONE,
+  STATUS_DUPLICATED,
   STATUS_IN_PROGRESS,
   STATUS_OPEN,
-  STATUS_RESOLVED,
 } from "@workspace/schemas/signals";
 import type { Action, StatusWitnessClass } from "@workspace/schemas/signals";
 import type { ExternalEntityOutcome } from "@workspace/schemas/signals";
@@ -52,31 +52,38 @@ describe(statusWitnessGate, () => {
   });
 
   it("denies finishing with no witness at all", async () => {
-    await expect(gate(setStatus(STATUS_CLOSED))).resolves.toMatchObject({
+    await expect(gate(setStatus(STATUS_DONE))).resolves.toMatchObject({
       allowed: false,
       reason: "witness_missing",
     });
   });
 
   it("denies a witness class that cannot justify the destination", async () => {
-    // `abandoned` justifies Closed, never Resolved.
+    // Duplicated is reached only through `mark_duplicate`; no witness finishes
+    // a thread into it.
     await expect(
-      gate(setStatus(STATUS_RESOLVED, "abandoned"), [groundedReply])
+      gate(setStatus(STATUS_DUPLICATED, "abandoned"))
     ).resolves.toMatchObject({ allowed: false });
     await expect(
-      gate(setStatus(STATUS_CLOSED, "customer_confirmed"))
+      gate(setStatus(STATUS_DUPLICATED, "customer_confirmed"), [groundedReply])
     ).resolves.toMatchObject({ allowed: false });
+  });
+
+  it("rejects the retired Closed status", async () => {
+    await expect(
+      gate(setStatus(3, "abandoned", []))
+    ).resolves.toMatchObject({ allowed: false, reason: "unknown_status:3" });
   });
 
   it("never lets `inferred` finish a thread", async () => {
     await expect(
-      gate(setStatus(STATUS_RESOLVED, "inferred"), [groundedReply])
+      gate(setStatus(STATUS_DONE, "inferred"), [groundedReply])
     ).resolves.toMatchObject({ allowed: false });
   });
 
   it("denies a sourceless witness that claims to point at something", async () => {
     await expect(
-      gate(setStatus(STATUS_RESOLVED, "customer_confirmed", []), [
+      gate(setStatus(STATUS_DONE, "customer_confirmed", []), [
         groundedReply,
       ])
     ).resolves.toMatchObject({
@@ -85,19 +92,19 @@ describe(statusWitnessGate, () => {
     });
   });
 
-  it("allows `abandoned` → Closed with no sources and no reply", async () => {
+  it("allows `abandoned` → Done with no sources and no reply", async () => {
     // Nobody is left to tell, so the reply requirement does not apply here.
     await expect(
-      gate(setStatus(STATUS_CLOSED, "abandoned", []))
+      gate(setStatus(STATUS_DONE, "abandoned", []))
     ).resolves.toMatchObject({ allowed: true });
   });
 
   it("denies resolving when no reply is executing alongside it", async () => {
     await expect(
-      gate(setStatus(STATUS_RESOLVED, "customer_confirmed"))
+      gate(setStatus(STATUS_DONE, "customer_confirmed"))
     ).resolves.toMatchObject({
       allowed: false,
-      reason: "resolve_without_reply",
+      reason: "done_without_reply",
     });
   });
 
@@ -105,21 +112,21 @@ describe(statusWitnessGate, () => {
     // An `inferred` reply will be held back by its own gate, so counting it
     // would resolve the thread and tell the customer nothing.
     await expect(
-      gate(setStatus(STATUS_RESOLVED, "customer_confirmed"), [ungroundedReply])
+      gate(setStatus(STATUS_DONE, "customer_confirmed"), [ungroundedReply])
     ).resolves.toMatchObject({
       allowed: false,
-      reason: "resolve_without_reply",
+      reason: "done_without_reply",
     });
   });
 
   it("allows a witnessed resolve bundled with a sending reply", async () => {
     await expect(
-      gate(setStatus(STATUS_RESOLVED, "customer_confirmed"), [groundedReply])
+      gate(setStatus(STATUS_DONE, "customer_confirmed"), [groundedReply])
     ).resolves.toMatchObject({ allowed: true });
     await expect(
       gate(
         setStatus(
-          STATUS_RESOLVED,
+          STATUS_DONE,
           "entity_settled",
           ["https://pr/1"],
           "delivered"
@@ -134,7 +141,7 @@ describe(statusWitnessGate, () => {
       await expect(
         gate(
           setStatus(
-            STATUS_RESOLVED,
+            STATUS_DONE,
             "entity_settled",
             ["https://issue/1"],
             outcome
@@ -150,7 +157,7 @@ describe(statusWitnessGate, () => {
 
   it("does not trust a legacy entity witness without an outcome", async () => {
     await expect(
-      gate(setStatus(STATUS_RESOLVED, "entity_settled", ["https://pr/1"]), [
+      gate(setStatus(STATUS_DONE, "entity_settled", ["https://pr/1"]), [
         groundedReply,
       ])
     ).resolves.toMatchObject({
