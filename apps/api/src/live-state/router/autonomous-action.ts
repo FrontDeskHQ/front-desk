@@ -1,4 +1,5 @@
 import {
+  fromStoredStatus,
   parseAutonomousActionMetadata,
   REVERSIBLE_ACTIONS,
   STATUS_LABELS,
@@ -231,26 +232,30 @@ export default privateRoute.withProcedures(({ mutation, query }) => ({
         source: "autonomous_undo",
       };
     } else if (metadata?.kind === "mark_duplicate") {
-      await db.thread.update(threadId, { status: metadata.previousStatus });
+      await db.thread.update(threadId, {
+        status: fromStoredStatus(metadata.previousStatus),
+      });
       activityType = "marked_duplicate";
       activityMetadata = {
         duplicateOfThreadId: metadata.relatedThreadId,
         source: "autonomous_undo",
       };
     } else if (metadata?.kind === "set_status") {
+      // Receipts written before FRO-228 may hold the retired Closed value.
+      const previousStatus = fromStoredStatus(metadata.previousStatus);
       const threads = await db.thread
         .where({ id: threadId, organizationId: req.input.organizationId })
         .get();
       const current = threads[0];
-      await db.thread.update(threadId, { status: metadata.previousStatus });
+      await db.thread.update(threadId, { status: previousStatus });
 
       // The one place un-finishing reaches upstream (ADR 0015). Ordinary
       // un-finishing never reopens an issue — a customer writing back is not
       // evidence the work regressed — but undo is FrontDesk retracting a write
       // it made, so it has to put the other system back as it found it.
       const undoingAFinish =
-        syncsUpstream(current?.status ?? metadata.previousStatus) &&
-        !syncsUpstream(metadata.previousStatus);
+        syncsUpstream(current?.status ?? previousStatus) &&
+        !syncsUpstream(previousStatus);
       if (current?.externalIssueId && undoingAFinish) {
         await syncLinkedIssueState(db, {
           closed: false,
@@ -261,8 +266,8 @@ export default privateRoute.withProcedures(({ mutation, query }) => ({
 
       activityType = "status_changed";
       activityMetadata = {
-        newStatus: metadata.previousStatus,
-        newStatusLabel: STATUS_LABELS[metadata.previousStatus] ?? null,
+        newStatus: previousStatus,
+        newStatusLabel: STATUS_LABELS[previousStatus] ?? null,
         source: "autonomous_undo",
       };
     }

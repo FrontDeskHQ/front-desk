@@ -1,8 +1,6 @@
 import { useLiveQuery } from "@live-state/sync/client";
-import { Link } from "@tanstack/react-router";
 import { Skeleton as SkeletonUI } from "@workspace/ui/components/skeleton";
 import { cn } from "@workspace/ui/lib/utils";
-import type { PostHog } from "posthog-js";
 import { useEffect, useMemo } from "react";
 
 import { query } from "~/lib/live-state";
@@ -47,7 +45,6 @@ interface Props {
   organizationCreatedAt: Date | null;
   userId: string;
   userName: string;
-  posthog: PostHog | null;
 }
 
 export function LeverageReport({
@@ -55,7 +52,6 @@ export function LeverageReport({
   organizationCreatedAt,
   userId,
   userName,
-  posthog,
 }: Props) {
   const allActions = useLiveQuery(
     query.autonomousAction.where({ organizationId, undoneAt: null })
@@ -92,7 +88,7 @@ export function LeverageReport({
   // "Since visit" uses previousVisitAt; if the user comes back soon, that
   // window can be seconds wide and show nothing even when recent history
   // exists. Fall back to last 24h in that case only.
-  const { inWindow, reportWindowStart, effectiveHeadingMode } = useMemo(() => {
+  const { inWindow, effectiveHeadingMode } = useMemo(() => {
     const now = Date.now();
     const last24hStart = new Date(now - 24 * 60 * 60 * 1000);
     const filterFromStart = (start: Date) =>
@@ -111,13 +107,11 @@ export function LeverageReport({
       return {
         effectiveHeadingMode: "last-24h" as const,
         inWindow: filterFromStart(last24hStart),
-        reportWindowStart: last24hStart,
       };
     }
     return {
       effectiveHeadingMode: mode,
       inWindow: primary,
-      reportWindowStart: windowStart,
     };
   }, [allActions, windowStart, mode]);
 
@@ -232,33 +226,10 @@ export function LeverageReport({
             </div>
           );
 
-          if (tile.kind === "other") {
-            return (
-              <div key={key} className={span}>
-                {tileBody}
-              </div>
-            );
-          }
-
           return (
-            <Link
-              key={key}
-              to="/app/threads"
-              search={{
-                signalType: tile.type,
-                since: reportWindowStart.toISOString(),
-              }}
-              onClick={() =>
-                posthog?.capture("signal:report_link_clicked", {
-                  count: tile.count,
-                  organization_id: organizationId,
-                  signal_type: tile.type,
-                })
-              }
-              className={cn(span, "block")}
-            >
+            <div key={key} className={span}>
               {tileBody}
-            </Link>
+            </div>
           );
         })}
       </div>

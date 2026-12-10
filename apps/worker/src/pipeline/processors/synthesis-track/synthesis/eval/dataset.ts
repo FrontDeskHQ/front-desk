@@ -1,4 +1,4 @@
-import { STATUS_RESOLVED } from "@workspace/schemas/signals";
+import { STATUS_DONE } from "@workspace/schemas/signals";
 
 import type { SynthesisRawActionSet } from "../synthesize";
 
@@ -89,7 +89,7 @@ export const synthesisDataset: SynthesisEvalCase[] = [
         alternatives: [
           {
             kind: "set_status",
-            status: STATUS_RESOLVED,
+            status: STATUS_DONE,
             witness: { class: "customer_confirmed", sources: ["m8"] },
           },
         ],
@@ -141,7 +141,7 @@ export const synthesisDataset: SynthesisEvalCase[] = [
         alternatives: [
           {
             kind: "set_status",
-            status: STATUS_RESOLVED,
+            status: STATUS_DONE,
             witness: { class: "customer_confirmed", sources: ["m1"] },
           },
         ],
@@ -170,7 +170,7 @@ export const synthesisDataset: SynthesisEvalCase[] = [
         alternatives: [
           {
             kind: "set_status",
-            status: STATUS_RESOLVED,
+            status: STATUS_DONE,
             witness: { class: "customer_confirmed", sources: ["m1"] },
           },
         ],
@@ -199,7 +199,7 @@ export const synthesisDataset: SynthesisEvalCase[] = [
         alternatives: [
           {
             kind: "set_status",
-            status: STATUS_RESOLVED,
+            status: STATUS_DONE,
             witness: { class: "customer_confirmed", sources: ["m1"] },
           },
         ],
@@ -243,7 +243,7 @@ export const synthesisDataset: SynthesisEvalCase[] = [
         primary: [
           {
             kind: "set_status",
-            status: STATUS_RESOLVED,
+            status: STATUS_DONE,
             witness: { class: "customer_confirmed", sources: ["m5"] },
           },
         ],

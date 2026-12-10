@@ -47,8 +47,6 @@ import { Route as AppWorkspaceSettingsOrganizationImportRouteImport } from "./ro
 import { Route as AppWorkspaceSettingsOrganizationDocumentationRouteImport } from "./routes/app/_workspace/settings/organization/documentation"
 import { Route as AppWorkspaceSettingsOrganizationBillingRouteImport } from "./routes/app/_workspace/settings/organization/billing"
 import { Route as AppWorkspaceSettingsOrganizationApiKeysRouteImport } from "./routes/app/_workspace/settings/organization/api-keys"
-import { Route as AppWorkspaceMainThreadsOpenRouteImport } from "./routes/app/_workspace/_main/threads/open"
-import { Route as AppWorkspaceMainThreadsAssignedRouteImport } from "./routes/app/_workspace/_main/threads/assigned"
 import { Route as AppWorkspaceMainPlaygroundRichMarkdownRouteImport } from "./routes/app/_workspace/_main/playground/rich-markdown"
 import { Route as AppWorkspaceSettingsOrganizationIntegrationRouteRouteImport } from "./routes/app/_workspace/settings/organization/integration/route"
 import { Route as AppWorkspaceMainThreadsArchiveRouteRouteImport } from "./routes/app/_workspace/_main/threads/archive/route"
@@ -270,18 +268,6 @@ const AppWorkspaceSettingsOrganizationApiKeysRoute =
     path: "/api-keys",
     getParentRoute: () => AppWorkspaceSettingsOrganizationRouteRoute,
   } as any)
-const AppWorkspaceMainThreadsOpenRoute =
-  AppWorkspaceMainThreadsOpenRouteImport.update({
-    id: "/open",
-    path: "/open",
-    getParentRoute: () => AppWorkspaceMainThreadsRouteRoute,
-  } as any)
-const AppWorkspaceMainThreadsAssignedRoute =
-  AppWorkspaceMainThreadsAssignedRouteImport.update({
-    id: "/assigned",
-    path: "/assigned",
-    getParentRoute: () => AppWorkspaceMainThreadsRouteRoute,
-  } as any)
 const AppWorkspaceMainPlaygroundRichMarkdownRoute =
   AppWorkspaceMainPlaygroundRichMarkdownRouteImport.update({
     id: "/playground/rich-markdown",
@@ -387,8 +373,6 @@ export interface FileRoutesByFullPath {
   "/app/threads/archive": typeof AppWorkspaceMainThreadsArchiveRouteRouteWithChildren
   "/app/settings/organization/integration": typeof AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren
   "/app/playground/rich-markdown": typeof AppWorkspaceMainPlaygroundRichMarkdownRoute
-  "/app/threads/assigned": typeof AppWorkspaceMainThreadsAssignedRoute
-  "/app/threads/open": typeof AppWorkspaceMainThreadsOpenRoute
   "/app/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
   "/app/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
@@ -432,8 +416,6 @@ export interface FileRoutesByTo {
   "/app/onboarding": typeof AppOnboardingIndexRoute
   "/app/settings": typeof AppWorkspaceSettingsIndexRoute
   "/app/playground/rich-markdown": typeof AppWorkspaceMainPlaygroundRichMarkdownRoute
-  "/app/threads/assigned": typeof AppWorkspaceMainThreadsAssignedRoute
-  "/app/threads/open": typeof AppWorkspaceMainThreadsOpenRoute
   "/app/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
   "/app/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
@@ -488,8 +470,6 @@ export interface FileRoutesById {
   "/app/_workspace/_main/threads/archive": typeof AppWorkspaceMainThreadsArchiveRouteRouteWithChildren
   "/app/_workspace/settings/organization/integration": typeof AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren
   "/app/_workspace/_main/playground/rich-markdown": typeof AppWorkspaceMainPlaygroundRichMarkdownRoute
-  "/app/_workspace/_main/threads/assigned": typeof AppWorkspaceMainThreadsAssignedRoute
-  "/app/_workspace/_main/threads/open": typeof AppWorkspaceMainThreadsOpenRoute
   "/app/_workspace/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
   "/app/_workspace/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/_workspace/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
@@ -542,8 +522,6 @@ export interface FileRouteTypes {
     | "/app/threads/archive"
     | "/app/settings/organization/integration"
     | "/app/playground/rich-markdown"
-    | "/app/threads/assigned"
-    | "/app/threads/open"
     | "/app/settings/organization/api-keys"
     | "/app/settings/organization/billing"
     | "/app/settings/organization/documentation"
@@ -587,8 +565,6 @@ export interface FileRouteTypes {
     | "/app/onboarding"
     | "/app/settings"
     | "/app/playground/rich-markdown"
-    | "/app/threads/assigned"
-    | "/app/threads/open"
     | "/app/settings/organization/api-keys"
     | "/app/settings/organization/billing"
     | "/app/settings/organization/documentation"
@@ -642,8 +618,6 @@ export interface FileRouteTypes {
     | "/app/_workspace/_main/threads/archive"
     | "/app/_workspace/settings/organization/integration"
     | "/app/_workspace/_main/playground/rich-markdown"
-    | "/app/_workspace/_main/threads/assigned"
-    | "/app/_workspace/_main/threads/open"
     | "/app/_workspace/settings/organization/api-keys"
     | "/app/_workspace/settings/organization/billing"
     | "/app/_workspace/settings/organization/documentation"
@@ -949,20 +923,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppWorkspaceSettingsOrganizationApiKeysRouteImport
       parentRoute: typeof AppWorkspaceSettingsOrganizationRouteRoute
     }
-    "/app/_workspace/_main/threads/open": {
-      id: "/app/_workspace/_main/threads/open"
-      path: "/open"
-      fullPath: "/app/threads/open"
-      preLoaderRoute: typeof AppWorkspaceMainThreadsOpenRouteImport
-      parentRoute: typeof AppWorkspaceMainThreadsRouteRoute
-    }
-    "/app/_workspace/_main/threads/assigned": {
-      id: "/app/_workspace/_main/threads/assigned"
-      path: "/assigned"
-      fullPath: "/app/threads/assigned"
-      preLoaderRoute: typeof AppWorkspaceMainThreadsAssignedRouteImport
-      parentRoute: typeof AppWorkspaceMainThreadsRouteRoute
-    }
     "/app/_workspace/_main/playground/rich-markdown": {
       id: "/app/_workspace/_main/playground/rich-markdown"
       path: "/playground/rich-markdown"
@@ -1095,8 +1055,6 @@ const AppWorkspaceMainThreadsArchiveRouteRouteWithChildren =
 
 interface AppWorkspaceMainThreadsRouteRouteChildren {
   AppWorkspaceMainThreadsArchiveRouteRoute: typeof AppWorkspaceMainThreadsArchiveRouteRouteWithChildren
-  AppWorkspaceMainThreadsAssignedRoute: typeof AppWorkspaceMainThreadsAssignedRoute
-  AppWorkspaceMainThreadsOpenRoute: typeof AppWorkspaceMainThreadsOpenRoute
   AppWorkspaceMainThreadsIndexRoute: typeof AppWorkspaceMainThreadsIndexRoute
   AppWorkspaceMainThreadsIdIndexRoute: typeof AppWorkspaceMainThreadsIdIndexRoute
 }
@@ -1105,8 +1063,6 @@ const AppWorkspaceMainThreadsRouteRouteChildren: AppWorkspaceMainThreadsRouteRou
   {
     AppWorkspaceMainThreadsArchiveRouteRoute:
       AppWorkspaceMainThreadsArchiveRouteRouteWithChildren,
-    AppWorkspaceMainThreadsAssignedRoute: AppWorkspaceMainThreadsAssignedRoute,
-    AppWorkspaceMainThreadsOpenRoute: AppWorkspaceMainThreadsOpenRoute,
     AppWorkspaceMainThreadsIndexRoute: AppWorkspaceMainThreadsIndexRoute,
     AppWorkspaceMainThreadsIdIndexRoute: AppWorkspaceMainThreadsIdIndexRoute,
   }
@@ -1294,12 +1250,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from "./router.tsx"
-import type { createStart } from "@tanstack/react-start"
-declare module "@tanstack/react-start" {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

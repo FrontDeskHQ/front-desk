@@ -1,8 +1,7 @@
 import {
-  STATUS_CLOSED,
   STATUS_IN_PROGRESS,
   STATUS_OPEN,
-  STATUS_RESOLVED,
+  STATUS_DONE,
 } from "@workspace/schemas/signals";
 import type { Action } from "@workspace/schemas/signals";
 
@@ -87,11 +86,8 @@ export const recommendationAfterRedundantLink = (primary: Action[]): string => {
       action.kind === "set_status"
   )?.status;
 
-  if (hasReply && status === STATUS_RESOLVED) {
-    return "Reply with the verified update and resolve the thread.";
-  }
-  if (hasReply && status === STATUS_CLOSED) {
-    return "Reply with the final update and close the thread.";
+  if (hasReply && status === STATUS_DONE) {
+    return "Reply with the verified update and mark the thread done.";
   }
   if (hasReply && status === STATUS_IN_PROGRESS) {
     return "Reply with the update and mark the thread in progress.";
@@ -102,11 +98,8 @@ export const recommendationAfterRedundantLink = (primary: Action[]): string => {
   if (hasReply) {
     return "Reply to the customer with the verified update.";
   }
-  if (status === STATUS_RESOLVED) {
-    return "Resolve the thread.";
-  }
-  if (status === STATUS_CLOSED) {
-    return "Close the thread.";
+  if (status === STATUS_DONE) {
+    return "Mark the thread done.";
   }
   if (status === STATUS_IN_PROGRESS) {
     return "Mark the thread in progress.";

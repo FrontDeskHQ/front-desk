@@ -1,3 +1,4 @@
+import { fromStoredStatus } from "@workspace/schemas/signals";
 import type { SetStatusAction } from "@workspace/schemas/signals";
 
 import { errors } from "../../errors";
@@ -19,7 +20,7 @@ export const setStatusHandler: ActionHandler<SetStatusAction> = {
     }
 
     const previousStatus = thread.status ?? 0;
-    if (previousStatus === action.status) {
+    if (previousStatus === fromStoredStatus(action.status)) {
       return;
     }
 
@@ -37,7 +38,8 @@ export const setStatusHandler: ActionHandler<SetStatusAction> = {
         // Reached from a thread read a human acted on, or from an autonomous
         // bundle — so provenance follows the actor, as `mark_duplicate` does.
         source: ctx.actorUserId ? "agent_read" : "autonomous",
-        status: action.status,
+        // A proposal stored before FRO-228 may still say Closed.
+        status: fromStoredStatus(action.status),
         threadId: ctx.threadId,
       },
       {

@@ -1,5 +1,5 @@
 import type { Action } from "@workspace/schemas/signals";
-import { STATUS_RESOLVED } from "@workspace/schemas/signals";
+import { STATUS_DONE } from "@workspace/schemas/signals";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -151,7 +151,7 @@ describe("verified PR recommendation links", () => {
     expect(
       ensureVerifiedPrRecommendationLink(
         recommendation,
-        [...linkPrPrimary, { kind: "set_status", status: STATUS_RESOLVED }],
+        [...linkPrPrimary, { kind: "set_status", status: STATUS_DONE }],
         verifiedPrs
       )
     ).toBe(recommendation);
@@ -163,7 +163,7 @@ describe("verified PR recommendation links", () => {
     expect(
       ensureVerifiedPrRecommendationLink(
         "Link the pull request and close the thread.",
-        [...linkPrPrimary, { kind: "set_status", status: STATUS_RESOLVED }],
+        [...linkPrPrimary, { kind: "set_status", status: STATUS_DONE }],
         verifiedPrs
       )
     ).toBeNull();

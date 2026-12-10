@@ -13,7 +13,7 @@ Once connected, the GitHub integration adds **Issues** and **Pull Requests** sec
 - **Link pull requests** — Attach an open pull request to a thread
 - **Unlink** — Remove a linked issue or PR at any time
 
-Beyond linking, the integration also **automates thread resolution**. When a linked GitHub issue is closed or a linked pull request is closed or merged, FrontDesk automatically marks the associated thread as **Resolved** and records the status change in the activity log. This means your support threads stay in sync with your engineering progress without any manual work.
+Beyond linking, the integration also **automates thread resolution**. When a linked GitHub issue is closed or a linked pull request is closed or merged, FrontDesk automatically marks the associated thread as **Done** and records the status change in the activity log. This means your support threads stay in sync with your engineering progress without any manual work.
 
 All link, unlink, and automated status changes are recorded in the thread's activity log, so your team and customers can see the full history of engineering work tied to a support conversation.
 
@@ -50,7 +50,7 @@ Once the integration is enabled, you'll see an **Issues** section in the thread 
 4. Select the target repository, enter a title and description
 5. Click **Create Issue**
 
-The new issue is created on GitHub and automatically linked to the thread. If the issue is later closed on GitHub, the thread will be automatically marked as Resolved.
+The new issue is created on GitHub and automatically linked to the thread. If the issue is later closed on GitHub, the thread will be automatically marked as Done.
 
 ## Linking pull requests to threads
 
@@ -61,7 +61,7 @@ You'll also see a **Pull Requests** section in the thread sidebar.
 3. Search for the pull request you want to link
 4. Select it from the list
 
-When a linked pull request is closed or merged on GitHub, the thread is automatically marked as **Resolved**.
+When a linked pull request is closed or merged on GitHub, the thread is automatically marked as **Done**.
 
 ## Automatic thread resolution
 
@@ -70,7 +70,7 @@ The GitHub integration listens for events from your connected repositories. When
 - A **linked issue** is closed
 - A **linked pull request** is closed or merged
 
-FrontDesk automatically sets the thread status to **Resolved** and logs the change in the thread's activity timeline. Threads that are already **Closed** are not affected.
+FrontDesk automatically sets the thread status to **Done** and logs the change in the thread's activity timeline. Threads that are already **Done** are not affected.
 
 This lets your support team focus on conversations that still need attention, while threads tied to completed engineering work are resolved automatically.
 

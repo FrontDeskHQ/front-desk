@@ -60,18 +60,7 @@ import { query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
 import { buildThreadParam } from "~/utils/thread";
 
-export interface FixedFilters {
-  status?: { $not: { $in: number[] } } | { $in: number[] };
-  assignedUserId?: string;
-  id?: { $in: string[] };
-}
-
-export interface ThreadsListProps {
-  fixedFilters?: FixedFilters;
-  subTitle?: string;
-}
-
-export function ThreadsList({ fixedFilters = {}, subTitle }: ThreadsListProps) {
+function ThreadsList() {
   const currentOrg = useAtomValue(activeOrganizationAtom) || undefined;
 
   const organization = useLiveQuery(
@@ -102,7 +91,6 @@ export function ThreadsList({ fixedFilters = {}, subTitle }: ThreadsListProps) {
   let threadsQuery = query.thread.where({
     deletedAt: null,
     organizationId: organization?.id,
-    ...fixedFilters,
   });
 
   if (filter && Object.keys(filter).some((key) => filter[key]?.length > 0)) {
@@ -189,7 +177,7 @@ export function ThreadsList({ fixedFilters = {}, subTitle }: ThreadsListProps) {
     <>
       <CardHeader>
         <CardTitle className="gap-4">
-          <WorkspaceBreadcrumbs current={subTitle} />
+          <WorkspaceBreadcrumbs />
           <Filter
             options={filterOptions}
             value={filter}
@@ -397,13 +385,8 @@ export function ThreadsList({ fixedFilters = {}, subTitle }: ThreadsListProps) {
   );
 }
 
-interface ThreadsSearch {
-  signalType?: string;
-  since?: string;
-}
-
 export const Route = createFileRoute("/app/_workspace/_main/threads/")({
-  component: RouteComponent,
+  component: ThreadsList,
   head: () => {
     return {
       meta: [
@@ -414,65 +397,4 @@ export const Route = createFileRoute("/app/_workspace/_main/threads/")({
       ],
     };
   },
-  validateSearch: (search: Record<string, unknown>): ThreadsSearch => ({
-    signalType:
-      typeof search.signalType === "string" ? search.signalType : undefined,
-    since: typeof search.since === "string" ? search.since : undefined,
-  }),
 });
-
-function RouteComponent() {
-  const { signalType, since } = Route.useSearch();
-  if (signalType) {
-    return <SignalFilteredThreadsList signalType={signalType} since={since} />;
-  }
-  return <ThreadsList />;
-}
-
-function SignalFilteredThreadsList({
-  signalType,
-  since,
-}: {
-  signalType: string;
-  since?: string;
-}) {
-  const currentOrg = useAtomValue(activeOrganizationAtom) || undefined;
-  const sinceMs = since ? new Date(since).getTime() : null;
-
-  // The worker stores some signal types with a "digest:" prefix
-  // (e.g. "digest:pending_reply"); leverage report links use the normalized
-  // form. Match both so digest-backed actions resolve correctly.
-  const actions = useLiveQuery(
-    query.autonomousAction.where({
-      organizationId: currentOrg?.id,
-      signalType: { $in: [signalType, `digest:${signalType}`] },
-      undoneAt: null,
-    })
-  );
-
-  const entityIds = (actions ?? [])
-    .filter((a) =>
-      sinceMs ? new Date(a.appliedAt).getTime() >= sinceMs : true
-    )
-    .map((a) => a.entityId);
-
-  if (!actions) {
-    return null;
-  }
-
-  if (entityIds.length === 0) {
-    return (
-      <ThreadsList
-        fixedFilters={{ id: { $in: ["__none__"] } }}
-        subTitle={`From signal: ${signalType}`}
-      />
-    );
-  }
-
-  return (
-    <ThreadsList
-      fixedFilters={{ id: { $in: entityIds } }}
-      subTitle={`From signal: ${signalType}`}
-    />
-  );
-}

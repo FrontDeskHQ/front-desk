@@ -492,8 +492,8 @@ export const agentChatRoute = privateRoute.withProcedures(({ mutation }) => ({
             const statusValues: Record<string, number> = {
               Open: 0,
               "In Progress": 1,
-              Resolved: 2,
-              Closed: 3,
+              Done: 2,
+              Duplicated: 4,
             };
             const priorityValues: Record<string, number> = {
               None: 0,

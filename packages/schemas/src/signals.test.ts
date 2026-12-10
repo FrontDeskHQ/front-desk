@@ -2,11 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   fingerprintAgentRead,
+  fromStoredStatus,
+  isFinishedStatus,
   mergeThreadReadTriggers,
   normalizeThreadReadJobData,
   sortThreadReadTriggers,
+  STATUS_DONE,
+  STATUS_DUPLICATED,
+  STATUS_IN_PROGRESS,
+  STATUS_OPEN,
   statusWitnessSchema,
+  syncsUpstream,
   threadReadTriggerSchema,
+  threadStatusSchema,
 } from "./signals";
 import type { ThreadRead } from "./signals";
 
@@ -239,5 +247,37 @@ describe(fingerprintAgentRead, () => {
     expect(fingerprintAgentRead(jsonbOrder)).toBe(
       fingerprintAgentRead(insertionOrder)
     );
+  });
+});
+
+describe("thread status taxonomy", () => {
+  it("accepts the four current statuses", () => {
+    for (const status of [
+      STATUS_OPEN,
+      STATUS_IN_PROGRESS,
+      STATUS_DONE,
+      STATUS_DUPLICATED,
+    ]) {
+      expect(threadStatusSchema.safeParse(status).success).toBeTruthy();
+    }
+  });
+
+  it("rejects the retired Closed value and anything unknown", () => {
+    for (const status of [3, 5, -1, 2.5]) {
+      expect(threadStatusSchema.safeParse(status).success).toBeFalsy();
+    }
+  });
+
+  it("treats Done as the one finished status that syncs upstream", () => {
+    expect(isFinishedStatus(STATUS_DONE)).toBeTruthy();
+    expect(syncsUpstream(STATUS_DONE)).toBeTruthy();
+    expect(isFinishedStatus(STATUS_DUPLICATED)).toBeTruthy();
+    expect(syncsUpstream(STATUS_DUPLICATED)).toBeFalsy();
+  });
+
+  it("maps a stored Closed value to Done and leaves the rest alone", () => {
+    expect(fromStoredStatus(3)).toBe(STATUS_DONE);
+    expect(fromStoredStatus(STATUS_OPEN)).toBe(STATUS_OPEN);
+    expect(fromStoredStatus(STATUS_DUPLICATED)).toBe(STATUS_DUPLICATED);
   });
 });
