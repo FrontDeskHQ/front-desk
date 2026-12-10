@@ -1,0 +1,32 @@
+apps/web/src/components/feed/README.md
+  s_e69826ee2ffcfc::t_6291f8a1644df0 23,27,34,38,45-47
+  s_e69826ee2ffcfc::t_98d59277dd7a74 44
+apps/web/src/components/feed/feed-card.tsx
+  s_e69826ee2ffcfc::t_eabb3099622eaa 2-3,8-14,35,122-133,135-139
+  s_e69826ee2ffcfc::t_3f5da8e8f4938c 33
+apps/web/src/components/feed/rich-text.tsx
+  s_e69826ee2ffcfc::t_f3b26cda5f53bf 1-263
+apps/web/src/components/feed/mock-loops.ts
+  s_e69826ee2ffcfc::t_b5b8f74bba4eaf 16,85-92,103-105,107-108,128-134,137-140,203-206,247-250,308-311,351-354
+  s_e69826ee2ffcfc::t_98d59277dd7a74 106
+apps/web/src/components/feed/card-content.ts
+  s_e69826ee2ffcfc::t_8eb0c9070b1281 14-24,37,53-54,60,71,109,184
+apps/web/src/components/feed/card-pieces.tsx
+  s_e69826ee2ffcfc::t_e4e488ca640b16 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "22f0d5692b1124ea5a5bb1b354d327fd3e9e7fbe",
+  "prompts": {},
+  "sessions": {
+    "s_e69826ee2ffcfc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43f48148-2997-4eec-b659-0f4ac2f0fda1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
