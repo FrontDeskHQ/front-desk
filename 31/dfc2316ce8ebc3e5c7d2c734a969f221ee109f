@@ -1,0 +1,9 @@
+apps/web/src/components/feed/README.md
+  ai_agent 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "31dfc2316ce8ebc3e5c7d2c734a969f221ee109f",
+  "prompts": {}
+}
