@@ -1,0 +1,107 @@
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/existing-link-verification.test.ts
+  s_50c45116c8bf5b::t_8d8f821b391cb6 39
+apps/api/src/lib/signals/handlers/set-status.ts
+  s_50c45116c8bf5b::t_11aa669f37c43e 1,23,41-42
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/link-pr-verification.test.ts
+  s_50c45116c8bf5b::t_13c91e0822e731 2,154,166
+apps/web/src/components/signals/action-row/thread-read/helpers.ts
+  s_50c45116c8bf5b::t_8a0fcb1db57d61 4-5
+  s_50c45116c8bf5b::t_e09dbbb40b22bb 102
+  s_50c45116c8bf5b::t_13c91e0822e731 103-104
+apps/web/src/components/landing-page/shared/threads-list-mock/data.ts
+  s_50c45116c8bf5b::t_dbeb58b80067eb 338
+apps/api/src/live-state/router/autonomous-action.ts
+  s_50c45116c8bf5b::t_8a0fcb1db57d61 2
+  s_50c45116c8bf5b::t_11aa669f37c43e 235-237,244-245,250,257-258,269-270
+apps/api/src/lib/signals/execute-bundle.test.ts
+  s_50c45116c8bf5b::t_fbe23f05c11910 2,15
+apps/worker/src/pipeline/core/gates/status-witness.test.ts
+  s_50c45116c8bf5b::t_fbe23f05c11910 2-3,55,62-63,65,68,72-77,80,86,95,98,104,107,115,118,124,129,144,160
+packages/schemas/src/signals.ts
+  s_50c45116c8bf5b::t_aff577814558ab 141,145-147,151,154-163,175-180,183,195,212,214,216-219,269-271,1173
+  s_50c45116c8bf5b::t_11aa669f37c43e 164-174
+apps/api/src/live-state/migrations/files/005_merge_closed_into_done.ts
+  s_50c45116c8bf5b::t_9e55ca94708971 1,3,5-6,8-19,21-25,27
+apps/web/src/lib/onboarding/steps.tsx
+  s_50c45116c8bf5b::t_813d383e30d48e 41,46
+apps/worker/src/pipeline/core/gates/status-witness.ts
+  s_50c45116c8bf5b::t_fbe23f05c11910 3-4,32-35,65-69,72
+apps/api/src/lib/signals/execute-bundle.ts
+  s_50c45116c8bf5b::t_e09dbbb40b22bb 2,36-37
+CONTEXT.md
+  s_50c45116c8bf5b::t_2c89c031bb76a6 125-127,130,202,204,209,211
+apps/api/src/live-state/router/agent-chat-core.ts
+  s_50c45116c8bf5b::t_5bf5d10477909b 74-75,278
+apps/docs/content/docs/basics/threads.mdx
+  s_50c45116c8bf5b::t_2c89c031bb76a6 23-24
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/eval/agent-scorers.ts
+  s_50c45116c8bf5b::t_fbe23f05c11910 922-923
+docs/adr/0025-one-done-status.md
+  s_50c45116c8bf5b::t_5f96b0f1fcf362 1-21
+apps/web/src/components/onboarding/step-content/resolve-thread.tsx
+  s_50c45116c8bf5b::t_813d383e30d48e 9-10,22
+apps/api/src/evals/agent-chat.fixtures.ts
+  s_50c45116c8bf5b::t_5bf5d10477909b 219,230,269,353
+packages/ui/src/components/indicator.tsx
+  s_50c45116c8bf5b::t_dbeb58b80067eb 67
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/eval/dataset.ts
+  s_50c45116c8bf5b::t_fbe23f05c11910 1,92,144,173,202,246
+apps/web/src/components/signals/leverage-report.tsx
+  s_50c45116c8bf5b::t_2f547f23ec6428 230,232
+  s_50c45116c8bf5b::t_c077a9c2767047 91
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/existing-link-verification.ts
+  s_50c45116c8bf5b::t_13c91e0822e731 4,89-90,101-102
+docs/adr/0015-witness-gated-thread-finishing.md
+  s_50c45116c8bf5b::t_2c89c031bb76a6 3
+apps/api/src/lib/thread-mutations.ts
+  s_50c45116c8bf5b::t_13c91e0822e731 10,32,86
+  s_50c45116c8bf5b::t_11aa669f37c43e 5,210-215
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/eval/agent-dataset.ts
+  s_50c45116c8bf5b::t_156994a69d8b56 210,471,713,793,2321,2393
+  s_50c45116c8bf5b::t_b22f0d3d13d595 2095,2177-2178,2180
+apps/api/src/live-state/router/threads.ts
+  s_50c45116c8bf5b::t_0aafb036b20fb0 3,94
+apps/api/src/live-state/router/message.ts
+  s_50c45116c8bf5b::t_c2cff9a28892d2 3
+  s_50c45116c8bf5b::t_13c91e0822e731 342
+apps/api/src/live-state/router/agent-chat.ts
+  s_50c45116c8bf5b::t_5bf5d10477909b 495-496
+apps/docs/content/docs/integrations/index.mdx
+  s_50c45116c8bf5b::t_2c89c031bb76a6 37
+apps/web/src/components/sidebar/app-sidebar.tsx
+  s_50c45116c8bf5b::t_fbe23f05c11910 71
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/synthesize.ts
+  s_50c45116c8bf5b::t_8d8f821b391cb6 637
+  s_50c45116c8bf5b::t_89087fb87ad6de 643
+  s_50c45116c8bf5b::t_fbe7d78adbcb61 533,625,627,630-631,633,635-636
+packages/schemas/src/signals.test.ts
+  s_50c45116c8bf5b::t_985146e7f7acca 5-6,10-13,15,17,252-281
+apps/web/src/routes/app/_workspace/_main/threads/index.tsx
+  s_50c45116c8bf5b::t_2f547f23ec6428 63,180,389
+apps/web/src/components/threads/thread-toolbar/toolbar-actions.tsx
+  s_50c45116c8bf5b::t_813d383e30d48e 76,81
+apps/docs/content/docs/basics/support-intelligence.mdx
+  s_50c45116c8bf5b::t_2c89c031bb76a6 23,76
+apps/api/src/live-state/migrations/files/index.ts
+  s_50c45116c8bf5b::t_3b32ae0e57e27b 6,8
+apps/worker/src/pipeline/core/action-gates.ts
+  s_50c45116c8bf5b::t_ff90fa1eceb1fd 55
+apps/docs/content/docs/integrations/github.mdx
+  s_50c45116c8bf5b::t_2c89c031bb76a6 16,53,64,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "89171e0ca4ff950c7346e629f6215f879e26dd14",
+  "prompts": {},
+  "sessions": {
+    "s_50c45116c8bf5b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c53c59f-eee1-44f5-aeb6-7aafc340f29f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
