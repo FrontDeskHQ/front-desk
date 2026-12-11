@@ -203,7 +203,7 @@ function InlineAsk({
           onAct();
         }
       }}
-      className="pointer-events-auto cursor-pointer text-foreground-primary underline decoration-foreground-primary/30 decoration-wavy underline-offset-[3px] outline-none [text-decoration-skip-ink:none] [text-decoration-thickness:0.5px] hover:decoration-foreground-primary/50 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+      className="pointer-events-auto cursor-pointer text-foreground-primary underline decoration-foreground-primary/50 decoration-wavy underline-offset-[3px] outline-none [text-decoration-skip-ink:none] [text-decoration-thickness:0.5px] hover:[text-decoration-thickness:0.75px] hover:decoration-foreground-primary/60 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
     >
       {children}
     </span>
