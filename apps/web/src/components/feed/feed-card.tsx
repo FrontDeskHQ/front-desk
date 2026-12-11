@@ -6,12 +6,14 @@
  * This file only decides HOW, with two shapes:
  *
  * - `NeedsYouRow` (needs_you, sending): cardless. One paragraph in the
- *   Agent's words with the actions at its bottom-right: the lead (person
- *   first, stakes in words) in primary, then the ask, a question the main
- *   button answers, muted. People, companies, issues and PRs are mention
- *   chips with hover cards (rich-text.tsx). Without an Agent line (sending,
- *   or a loop that has none) it falls back to context (muted) + now. Rows
- *   are separated by dividers in feed-list.tsx; no border or background.
+ *   Agent's words, no button: the lead (person first, stakes in words), then
+ *   the ask, a question marked by a faint wavy underline that IS the main
+ *   move (`InlineAsk`). Snooze / Not needed are ghost icons on hover. People,
+ *   companies, issues and PRs are mention chips with hover cards
+ *   (rich-text.tsx). Without an Agent line (sending, or a loop that has
+ *   none) it falls back to context (muted) + now with the buttons, so Undo
+ *   stays visible. Rows are separated by dividers in feed-list.tsx; no
+ *   border or background.
  * - `QuietRow` (agent_working, snoozed, handled, done): one line, subject +
  *   what's happening or how it ended. Actions show on hover.
  *
@@ -32,7 +34,7 @@ import { useEffect, useState } from "react";
 import { cardContent } from "./card-content";
 import { SubjectMark } from "./card-pieces";
 import { ExpandedCard } from "./expanded-card";
-import { AgentText } from "./rich-text";
+import { AgentText, mentionIds } from "./rich-text";
 import type { CardAction, CardContent } from "./card-content";
 import type { CardEvent, CardState, CardStatus } from "./machine";
 import type { FeedLoop } from "./mock-loops";
@@ -120,24 +122,91 @@ export function FeedCard(props: FeedCardProps) {
 // ---------------------------------------------------------------------------
 
 function NeedsYouRow({ loop, content, onEvent }: RowProps) {
-  const segments = content.line
-    ? [
-        { className: "text-foreground-primary", text: content.line.lead },
-        { className: "text-foreground-secondary", text: content.line.ask },
-      ]
-    : [
-        ...(content.context
-          ? [{ className: "text-foreground-secondary", text: content.context }]
-          : []),
-        { className: "text-foreground-primary", text: content.now },
-      ];
+  const line = content.line;
+
+  // Rows without an Agent line (sending, or a loop that has none) keep the
+  // button: sending needs its Undo visible.
+  if (!line) {
+    const segments = [
+      ...(content.context
+        ? [{ className: "text-foreground-secondary", text: content.context }]
+        : []),
+      { className: "text-foreground-primary", text: content.now },
+    ];
+    return (
+      <div className="group/card flex items-end gap-4 px-1 py-4">
+        <p className="min-w-0 flex-1 text-sm leading-6">
+          <AgentText loop={loop} segments={segments} />
+        </p>
+        <Actions content={content} onEvent={onEvent} />
+      </div>
+    );
+  }
+
+  // No button: the ask itself is the control. Snooze / Not needed stay as
+  // ghost icons on hover.
+  const main = content.actions.find(
+    (a) => a.emphasis === "primary" && !isIconAction(a)
+  );
   return (
     <div className="group/card flex items-end gap-4 px-1 py-4">
-      <p className="min-w-0 flex-1 text-sm leading-6">
-        <AgentText loop={loop} segments={segments} />
+      <p className="min-w-0 flex-1 text-foreground-primary text-sm leading-6">
+        <AgentText loop={loop} segments={[{ text: line.lead }]} />{" "}
+        <InlineAsk
+          label={main?.label}
+          onAct={() => main && onEvent(main.event)}
+        >
+          <AgentText
+            loop={loop}
+            segments={[{ text: line.ask }]}
+            exclude={mentionIds(line.lead)}
+          />
+        </InlineAsk>
       </p>
-      <Actions content={content} onEvent={onEvent} />
+      <div className="opacity-0 group-hover/card:opacity-100">
+        <IconActions content={content} onEvent={onEvent} />
+      </div>
     </div>
+  );
+}
+
+/**
+ * The Agent's ask, and the row's main move: click it (or Enter) to act.
+ * Marked by a hairline wave under the words, faint at rest and stronger on
+ * hover (2026-12-11; see README.md for what was rejected).
+ *
+ * A span with role=button, not a <button>: it holds mention chips, which are
+ * their own hover targets, so a click on a chip doesn't fire the action.
+ */
+function InlineAsk({
+  label,
+  onAct,
+  children,
+}: {
+  label?: string;
+  onAct: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      title={label}
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest("[data-mention]")) {
+          onAct();
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onAct();
+        }
+      }}
+      className="pointer-events-auto cursor-pointer text-foreground-primary underline decoration-foreground-primary/30 decoration-wavy underline-offset-[3px] outline-none [text-decoration-skip-ink:none] [text-decoration-thickness:0.5px] hover:decoration-foreground-primary/50 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </span>
   );
 }
 
@@ -187,8 +256,8 @@ function isIconAction(action: CardAction) {
   return action.id === "snooze" || action.id === "not-needed";
 }
 
-/** Snooze + Not needed as ghost icons on hover, then the main move. */
-function Actions({
+/** Snooze + Not needed as ghost icons. */
+function IconActions({
   content,
   onEvent,
 }: {
@@ -198,28 +267,43 @@ function Actions({
   const snooze = content.actions.find((a) => a.id === "snooze");
   const notNeeded = content.actions.find((a) => a.id === "not-needed");
   return (
+    <div className="flex">
+      {snooze && (
+        <ActionButton
+          size="sm"
+          variant="ghost"
+          tooltip="Snooze until tomorrow 9am"
+          onClick={fire(onEvent, snooze)}
+        >
+          <AlarmClock className="size-3.5" />
+        </ActionButton>
+      )}
+      {notNeeded && (
+        <ActionButton
+          size="sm"
+          variant="ghost"
+          tooltip="Not needed"
+          onClick={fire(onEvent, notNeeded)}
+        >
+          <X className="size-3.5" />
+        </ActionButton>
+      )}
+    </div>
+  );
+}
+
+/** Snooze + Not needed as ghost icons on hover, then the main move. */
+function Actions({
+  content,
+  onEvent,
+}: {
+  content: CardContent;
+  onEvent: (e: CardEvent) => void;
+}) {
+  return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <div className="flex opacity-0 group-hover/card:opacity-100">
-        {snooze && (
-          <ActionButton
-            size="sm"
-            variant="ghost"
-            tooltip="Snooze until tomorrow 9am"
-            onClick={fire(onEvent, snooze)}
-          >
-            <AlarmClock className="size-3.5" />
-          </ActionButton>
-        )}
-        {notNeeded && (
-          <ActionButton
-            size="sm"
-            variant="ghost"
-            tooltip="Not needed"
-            onClick={fire(onEvent, notNeeded)}
-          >
-            <X className="size-3.5" />
-          </ActionButton>
-        )}
+      <div className="opacity-0 group-hover/card:opacity-100">
+        <IconActions content={content} onEvent={onEvent} />
       </div>
       {content.actions
         .filter((a) => !isIconAction(a))

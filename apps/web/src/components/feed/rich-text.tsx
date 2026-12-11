@@ -58,15 +58,31 @@ function parse(text: string): Token[] {
   return out;
 }
 
+/** Every mention id in `text`, for deduping chips across `AgentText`s. */
+export function mentionIds(text: string): Set<string> {
+  return new Set(
+    parse(text).flatMap((t) =>
+      typeof t === "string" ? [] : [`${t.kind}:${t.key}`]
+    )
+  );
+}
+
 /** Several segments of one card, each with its own class, chips deduped. */
 export function AgentText({
   loop,
   segments,
+  exclude,
 }: {
   loop: FeedLoop;
   segments: { text: string; className?: string }[];
+  /**
+   * Mentions already shown as chips elsewhere in the card; these render as
+   * plain words. Read-only: render must not mutate shared state (StrictMode
+   * renders twice).
+   */
+  exclude?: ReadonlySet<string>;
 }) {
-  const seen = new Set<string>();
+  const seen = new Set(exclude);
   return (
     <>
       {segments.map((segment, s) => (
@@ -95,7 +111,10 @@ function MentionChip({ mention, loop }: { mention: Mention; loop: FeedLoop }) {
   // so it reads as hoverable; picked over dotted underline, outline pill,
   // medium weight and link tint.
   const chip = (
-    <span className="pointer-events-auto cursor-default whitespace-nowrap rounded-md bg-foreground-primary/[0.07] py-px pr-1 pl-0.5 text-foreground-primary hover:bg-foreground-primary/[0.13]">
+    <span
+      data-mention
+      className="pointer-events-auto cursor-default whitespace-nowrap rounded-md bg-foreground-primary/[0.07] py-px pr-1 pl-0.5 text-foreground-primary hover:bg-foreground-primary/[0.13]"
+    >
       <MentionMark mention={mention} />
       {mention.label}
     </span>
