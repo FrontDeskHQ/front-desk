@@ -91,9 +91,11 @@ export function AgentText({
 
 function MentionChip({ mention, loop }: { mention: Mention; loop: FeedLoop }) {
   // The row turns pointer events off (the whole row expands on click), so the
-  // chip turns them back on to get its hover card.
+  // chip turns them back on to get its hover card. A soft pill (2026-12-11)
+  // so it reads as hoverable; picked over dotted underline, outline pill,
+  // medium weight and link tint.
   const chip = (
-    <span className="pointer-events-auto cursor-default whitespace-nowrap text-foreground-primary decoration-foreground-tertiary underline-offset-[3px] hover:underline">
+    <span className="pointer-events-auto cursor-default whitespace-nowrap rounded-md bg-foreground-primary/[0.07] py-px pr-1 pl-0.5 text-foreground-primary hover:bg-foreground-primary/[0.13]">
       <MentionMark mention={mention} />
       {mention.label}
     </span>
@@ -112,8 +114,10 @@ const ORG_MARK = "rounded-[4px] *:rounded-[4px]";
 
 /** Avatar for people and companies, an icon for PRs, nothing for issues. */
 function MentionMark({ mention }: { mention: Mention }) {
-  // Inline avatars sit on the text baseline; 3px down centers them on x-height.
-  const wrap = "mr-1 inline-block align-[-3px]";
+  // `overflow-hidden` makes the box's bottom edge its baseline (otherwise it
+  // takes the baseline of the avatar's initial and sinks). Then 3px below the
+  // text baseline centers a 16px avatar on the cap height of 14px text.
+  const wrap = "mr-1 inline-block overflow-hidden align-[-3px]";
   switch (mention.kind) {
     case "person":
     case "teammate": {
