@@ -1,0 +1,22 @@
+apps/web/src/components/feed/README.md
+  ai_agent 48
+apps/web/src/components/feed/rich-text.tsx
+  s_32d7626204383f::t_4f3b52d14a9436 117-120
+  s_32d7626204383f::t_90e0c7fa6acc8c 94-96,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f6eab0d6c7d12c8d46e10d3c4519b0f128f1e083",
+  "prompts": {},
+  "sessions": {
+    "s_32d7626204383f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "edf0ded8-4c0b-4be3-ba63-e46ac0980d87",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
