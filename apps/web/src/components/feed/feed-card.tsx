@@ -171,6 +171,26 @@ function NeedsYouRow({ loop, content, onEvent }: RowProps) {
 }
 
 /**
+ * The wave under the ask, as a background tile rather than a wavy
+ * text-decoration: a decoration restarts its phase on every text run and
+ * skips inline-blocks, so it broke apart around mention chips. A background
+ * on the ask's span runs unbroken under text, chips and avatars alike.
+ * Data URIs can't read CSS variables, so the color is baked in per theme:
+ * the primary text color at 50% at rest, 60% and a touch thicker on hover.
+ */
+function wave(stroke: string, opacity: number, width: number) {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='4' height='3'><path d='M0 1.5 Q1 0.2 2 1.5 T4 1.5' fill='none' stroke='${stroke}' stroke-opacity='${opacity}' stroke-width='${width}'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const ASK_WAVES = {
+  "--wave": wave("black", 0.5, 0.5),
+  "--wave-hover": wave("black", 0.6, 0.75),
+  "--wave-dark": wave("white", 0.5, 0.5),
+  "--wave-dark-hover": wave("white", 0.6, 0.75),
+} as React.CSSProperties;
+
+/**
  * The Agent's ask, and the row's main move: click it (or Enter) to act.
  * Marked by a hairline wave under the words, faint at rest and stronger on
  * hover (2026-12-11; see README.md for what was rejected).
@@ -203,7 +223,8 @@ function InlineAsk({
           onAct();
         }
       }}
-      className="pointer-events-auto cursor-pointer text-foreground-primary underline decoration-foreground-primary/50 decoration-wavy underline-offset-[3px] outline-none [text-decoration-skip-ink:none] [text-decoration-thickness:0.5px] hover:[text-decoration-thickness:0.75px] hover:decoration-foreground-primary/60 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+      style={ASK_WAVES}
+      className="pointer-events-auto cursor-pointer bg-(image:--wave) bg-bottom bg-repeat-x bg-size-[4px_3px] pb-px text-foreground-primary outline-none hover:bg-(image:--wave-hover) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring dark:bg-(image:--wave-dark) dark:hover:bg-(image:--wave-dark-hover)"
     >
       {children}
     </span>
