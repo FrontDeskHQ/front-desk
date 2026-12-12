@@ -22,7 +22,7 @@ import {
   treeRowClassName,
 } from "@workspace/ui/components/tree";
 import { cn } from "@workspace/ui/lib/utils";
-import { Activity, MessagesSquare, Search } from "lucide-react";
+import { Activity, Inbox, MessagesSquare, Search } from "lucide-react";
 
 import { FirstStepsChecklist } from "~/components/onboarding/first-steps-checklist";
 
@@ -41,6 +41,12 @@ interface Item {
 }
 
 const items: Item[] = [
+  {
+    icon: Inbox,
+    route: "/app/_workspace/_main/feed/",
+    title: "Feed",
+    url: "/app/feed/",
+  },
   {
     icon: Activity,
     route: "/app/_workspace/_main/signal/",
@@ -93,7 +99,10 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {items.map((item) => (
-                <SidebarMenuItem key={item.title} className="flex flex-col gap-0.5">
+                <SidebarMenuItem
+                  key={item.title}
+                  className="flex flex-col gap-0.5"
+                >
                   <SidebarMenuButton
                     asChild
                     data-active={matches.some(
