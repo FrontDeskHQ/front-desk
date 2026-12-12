@@ -29,7 +29,6 @@ import {
   Users,
 } from "lucide-react";
 
-import { FirstStepsChecklist } from "~/components/onboarding/first-steps-checklist";
 import { Widget } from "~/components/sidebar/widget";
 import { activeOrganizationAtom } from "~/lib/atoms";
 import { query } from "~/lib/live-state";
@@ -167,9 +166,9 @@ export function SettingsSidebar() {
         {/* <NavSecondary items={data.navSecondary} className="mt-auto" /> */}
       </SidebarContent>
       <SidebarFooter>
-        <FirstStepsChecklist>
+        <div className="flex items-center gap-2 pt-9">
           <Widget />
-        </FirstStepsChecklist>
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

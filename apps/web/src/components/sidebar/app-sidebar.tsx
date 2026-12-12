@@ -24,8 +24,6 @@ import {
 import { cn } from "@workspace/ui/lib/utils";
 import { Activity, MessagesSquare, Search } from "lucide-react";
 
-import { FirstStepsChecklist } from "~/components/onboarding/first-steps-checklist";
-
 import { OrgSwitcher } from "./organization-switcher";
 import { Widget } from "./widget";
 
@@ -93,7 +91,10 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {items.map((item) => (
-                <SidebarMenuItem key={item.title} className="flex flex-col gap-0.5">
+                <SidebarMenuItem
+                  key={item.title}
+                  className="flex flex-col gap-0.5"
+                >
                   <SidebarMenuButton
                     asChild
                     data-active={matches.some(
@@ -150,9 +151,9 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
         {/* <NavSecondary items={data.navSecondary} className="mt-auto" /> */}
       </SidebarContent>
       <SidebarFooter>
-        <FirstStepsChecklist>
+        <div className="flex items-center gap-2 pt-9">
           <Widget />
-        </FirstStepsChecklist>
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
