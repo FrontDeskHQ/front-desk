@@ -6,7 +6,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import {
@@ -64,7 +63,7 @@ export function OrgSwitcher() {
             <DropdownMenuLabel className="text-muted-foreground text-xs">
               Organizations
             </DropdownMenuLabel>
-            {Object.entries(organizationUsers).map(([id, userOrg], index) => (
+            {Object.entries(organizationUsers).map(([id, userOrg]) => (
               <DropdownMenuItem
                 key={id}
                 onSelect={() => {
@@ -82,8 +81,6 @@ export function OrgSwitcher() {
                   fallback={userOrg.organization.name}
                 />
                 {userOrg.organization.name}
-                {/* TODO: Bind keyboard shortcut */}
-                <DropdownMenuShortcut>⌘{index + 1}</DropdownMenuShortcut>
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
