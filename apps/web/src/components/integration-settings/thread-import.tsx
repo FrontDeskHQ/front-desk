@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { THREAD_IMPORT_LIMIT } from "@workspace/schemas/integration/shared";
 import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { ArrowRight } from "lucide-react";
@@ -19,7 +20,8 @@ export const describeThreadImport = (
     case "importing": {
       return {
         // The run can't know how many eligible threads exist without reading
-        // all of history, so M is the most it can import (the allowance).
+        // all of history, so M is the most it can import (what's left of the
+        // workspace limit).
         label:
           status.total === null
             ? `Importing ${status.imported}`
@@ -30,8 +32,8 @@ export const describeThreadImport = (
     case "done": {
       if (status.exhausted) {
         return {
-          detail: `${pluralThreads(status.imported)} imported${status.failed > 0 ? `, ${status.failed} failed` : ""}. Your plan's import allowance is used up.`,
-          label: "Allowance exhausted",
+          detail: `${pluralThreads(status.imported)} imported${status.failed > 0 ? `, ${status.failed} failed` : ""}. This workspace has imported its limit of ${THREAD_IMPORT_LIMIT.toLocaleString("en-US")} threads.`,
+          label: "Import limit reached",
           running: false,
         };
       }

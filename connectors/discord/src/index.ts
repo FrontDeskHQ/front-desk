@@ -11,6 +11,7 @@ import type {
   ThreadImportSource,
   Worker,
 } from "@connectors/framework/runtime";
+import { threadImportCutoff } from "@workspace/schemas/integration/shared";
 import { parse } from "@workspace/utils/md-tiptap";
 import { stringify } from "@workspace/utils/tiptap-md";
 import {
@@ -115,7 +116,10 @@ const createDiscordImportSource = (
 
   // Discord pages archived threads by archive time, not creation time, so
   // "newest first" is approximate here: an old thread archived recently can
-  // come before a newer one archived earlier.
+  // come before a newer one archived earlier. A thread archived before the
+  // import window also started before it, so archive paging stops there.
+  const cutoff = threadImportCutoff(new Date()).getTime();
+
   async function* listChannelThreads(channel: ImportableChannel) {
     const active = await channel.threads.fetchActive();
     yield toCandidates(active.threads.values());
@@ -148,7 +152,7 @@ const createDiscordImportSource = (
       const page = [...archived.threads.values()];
       yield toCandidates(page);
       const oldest = page.at(-1)?.archiveTimestamp;
-      if (!archived.hasMore || !oldest) {
+      if (!archived.hasMore || !oldest || oldest < cutoff) {
         return;
       }
       before = new Date(oldest);

@@ -1,9 +1,11 @@
 import { useLiveQuery } from "@live-state/sync/client";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { threadImportAllowance } from "@workspace/schemas/integration/shared";
+import {
+  THREAD_IMPORT_LIMIT,
+  THREAD_IMPORT_WINDOW_MONTHS,
+} from "@workspace/schemas/integration/shared";
 import { selectedSupportChannels } from "@workspace/schemas/integration/support-channels";
-import { organizationSettingsSchema } from "@workspace/schemas/organization";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -90,11 +92,6 @@ function RouteComponent() {
     [integrations]
   );
 
-  const plan = organizationSettingsSchema.shape.plan.safeParse(
-    currentOrg?.settings?.plan
-  ).data;
-  const allowance = threadImportAllowance(plan);
-
   return (
     <div className="flex flex-col gap-4 w-full">
       <div className="flex justify-between items-start gap-8">
@@ -172,7 +169,6 @@ function RouteComponent() {
       </Card>
 
       <NewImportDialog
-        allowance={allowance}
         onOpenChange={setDialogOpen}
         open={dialogOpen}
         sources={sources}
@@ -203,12 +199,10 @@ function RunningDot() {
 type Selection = Map<string, Set<string>>;
 
 function NewImportDialog({
-  allowance,
   onOpenChange,
   open,
   sources,
 }: {
-  allowance: number | null;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   sources: ImportSource[];
@@ -400,13 +394,17 @@ function NewImportDialog({
                 );
               })}
             </SurfaceFrame>
-            {allowance === null ? null : (
-              <div className="-mt-3 mx-px rounded-b-md border-x border-b border-border-primary bg-background-tertiary px-3 pt-5 pb-2 text-muted-foreground text-xs">
-                Your plan imports up to{" "}
-                <span className="text-foreground">{allowance} threads</span> in
-                total.
-              </div>
-            )}
+            <div className="-mt-3 mx-px rounded-b-md border-x border-b border-border-primary bg-background-tertiary px-3 pt-5 pb-2 text-muted-foreground text-xs">
+              Imports threads from the last{" "}
+              <span className="text-foreground">
+                {THREAD_IMPORT_WINDOW_MONTHS} months
+              </span>
+              , up to{" "}
+              <span className="text-foreground">
+                {THREAD_IMPORT_LIMIT.toLocaleString("en-US")} threads
+              </span>{" "}
+              per workspace.
+            </div>
           </div>
         }
 

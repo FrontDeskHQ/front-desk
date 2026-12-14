@@ -6,10 +6,10 @@ import {
 import type { SupportEntryPointImportThreadOutcome } from "@connectors/framework";
 import type { ServerDB } from "@live-state/sync/server";
 import {
-  threadImportAllowance,
+  THREAD_IMPORT_LIMIT,
+  threadImportCutoff,
   threadImportStatusSchema,
 } from "@workspace/schemas/integration/shared";
-import { organizationSettingsSchema } from "@workspace/schemas/organization";
 import { ulid } from "ulid";
 import { z } from "zod";
 
@@ -70,26 +70,18 @@ const requireIntegration = async (db: Db, integrationId: string) => {
 };
 
 /**
- * Threads this organization may still import, or `null` when its plan is
- * unlimited. Used allowance is the number of threads an import created, so a
- * failed or skipped thread never spends it and nothing is counted twice.
+ * Threads this organization may still import under the workspace limit. Used
+ * allowance is the number of threads an import created, so a failed or
+ * skipped thread never spends it and nothing is counted twice.
  */
 const remainingThreadImportAllowance = async (
   db: Db,
   organizationId: string
-): Promise<number | null> => {
-  const organization = await db.organization.one(organizationId).get();
-  const plan = organizationSettingsSchema.shape.plan.parse(
-    organization?.settings?.plan
-  );
-  const limit = threadImportAllowance(plan);
-  if (limit === null) {
-    return null;
-  }
+): Promise<number> => {
   const imported = await db.find(schema.thread, {
     where: { importedAt: { $not: null }, organizationId },
   });
-  return Math.max(0, limit - Object.keys(imported).length);
+  return Math.max(0, THREAD_IMPORT_LIMIT - Object.keys(imported).length);
 };
 
 export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
@@ -263,7 +255,8 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
    * and unassigned, keeps provider timestamps, and gets exactly one
    * low-priority thread read once committed, so live traffic reads first.
    *
-   * An external thread FrontDesk already has is left alone (`exists`), and
+   * An external thread FrontDesk already has is left alone (`exists`), a
+   * thread that started before the import window is refused (`too-old`), and
    * nothing is created once the allowance is spent (`exhausted`).
    */
   importThread: mutation(supportEntryPointImportThreadSchema).handler(
@@ -285,6 +278,16 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
         );
       }
       const { organizationId } = integration;
+      const [root] = messages;
+      if (!root) {
+        throw errors.badRequest(
+          "IMPORT_THREAD_WITHOUT_MESSAGES",
+          "An imported thread needs at least one message"
+        );
+      }
+      if (root.createdAt < threadImportCutoff(new Date())) {
+        return { outcome: "too-old" };
+      }
 
       const result = await db.transaction(async ({ trx }) => {
         // Re-read in the transaction: an owner may disable the integration
@@ -317,7 +320,7 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           trx,
           organizationId
         );
-        if (remaining !== null && remaining <= 0) {
+        if (remaining <= 0) {
           return { outcome: "exhausted" as const };
         }
 
@@ -337,13 +340,6 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           return authorId;
         };
 
-        const [root] = messages;
-        if (!root) {
-          throw errors.badRequest(
-            "IMPORT_THREAD_WITHOUT_MESSAGES",
-            "An imported thread needs at least one message"
-          );
-        }
         const threadId = ulid().toLowerCase();
         await trx.thread.insert({
           assignedUserId: null,
