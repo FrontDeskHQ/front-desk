@@ -92,7 +92,6 @@ const message = object("message", {
   externalMessageId: string().nullable(),
   id: id(),
   isBackfill: boolean().default(false),
-  markedAsAnswer: boolean().default(false),
   origin: string().nullable(),
   threadId: reference("thread.id"),
 });
