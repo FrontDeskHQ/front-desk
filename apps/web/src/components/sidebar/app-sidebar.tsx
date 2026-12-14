@@ -15,8 +15,6 @@ import {
 } from "@workspace/ui/components/sidebar";
 import { Activity, MessagesSquare, Search } from "lucide-react";
 
-import { FirstStepsChecklist } from "~/components/onboarding/first-steps-checklist";
-
 import { OrgSwitcher } from "./organization-switcher";
 import { Widget } from "./widget";
 
@@ -90,9 +88,9 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
         {/* <NavSecondary items={data.navSecondary} className="mt-auto" /> */}
       </SidebarContent>
       <SidebarFooter>
-        <FirstStepsChecklist>
+        <div className="flex items-center gap-2 pt-9">
           <Widget />
-        </FirstStepsChecklist>
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
