@@ -1,0 +1,25 @@
+apps/web/src/routes/app/_workspace/settings/organization/index.tsx
+  s_d01594f90737aa::t_3fe1e53efd025b 3,34
+packages/queue/src/thread-read.test.ts
+  s_d01594f90737aa::t_4509c1574b8bef 379,607,628,637,644
+apps/api/src/live-state/router.ts
+  s_d01594f90737aa::t_eef16359e71bcd 664
+packages/schemas/src/signals.ts
+  s_d01594f90737aa::t_eef16359e71bcd 217-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "144123286f8c572b1fdb18fc7f5b03dc20cb28a9",
+  "prompts": {},
+  "sessions": {
+    "s_d01594f90737aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb95272b-d494-4f24-985c-6e25b734d019",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
