@@ -5,5 +5,6 @@ import m003 from "./003_backfill_subscription_plan_to_settings";
 import m004 from "./004_backfill_external_entity_addressing";
 import m005 from "./005_merge_closed_into_done";
 import m006 from "./006_drop_message_marked_as_answer";
+import m007 from "./007_drop_custom_instructions_and_agent_chat";
 
-export const migrations: Migration[] = [m001, m002, m003, m004, m005, m006];
+export const migrations: Migration[] = [m001, m002, m003, m004, m005, m006, m007];
