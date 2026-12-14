@@ -1,4 +1,5 @@
 import { useLiveQuery } from "@live-state/sync/client";
+import { useFlag } from "@reflag/react-sdk";
 import { createFileRoute } from "@tanstack/react-router";
 import { discordIntegrationSchema } from "@workspace/schemas/integration/discord";
 import {
@@ -18,6 +19,7 @@ import type { z } from "zod";
 import { ThreadImportLink } from "~/components/integration-settings/thread-import";
 import { IntegrationWarningCallout } from "~/components/integration-settings/warning-callout";
 import { activeOrganizationAtom } from "~/lib/atoms";
+import { DISCORD_INTEGRATION_FLAG } from "~/lib/feature-flag";
 import { activateDiscord } from "~/lib/integrations/activate";
 import { mutate, query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
@@ -44,6 +46,7 @@ export const Route = createFileRoute(
 const integrationDetails = requireIntegrationOption("discord");
 
 function RouteComponent() {
+  const { isEnabled: discordEnabled } = useFlag(DISCORD_INTEGRATION_FLAG);
   const posthog = usePostHog();
   const activeOrg = useAtomValue(activeOrganizationAtom);
   const integration = useLiveQuery(
@@ -113,6 +116,11 @@ function RouteComponent() {
       posthog,
     });
   };
+
+  // Hidden behind the flag, except for a workspace that already runs Discord.
+  if (!(discordEnabled || integration?.enabled)) {
+    return null;
+  }
 
   if (parsedConfig && !parsedConfig.success) {
     // TODO Handle this better
