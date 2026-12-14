@@ -8,7 +8,6 @@ describe(hasSynthesisTrigger, () => {
       "message",
       "pr_matched",
       "entity_finished",
-      "sla",
       "manual",
     ] as const) {
       expect(hasSynthesisTrigger([{ kind }])).toBeTruthy();

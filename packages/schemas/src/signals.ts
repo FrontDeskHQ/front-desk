@@ -214,8 +214,8 @@ export const STATUS_WITNESS_CLASSES = [
   /** A linked PR merged, or a linked issue closed. Justifies DONE. */
   "entity_settled",
   /**
-   * An `sla` trigger fired with no customer response. Justifies DONE, and is
-   * the one class that may finish without a reply.
+   * The thread went quiet after the team replied. Justifies DONE, and is the
+   * one class that may finish without a reply.
    */
   "abandoned",
   /** Everything else. Never auto-executes. */
@@ -857,7 +857,6 @@ export const threadReadKindSchema = z.enum([
   "message",
   "pr_matched",
   "entity_finished",
-  "sla",
   "supersede",
   "manual",
 ]);
