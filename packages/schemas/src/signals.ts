@@ -388,7 +388,9 @@ export const REVERSIBLE_ACTIONS: ReadonlySet<ActionKind> = new Set([
  */
 export const isReversible = (action: Action): boolean => {
   if (action.kind === "set_status") {
-    return !syncsUpstream(action.status);
+    // A stored proposal may carry the retired Closed value, which the handler
+    // writes as Done, so classify it as Done.
+    return !syncsUpstream(fromStoredStatus(action.status));
   }
   return REVERSIBLE_ACTIONS.has(action.kind);
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { runMarkDuplicate } from "./thread-mutations";
+import { runMarkDuplicate, runSetThreadStatus } from "./thread-mutations";
 
 const organizationId = "org-a";
 
@@ -48,4 +48,27 @@ describe("runMarkDuplicate", () => {
 
     expect(update).not.toHaveBeenCalled();
   });
+});
+
+describe(runSetThreadStatus, () => {
+  it.each([3, 7])(
+    "rejects unknown status %i without writing",
+    async (status) => {
+      const thread = { id: "thread-a", organizationId, status: 0 };
+      const update = vi.fn<() => Promise<void>>();
+      const db = {
+        thread: { one: () => ({ get: async () => thread }), update },
+      } as unknown as Parameters<typeof runSetThreadStatus>[0];
+
+      await expect(
+        runSetThreadStatus(
+          db,
+          { organizationId, status, threadId: thread.id },
+          { userId: null, userName: null }
+        )
+      ).rejects.toThrow(expect.objectContaining({ reason: "INVALID_STATUS" }));
+
+      expect(update).not.toHaveBeenCalled();
+    }
+  );
 });

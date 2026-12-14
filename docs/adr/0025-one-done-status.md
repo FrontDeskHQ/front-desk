@@ -1,6 +1,6 @@
 # 0025 — One Done status replaces Resolved and Closed
 
-**Status:** Accepted **Date:** 2026-12-10 **References:** [ADR 0015](./0015-witness-gated-thread-finishing.md), FRO-228
+**Status:** Accepted **Date:** 2026-12-10 **Amends:** [ADR 0015](./0015-witness-gated-thread-finishing.md) **References:** FRO-228
 
 ## Context
 

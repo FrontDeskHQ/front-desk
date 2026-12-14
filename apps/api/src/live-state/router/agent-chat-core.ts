@@ -1,3 +1,9 @@
+import {
+  STATUS_DONE,
+  STATUS_DUPLICATED,
+  STATUS_IN_PROGRESS,
+  STATUS_OPEN,
+} from "@workspace/schemas/signals";
 import { tool } from "ai";
 import { z } from "zod";
 
@@ -69,10 +75,10 @@ IMPORTANT: When the user references a specific thread by ID (e.g., "01jnqxk5vg3m
 // ─── Metadata Formatters ─────────────────────────────────────────────────────
 
 export const STATUS_LABELS: Record<number, string> = {
-  0: "Open",
-  1: "In Progress",
-  2: "Done",
-  4: "Duplicated",
+  [STATUS_OPEN]: "Open",
+  [STATUS_IN_PROGRESS]: "In Progress",
+  [STATUS_DONE]: "Done",
+  [STATUS_DUPLICATED]: "Duplicated",
 };
 
 export const PRIORITY_LABELS: Record<number, string> = {

@@ -56,6 +56,29 @@ describe(executeBundle, () => {
     expect(statusApply).not.toHaveBeenCalled();
   });
 
+  it("keeps a stored legacy Closed status behind the reply", async () => {
+    // Proposals stored before FRO-228 can still carry the retired value 3.
+    const legacyFinish: Action = {
+      kind: "set_status",
+      status: 3,
+      witness: { class: "abandoned", sources: [] },
+    };
+    const statusApply = vi.fn<() => Promise<void>>();
+    const registry = {
+      reply: {
+        apply: vi.fn<() => Promise<void>>(async () => {
+          throw new Error("send failed");
+        }),
+      },
+      set_status: { apply: statusApply },
+    } as unknown as ActionHandlerRegistry;
+
+    const result = await executeBundle([legacyFinish, reply], registry, context);
+
+    expect(result.failed?.action.kind).toBe("reply");
+    expect(statusApply).not.toHaveBeenCalled();
+  });
+
   it("persists a reply before marking the thread as duplicate", async () => {
     const calls: string[] = [];
     const duplicate: Action = {

@@ -124,10 +124,10 @@ What justifies finishing a [thread](#thread), and the input to status's [action 
 
 - **`customer_confirmed`** — the customer said so in-thread. Justifies _Done_.
 - **`entity_settled`** — a linked [external pull request](#external-pull-request) merged, or a linked [external issue](#external-issue) closed, and its verified outcome leaves no further update owed to the customer. Its evidence carries the provider-neutral [external outcome](#external-outcome). A delivered fix or final decision can qualify; a duplicate pointing to unfinished work does not. When the provider supplies an authoritative successor for a duplicate, the Agent relinks the thread to it; an unfinished successor keeps the thread live, while a finished successor is judged by its own outcome. Justifies _Done_.
-- **`abandoned`** — the thread went quiet: the team replied and the customer never returned. Justifies _Done_, and is the one class that needs no reply alongside it.
+- **`abandoned`** — the thread went quiet: the team replied and the customer never returned. Justifies _Done_.
 - **`inferred`** — everything else. Never finishes a thread on its own.
 
-Deliberately its own noun rather than an extension of [grounding](#grounding), which is a property of a _reply's prose_; a witness is a property of a _state change_. Both are named classes for the same reason: a self-reported score is uncheckable. Finishing as _Done_ additionally requires a reply that is itself sending (except for `abandoned`), so a conversation never ends without the customer hearing about it. _Avoid_: "confidence" (see [grounding](#grounding)), "status score".
+Deliberately its own noun rather than an extension of [grounding](#grounding), which is a property of a _reply's prose_; a witness is a property of a _state change_. Both are named classes for the same reason: a self-reported score is uncheckable. _Avoid_: "confidence" (see [grounding](#grounding)), "status score".
 
 An `entity_settled` witness earns autonomous resolution only for a `delivered` outcome, such as a completed fix or merged pull request. A `declined` outcome, such as work the provider marks not planned, may still support a human-approved reply and resolution. A `superseded` outcome remains inferred: the Agent follows its authoritative successor, and only that successor's verified outcome can settle the thread. `unknown` outcomes also remain inferred. An external entity reopening later does not reopen or message threads that its earlier outcome resolved.
 

@@ -63,10 +63,16 @@ describe(statusWitnessGate, () => {
     // a thread into it.
     await expect(
       gate(setStatus(STATUS_DUPLICATED, "abandoned"))
-    ).resolves.toMatchObject({ allowed: false });
+    ).resolves.toMatchObject({
+      allowed: false,
+      reason: "witness_does_not_justify:abandoned",
+    });
     await expect(
       gate(setStatus(STATUS_DUPLICATED, "customer_confirmed"), [groundedReply])
-    ).resolves.toMatchObject({ allowed: false });
+    ).resolves.toMatchObject({
+      allowed: false,
+      reason: "witness_does_not_justify:customer_confirmed",
+    });
   });
 
   it("rejects the retired Closed status", async () => {
