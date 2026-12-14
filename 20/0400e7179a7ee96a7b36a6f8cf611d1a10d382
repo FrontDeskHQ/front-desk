@@ -1,0 +1,23 @@
+apps/web/src/components/sidebar/settings-sidebar.tsx
+  s_50c45116c8bf5b::t_d0c1cd4a5b4f6d 169,171
+apps/web/src/components/sidebar/app-sidebar.tsx
+  s_50c45116c8bf5b::t_7f1370743b1764 91,93
+apps/web/src/components/sidebar/organization-switcher.tsx
+  s_50c45116c8bf5b::t_d0c1cd4a5b4f6d 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "200400e7179a7ee96a7b36a6f8cf611d1a10d382",
+  "prompts": {},
+  "sessions": {
+    "s_50c45116c8bf5b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c53c59f-eee1-44f5-aeb6-7aafc340f29f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
