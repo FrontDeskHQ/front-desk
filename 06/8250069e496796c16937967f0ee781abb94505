@@ -1,0 +1,9 @@
+apps/docs/content/docs/basics/support-intelligence.mdx
+  ai_agent 11,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "068250069e496796c16937967f0ee781abb94505",
+  "prompts": {}
+}
