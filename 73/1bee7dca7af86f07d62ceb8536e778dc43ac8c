@@ -1,0 +1,46 @@
+apps/api/src/lib/thread-mutations.test.ts
+  s_50c45116c8bf5b::t_ba5446603f2490 3,52,62
+  s_50c45116c8bf5b::t_bf2fd1392666ff 53-61,63-73
+apps/docs/content/docs/integrations/index.mdx
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 37
+docs/adr/0025-one-done-status.md
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 3
+apps/worker/src/pipeline/processors/synthesis-track/synthesis/eval/agent-dataset.ts
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 210,471,713,793,2219,2321,2393
+apps/worker/src/pipeline/core/gates/status-witness.test.ts
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 66-69,72-75
+packages/schemas/src/signals.ts
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 391-393
+CONTEXT.md
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 127,130
+apps/docs/content/docs/integrations/github.mdx
+  s_50c45116c8bf5b::t_efebc2a663f9a4 16,18,53,64,66,68,71,73
+apps/api/src/lib/signals/execute-bundle.test.ts
+  s_50c45116c8bf5b::t_5d4bb2e4be3187 59-65,67-68,70-81
+  s_50c45116c8bf5b::t_bf2fd1392666ff 66,69
+apps/worker/src/pipeline/core/action-gates.ts
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 55-56
+apps/api/src/live-state/router/agent-chat-core.ts
+  s_50c45116c8bf5b::t_ba5446603f2490 1-6
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 78-81
+apps/web/src/components/onboarding/step-content/resolve-thread.tsx
+  s_50c45116c8bf5b::t_41ac44d50fd6bd 9-10
+apps/api/src/live-state/migrations/files/005_merge_closed_into_done.ts
+  s_50c45116c8bf5b::t_ba5446603f2490 7,14-16,20,22-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "731bee7dca7af86f07d62ceb8536e778dc43ac8c",
+  "prompts": {},
+  "sessions": {
+    "s_50c45116c8bf5b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c53c59f-eee1-44f5-aeb6-7aafc340f29f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
