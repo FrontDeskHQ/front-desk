@@ -2,25 +2,6 @@ import { z } from "zod";
 
 import { actionAutonomyMapSchema } from "./signals";
 
-const digestSettingsDefaults = {
-  lastDigestSentAt: null,
-  pendingReplyThresholdMinutes: 30,
-  slackChannelId: null,
-  slackChannelName: null,
-  time: "09:00",
-} as const;
-
-export const digestSettingsSchema = z.object({
-  lastDigestSentAt: z.string().nullable().default(null),
-  pendingReplyThresholdMinutes: z.number().int().min(5).max(1440).default(30),
-  slackChannelId: z.string().nullable().default(null),
-  slackChannelName: z.string().nullable().default(null),
-  time: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be HH:mm")
-    .default("09:00"),
-});
-
 /**
  * Where Agent-initiated issue creation lands. Distinct from
  * `capabilityPrimary["issue-tracker"]`, which answers *which external system*;
@@ -74,7 +55,6 @@ export const widgetIdentitySettingsSchema = z.object({
 
 export const organizationSettingsSchema = z.object({
   timezone: z.string().default("UTC"),
-  digest: digestSettingsSchema.default(digestSettingsDefaults),
   actionAutonomy: actionAutonomyMapSchema.optional(),
   // Non-sensitive billing state, denormalized from the owner-only `subscription`
   // row so all members get correct feature gating. Billing identifiers
