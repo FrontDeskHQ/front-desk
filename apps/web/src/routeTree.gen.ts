@@ -43,7 +43,6 @@ import { Route as AppWorkspaceSettingsOrganizationSupportIntelligenceRouteImport
 import { Route as AppWorkspaceSettingsOrganizationLabelsRouteImport } from "./routes/app/_workspace/settings/organization/labels"
 import { Route as AppWorkspaceSettingsOrganizationImportRouteImport } from "./routes/app/_workspace/settings/organization/import"
 import { Route as AppWorkspaceSettingsOrganizationDocumentationRouteImport } from "./routes/app/_workspace/settings/organization/documentation"
-import { Route as AppWorkspaceSettingsOrganizationBillingRouteImport } from "./routes/app/_workspace/settings/organization/billing"
 import { Route as AppWorkspaceSettingsOrganizationApiKeysRouteImport } from "./routes/app/_workspace/settings/organization/api-keys"
 import { Route as AppWorkspaceSettingsOrganizationIntegrationRouteRouteImport } from "./routes/app/_workspace/settings/organization/integration/route"
 import { Route as AppWorkspaceMainThreadsArchiveRouteRouteImport } from "./routes/app/_workspace/_main/threads/archive/route"
@@ -241,12 +240,6 @@ const AppWorkspaceSettingsOrganizationDocumentationRoute =
     path: "/documentation",
     getParentRoute: () => AppWorkspaceSettingsOrganizationRouteRoute,
   } as any)
-const AppWorkspaceSettingsOrganizationBillingRoute =
-  AppWorkspaceSettingsOrganizationBillingRouteImport.update({
-    id: "/billing",
-    path: "/billing",
-    getParentRoute: () => AppWorkspaceSettingsOrganizationRouteRoute,
-  } as any)
 const AppWorkspaceSettingsOrganizationApiKeysRoute =
   AppWorkspaceSettingsOrganizationApiKeysRouteImport.update({
     id: "/api-keys",
@@ -352,7 +345,6 @@ export interface FileRoutesByFullPath {
   "/app/threads/archive": typeof AppWorkspaceMainThreadsArchiveRouteRouteWithChildren
   "/app/settings/organization/integration": typeof AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren
   "/app/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
-  "/app/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
   "/app/settings/organization/import": typeof AppWorkspaceSettingsOrganizationImportRoute
   "/app/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
@@ -392,7 +384,6 @@ export interface FileRoutesByTo {
   "/app/onboarding": typeof AppOnboardingIndexRoute
   "/app/settings": typeof AppWorkspaceSettingsIndexRoute
   "/app/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
-  "/app/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
   "/app/settings/organization/import": typeof AppWorkspaceSettingsOrganizationImportRoute
   "/app/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
@@ -443,7 +434,6 @@ export interface FileRoutesById {
   "/app/_workspace/_main/threads/archive": typeof AppWorkspaceMainThreadsArchiveRouteRouteWithChildren
   "/app/_workspace/settings/organization/integration": typeof AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren
   "/app/_workspace/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
-  "/app/_workspace/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/_workspace/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
   "/app/_workspace/settings/organization/import": typeof AppWorkspaceSettingsOrganizationImportRoute
   "/app/_workspace/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
@@ -492,7 +482,6 @@ export interface FileRouteTypes {
     | "/app/threads/archive"
     | "/app/settings/organization/integration"
     | "/app/settings/organization/api-keys"
-    | "/app/settings/organization/billing"
     | "/app/settings/organization/documentation"
     | "/app/settings/organization/import"
     | "/app/settings/organization/labels"
@@ -532,7 +521,6 @@ export interface FileRouteTypes {
     | "/app/onboarding"
     | "/app/settings"
     | "/app/settings/organization/api-keys"
-    | "/app/settings/organization/billing"
     | "/app/settings/organization/documentation"
     | "/app/settings/organization/import"
     | "/app/settings/organization/labels"
@@ -582,7 +570,6 @@ export interface FileRouteTypes {
     | "/app/_workspace/_main/threads/archive"
     | "/app/_workspace/settings/organization/integration"
     | "/app/_workspace/settings/organization/api-keys"
-    | "/app/_workspace/settings/organization/billing"
     | "/app/_workspace/settings/organization/documentation"
     | "/app/_workspace/settings/organization/import"
     | "/app/_workspace/settings/organization/labels"
@@ -856,13 +843,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppWorkspaceSettingsOrganizationDocumentationRouteImport
       parentRoute: typeof AppWorkspaceSettingsOrganizationRouteRoute
     }
-    "/app/_workspace/settings/organization/billing": {
-      id: "/app/_workspace/settings/organization/billing"
-      path: "/billing"
-      fullPath: "/app/settings/organization/billing"
-      preLoaderRoute: typeof AppWorkspaceSettingsOrganizationBillingRouteImport
-      parentRoute: typeof AppWorkspaceSettingsOrganizationRouteRoute
-    }
     "/app/_workspace/settings/organization/api-keys": {
       id: "/app/_workspace/settings/organization/api-keys"
       path: "/api-keys"
@@ -1066,7 +1046,6 @@ const AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren =
 interface AppWorkspaceSettingsOrganizationRouteRouteChildren {
   AppWorkspaceSettingsOrganizationIntegrationRouteRoute: typeof AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren
   AppWorkspaceSettingsOrganizationApiKeysRoute: typeof AppWorkspaceSettingsOrganizationApiKeysRoute
-  AppWorkspaceSettingsOrganizationBillingRoute: typeof AppWorkspaceSettingsOrganizationBillingRoute
   AppWorkspaceSettingsOrganizationDocumentationRoute: typeof AppWorkspaceSettingsOrganizationDocumentationRoute
   AppWorkspaceSettingsOrganizationImportRoute: typeof AppWorkspaceSettingsOrganizationImportRoute
   AppWorkspaceSettingsOrganizationLabelsRoute: typeof AppWorkspaceSettingsOrganizationLabelsRoute
@@ -1081,8 +1060,6 @@ const AppWorkspaceSettingsOrganizationRouteRouteChildren: AppWorkspaceSettingsOr
       AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren,
     AppWorkspaceSettingsOrganizationApiKeysRoute:
       AppWorkspaceSettingsOrganizationApiKeysRoute,
-    AppWorkspaceSettingsOrganizationBillingRoute:
-      AppWorkspaceSettingsOrganizationBillingRoute,
     AppWorkspaceSettingsOrganizationDocumentationRoute:
       AppWorkspaceSettingsOrganizationDocumentationRoute,
     AppWorkspaceSettingsOrganizationImportRoute:

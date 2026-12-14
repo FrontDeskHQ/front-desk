@@ -56,17 +56,6 @@ export const widgetIdentitySettingsSchema = z.object({
 export const organizationSettingsSchema = z.object({
   timezone: z.string().default("UTC"),
   actionAutonomy: actionAutonomyMapSchema.optional(),
-  // Non-sensitive billing state, denormalized from the owner-only `subscription`
-  // row so all members get correct feature gating. Billing identifiers
-  // (customerId/subscriptionId) stay owner-only and are never synced here.
-  // Constrained to the supported plan literals so stored settings can't drift
-  // from the union the feature-gating logic assumes; unknown values coerce to
-  // "trial" instead of leaking through as an arbitrary string.
-  plan: z
-    .enum(["trial", "starter", "pro", "beta-feedback"])
-    .catch("trial")
-    .default("trial"),
-  subscriptionStatus: z.string().nullable().default(null),
   // Per-capability primary integration: a `capability → integrationId` map used
   // where target-routing doesn't apply (e.g. agent-initiated entity creation
   // with no implied target). Keys are connector capabilities (`issue-tracker`,

@@ -15,11 +15,9 @@ import { useCallback } from "react";
 import { ulid } from "ulid";
 import type { z } from "zod";
 
-import { LimitCallout } from "~/components/integration-settings/limit-callout";
 import { ThreadImportLink } from "~/components/integration-settings/thread-import";
 import { IntegrationWarningCallout } from "~/components/integration-settings/warning-callout";
 import { activeOrganizationAtom } from "~/lib/atoms";
-import { usePlanLimits } from "~/lib/hooks/query/use-plan-limits";
 import { activateDiscord } from "~/lib/integrations/activate";
 import { mutate, query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
@@ -51,8 +49,6 @@ function RouteComponent() {
   const integration = useLiveQuery(
     query.integration.first({ organizationId: activeOrg?.id, type: "discord" })
   );
-
-  const { integrations } = usePlanLimits("discord");
 
   const parsedConfig: ReturnType<
     typeof discordIntegrationSchema.safeParse
@@ -105,10 +101,6 @@ function RouteComponent() {
   );
 
   const handleEnableDiscord = async () => {
-    if (integrations.hasReachedLimit) {
-      return;
-    }
-
     if (!activeOrg?.id) {
       console.error("[Discord] No active organization selected");
       return;
@@ -142,7 +134,6 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-4">
-      {integrations.hasReachedLimit && <LimitCallout className="mb-4" />}
       {integration?.enabled &&
         (!parsedConfig?.data?.selectedChannels ||
           parsedConfig.data.selectedChannels.length === 0) && (
@@ -167,12 +158,7 @@ function RouteComponent() {
               <h3 className="text-muted-foreground">Built by</h3>
               <p>FrontDesk</p>
             </div>
-            <Button
-              onClick={handleEnableDiscord}
-              disabled={integrations.hasReachedLimit}
-            >
-              Enable
-            </Button>
+            <Button onClick={handleEnableDiscord}>Enable</Button>
           </div>
         )}
       </div>

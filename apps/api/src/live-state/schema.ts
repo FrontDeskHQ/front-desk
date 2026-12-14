@@ -39,18 +39,6 @@ const organization = object("organization", {
   socials: string().nullable(),
 });
 
-const subscription = object("subscription", {
-  createdAt: timestamp(),
-  customerId: string().nullable(),
-  id: id(),
-  organizationId: reference("organization.id"),
-  plan: string().default("trial"),
-  seats: number().default(1),
-  status: string().nullable(),
-  subscriptionId: string().nullable(),
-  updatedAt: timestamp(),
-});
-
 const organizationUser = object("organizationUser", {
   enabled: boolean().default(true),
   id: id(),
@@ -308,13 +296,8 @@ const organizationRelations = createRelations(organization, ({ many }) => ({
   labels: many(label, "organizationId"),
   onboardings: many(onboarding, "organizationId"),
   organizationUsers: many(organizationUser, "organizationId"),
-  subscriptions: many(subscription, "organizationId"),
   threadImportRuns: many(threadImportRun, "organizationId"),
   threads: many(thread, "organizationId"),
-}));
-
-const subscriptionRelations = createRelations(subscription, ({ one }) => ({
-  organization: one(organization, "organizationId"),
 }));
 
 const organizationUserRelations = createRelations(
@@ -546,7 +529,6 @@ const connectionToken = object("connectionToken", {
 export const schema = createSchema({
   // models
   organization,
-  subscription,
   author,
   organizationUser,
   thread,
@@ -582,7 +564,6 @@ export const schema = createSchema({
   inviteRelations,
   integrationRelations,
   threadImportRunRelations,
-  subscriptionRelations,
   updateRelations,
   labelRelations,
   threadLabelRelations,

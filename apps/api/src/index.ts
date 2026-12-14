@@ -1,14 +1,12 @@
 import "./env";
 import process from "node:process";
 
-import { Webhooks } from "@dodopayments/express";
 import { expressAdapter, server } from "@live-state/sync/server";
 import expressWs from "@wll8/express-ws";
-import type { OrganizationSettings } from "@workspace/schemas/organization";
 import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
 import express from "express";
-import type { Express, RequestHandler } from "express";
+import type { Express } from "express";
 
 import {
   credentialErrorMessage,
@@ -50,42 +48,6 @@ await (
     init: (schema: unknown) => Promise<void>;
   }
 ).init(schema);
-
-/**
- * Mirror non-sensitive billing state (plan/status) onto `organization.settings`
- * so every member gets correct feature gating. Billing identifiers stay on the
- * owner-only `subscription` row and are never copied here.
- */
-const mirrorPlanToOrgSettings = async (
-  organizationId: string,
-  patch: { plan?: string; status?: string | null }
-) => {
-  const org = Object.values(
-    await storage.find(schema.organization, {
-      where: { id: organizationId },
-    })
-  )[0];
-  if (!org) {
-    return;
-  }
-
-  const rawSettings =
-    org.settings &&
-    typeof org.settings === "object" &&
-    !Array.isArray(org.settings)
-      ? (org.settings as Record<string, unknown>)
-      : {};
-
-  await storage.update(schema.organization, organizationId, {
-    settings: {
-      ...rawSettings,
-      ...(patch.plan === undefined ? {} : { plan: patch.plan }),
-      ...(patch.status === undefined
-        ? {}
-        : { subscriptionStatus: patch.status }),
-    } as OrganizationSettings,
-  });
-};
 
 const lsServer = server({
   contextProvider: async ({
@@ -182,122 +144,6 @@ app.all("/api/auth/*", toNodeHandler(auth));
 app.use(express.json());
 
 app.post("/api/ls/connection-token", exchangeConnectionToken);
-
-process.env.DODO_PAYMENTS_WEBHOOK_KEY &&
-  app.post(
-    "/api/webhook",
-    Webhooks({
-      onSubscriptionActive: async (payload) => {
-        const subscription = Object.values(
-          await storage.find(schema.subscription, {
-            where: {
-              customerId: payload.data.customer.customer_id,
-            },
-          })
-        )?.[0];
-
-        if (!subscription) return;
-
-        const plan =
-          payload.data.product_id ===
-          process.env.DODO_PAYMENTS_STARTER_PRODUCT_ID
-            ? "starter"
-            : payload.data.product_id ===
-                process.env.DODO_PAYMENTS_PRO_PRODUCT_ID
-              ? "pro"
-              : null;
-
-        if (!plan) return;
-
-        await storage.update(schema.subscription, subscription.id, {
-          plan,
-          status: "active",
-          updatedAt: new Date(),
-          subscriptionId: payload.data.subscription_id,
-          seats: payload.data.quantity ?? 1,
-        });
-
-        await mirrorPlanToOrgSettings(subscription.organizationId, {
-          plan,
-          status: "active",
-        });
-      },
-      onSubscriptionCancelled: async (payload) => {
-        const subscription = Object.values(
-          await storage.find(schema.subscription, {
-            where: {
-              customerId: payload.data.customer.customer_id,
-            },
-          })
-        )?.[0];
-        if (!subscription) return;
-
-        await storage.update(schema.subscription, subscription.id, {
-          status: "cancelled",
-          updatedAt: new Date(),
-        });
-
-        await mirrorPlanToOrgSettings(subscription.organizationId, {
-          status: "cancelled",
-        });
-      },
-      onSubscriptionExpired: async (payload) => {
-        const subscription = Object.values(
-          await storage.find(schema.subscription, {
-            where: {
-              customerId: payload.data.customer.customer_id,
-            },
-          })
-        )?.[0];
-        if (!subscription) return;
-
-        await storage.update(schema.subscription, subscription.id, {
-          status: "expired",
-          updatedAt: new Date(),
-        });
-
-        await mirrorPlanToOrgSettings(subscription.organizationId, {
-          status: "expired",
-        });
-      },
-      onSubscriptionPlanChanged: async (payload) => {
-        const subscription = Object.values(
-          await storage.find(schema.subscription, {
-            where: {
-              customerId: payload.data.customer.customer_id,
-            },
-          })
-        )?.[0];
-
-        if (!subscription) return;
-
-        const plan =
-          payload.data.product_id ===
-          process.env.DODO_PAYMENTS_STARTER_PRODUCT_ID
-            ? "starter"
-            : payload.data.product_id ===
-                process.env.DODO_PAYMENTS_PRO_PRODUCT_ID
-              ? "pro"
-              : null;
-
-        if (!plan) return;
-
-        await storage.update(schema.subscription, subscription.id, {
-          status: payload.data.status,
-          plan,
-          seats: payload.data.quantity ?? 1,
-          updatedAt: new Date(),
-          subscriptionId: payload.data.subscription_id,
-        });
-
-        await mirrorPlanToOrgSettings(subscription.organizationId, {
-          plan,
-          status: payload.data.status,
-        });
-      },
-      webhookKey: process.env.DODO_PAYMENTS_WEBHOOK_KEY as string,
-    }) as unknown as RequestHandler
-  );
 
 expressAdapter(app as unknown as Express, lsServer, {
   basePath: "/api/ls",
