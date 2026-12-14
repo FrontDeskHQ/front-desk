@@ -59,7 +59,6 @@ import {
 } from "../lib/widget-identity";
 import { sendWelcomeEmail } from "../trigger/send-welcome-email";
 import { privateRoute, publicRoute } from "./factories";
-import { agentChatRoute } from "./router/agent-chat";
 import { agentRunRoutes } from "./router/agent-run";
 import autonomousActionRoute from "./router/autonomous-action";
 import developerActionRoute from "./router/developer-action";
@@ -385,7 +384,6 @@ export const router = createRouter({
             createdAt: new Date(),
             logoUrl: null,
             socials: null,
-            customInstructions: null,
             settings: {
               timezone: "UTC",
               digest: {
@@ -666,7 +664,6 @@ export const router = createRouter({
               })
               .optional(),
             logoUrl: z.string().nullable().optional(),
-            customInstructions: z.string().nullable().optional(),
             // `capabilityPrimary` is intentionally excluded: it must go through
             // `setCapabilityPrimary`, which validates the capability and that the
             // pinned integration is enabled, configured, and provides it.
@@ -703,7 +700,6 @@ export const router = createRouter({
           name,
           slug,
           logoUrl,
-          customInstructions,
           settings,
         } = req.input;
 
@@ -718,7 +714,6 @@ export const router = createRouter({
           ...(name === undefined ? {} : { name }),
           ...(slug === undefined ? {} : { slug }),
           ...(logoUrl === undefined ? {} : { logoUrl }),
-          ...(customInstructions === undefined ? {} : { customInstructions }),
           ...(settings === undefined
             ? {}
             : {
@@ -941,10 +936,6 @@ export const router = createRouter({
               authors: true,
               onboardings: true,
               documentationSources: true,
-              // TODO improve this to load only when needed
-              agentChats: {
-                include: { messages: true },
-              },
               autonomousActions: true,
               externalEntities: true,
             },
@@ -1420,7 +1411,6 @@ export const router = createRouter({
     autonomousAction: autonomousActionRoute,
     onboarding: onboardingRoute,
     documentationSource: documentationSourcesRoute,
-    agentChat: agentChatRoute,
     ...agentRunRoutes,
     ...labelsRoute,
     ...pipelineRoutes,

@@ -44,8 +44,7 @@
     "dev": "tsdown --watch --on-success \"node dist/index.js\"",
     "start": "NODE_ENV=production node dist/index.js",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "eval:agent-chat": "evalite src/evals/agent-chat.eval.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.42",
