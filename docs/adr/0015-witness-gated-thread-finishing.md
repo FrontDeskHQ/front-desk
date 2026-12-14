@@ -2,6 +2,8 @@
 
 **Status:** Accepted; status names amended by [ADR 0025](./0025-one-done-status.md) **Date:** 2026-08-10 **References:** [ADR 0013](./0013-grounded-auto-reply.md), [ADR 0014](./0014-status-is-a-synthesis-action.md)
 
+> **Amended 2026-12-14 (FRO-232):** the upstream sync is gone. Finishing or un-finishing a thread, undo included, no longer changes a linked GitHub issue. Engineering owns its own state, as it already did for Linear. The witness gate stands: finishing still ends a conversation the customer may think is live. `isReversible` still treats a finishing `set_status` as irreversible.
+
 ## Context
 
 With [ADR 0014](./0014-status-is-a-synthesis-action.md) putting `set_status` in the synthesis vocabulary, `auto` on it means the Agent can finish a thread unattended. Finishing is not a metadata edit: a thread that becomes _Resolved_ or _Closed_ finishes its linked [external issue](../../CONTEXT.md) upstream, and it ends a conversation the customer may still believe is live.

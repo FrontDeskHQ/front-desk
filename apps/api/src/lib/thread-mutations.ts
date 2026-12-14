@@ -5,7 +5,6 @@ import {
   isThreadStatus,
   PRIORITY_LABELS,
   STATUS_DUPLICATED,
-  syncsUpstream,
   threadReadSchema,
   threadStatusSchema,
 } from "@workspace/schemas/signals";
@@ -13,7 +12,6 @@ import { addDays } from "date-fns";
 import { z } from "zod";
 
 import { schema } from "../live-state/schema";
-import { syncLinkedIssueState } from "./capability-dispatch";
 import {
   fanOutEntityFinished,
   isExternalEntityFinished,
@@ -221,28 +219,8 @@ export const runSetThreadStatus = async (
   }
 
   await db.thread.update(input.threadId, { status: input.status });
-
-  // Finish a linked external issue alongside the thread. Routed by the linked
-  // issue's owning integration (best-effort, never blocks the status change).
-  //
-  // Set membership, not `>=` (ADR 0015): `duplicated` is finished but does NOT
-  // sync, because the customer's need moved to another thread rather than being
-  // settled — matching `runMarkDuplicate`, which reaches that status directly
-  // and syncs nothing.
-  //
-  // One-way. Un-finishing a thread never reopens the issue: a customer writing
-  // back is not evidence the engineering work regressed, and the external system
-  // is authoritative for issue state. Undo is the sole exception and reopens
-  // explicitly from the `autonomousAction.undo` handler.
-  const wasSyncing = syncsUpstream(oldStatus);
-  const isSyncing = syncsUpstream(input.status);
-  if (thread.externalIssueId && isSyncing && !wasSyncing) {
-    await syncLinkedIssueState(db, {
-      closed: true,
-      externalIssueId: thread.externalIssueId,
-      organizationId: input.organizationId,
-    });
-  }
+  // The status stays in FrontDesk: a linked GitHub or Linear issue is never
+  // closed or reopened from here. Engineering owns its own state.
 
   const shouldRecordActivity =
     actor.userId !== null || options?.recordActivity === true;

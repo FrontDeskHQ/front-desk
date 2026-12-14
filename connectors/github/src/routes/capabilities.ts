@@ -1,8 +1,8 @@
+import type { CapabilityEntityRef } from "@connectors/framework";
 import {
   CAPABILITY_INVOKE_PATH,
   CAPABILITY_INVOKE_SECRET_HEADER,
   invokeEnvelopeSchema,
-  issueTrackerSetStatePayloadSchema,
   prTrackerLinkPayloadSchema,
   trackerReadOutcomePayloadSchema,
   trackerReadOutcomeResultSchema,
@@ -17,7 +17,6 @@ import {
   createIssue,
   fetchIssueOutcome,
   fetchPullRequestOutcome,
-  setIssueState,
 } from "../lib/github";
 import {
   normalizeGitHubIssueOutcome,
@@ -56,7 +55,6 @@ const createIssuePayloadSchema = z.object({
 
 // Reuse the framework's exported contracts so the connector can't drift from
 // the schemas the core dispatches against.
-const setStatePayloadSchema = issueTrackerSetStatePayloadSchema;
 const linkPayloadSchema = prTrackerLinkPayloadSchema;
 const readOutcomePayloadSchema = trackerReadOutcomePayloadSchema;
 
@@ -84,7 +82,7 @@ const findRepo = (
 
 const resolveEntityRepo = (
   config: GithubConfig,
-  entity: z.infer<typeof issueTrackerSetStatePayloadSchema>["entity"]
+  entity: CapabilityEntityRef
 ): { repo: GithubRepo; number: number } | null => {
   const reference = resolveGitHubEntityReference(entity);
   if (!reference) {
@@ -146,37 +144,6 @@ const handleCreateIssue = async (
   } catch (error) {
     console.error("Error creating issue:", error);
     return err(500, "Failed to create issue");
-  }
-};
-
-const handleSetIssueState = async (
-  config: GithubConfig,
-  payload: unknown
-): Promise<HandlerResult> => {
-  const parsed = setStatePayloadSchema.safeParse(payload);
-  if (!parsed.success) {
-    return err(400, parsed.error.issues[0]?.message ?? "Invalid payload");
-  }
-
-  const { entity, state } = parsed.data;
-  const resolved = resolveEntityRepo(config, entity);
-  if (!resolved) {
-    return err(400, "REPOSITORY_NOT_CONNECTED");
-  }
-  const { repo, number } = resolved;
-
-  try {
-    await setIssueState(
-      config.installationId,
-      repo.owner,
-      repo.name,
-      number,
-      state
-    );
-    return { body: { ok: true }, status: 200 };
-  } catch (error) {
-    console.error("Error setting issue state:", error);
-    return err(500, "Failed to set issue state");
   }
 };
 
@@ -265,7 +232,6 @@ const handlers: Record<
 > = {
   "issue-tracker/create": handleCreateIssue,
   "issue-tracker/readOutcome": handleReadOutcome("issue"),
-  "issue-tracker/setState": handleSetIssueState,
   "pr-tracker/link": handleLinkPullRequest,
   "pr-tracker/readOutcome": handleReadOutcome("pull_request"),
 };

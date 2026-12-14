@@ -206,9 +206,9 @@ Where a [thread](#thread) sits in its lifecycle. Two of the four statuses are **
 
 "Finished" is the distinction the system acts on: a finished thread has left the working set.
 
-For connectors that support outbound issue-state synchronization, finishing a thread is also the one status move that reaches outside FrontDesk: a thread that becomes _Done_ finishes its linked [external issue](#external-issue) too, because the customer's need has been settled one way or the other. _Duplicated_ does **not** — the need moved to another thread rather than being settled, and the issue still tracks it. The sync is **one-way**: un-finishing a thread never reopens the issue upstream, since a customer writing back is not evidence the engineering work regressed. Linear deliberately does not support this outbound synchronization: engineering state remains authoritative there, while Linear completion can still cause the Agent to follow up and finish the customer thread.
+Finishing a thread never reaches outside FrontDesk. Marking a thread _Done_ or _Duplicated_, or reopening it, leaves its linked [external issue](#external-issue) as it is, for GitHub and Linear alike: engineering state is authoritative in the tracker. The other direction still works: a linked issue or PR finishing can lead the Agent to follow up and finish the customer thread.
 
-_Avoid_: "Resolved" and "Closed" — both merged into _Done_ ([ADR 0025](docs/adr/0025-one-done-status.md)); treating "done" as the umbrella for all finished states (that is what "finished" is for, and it includes _Duplicated_); reading the status numbering as a severity or progress ordering (it is a bare enumeration, and "finished" and "syncs upstream" are different subsets of it); and assuming a thread is done because its last message reads conclusively — see the forward-looking test above.
+_Avoid_: "Resolved" and "Closed" — both merged into _Done_ ([ADR 0025](docs/adr/0025-one-done-status.md)); treating "done" as the umbrella for all finished states (that is what "finished" is for, and it includes _Duplicated_); reading the status numbering as a severity or progress ordering (it is a bare enumeration); and assuming a thread is done because its last message reads conclusively — see the forward-looking test above.
 
 ### Message direction
 

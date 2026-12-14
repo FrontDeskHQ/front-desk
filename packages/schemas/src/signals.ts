@@ -185,11 +185,11 @@ export const FINISHED_STATUSES: ReadonlySet<number> = new Set([
 ]);
 
 /**
- * The finished statuses that also finish the thread's linked
- * [external issue](../../../CONTEXT.md). A strict subset of
+ * The finished statuses that settle the customer's need. A strict subset of
  * {@link FINISHED_STATUSES}: `DUPLICATED` is deliberately absent, because the
- * customer's need moved to another thread rather than being settled, so the
- * issue still tracks it.
+ * need moved to another thread rather than being settled. The name predates
+ * FRO-232, when these statuses also closed the linked external issue; they no
+ * longer reach outside FrontDesk.
  */
 export const UPSTREAM_SYNCING_STATUSES: ReadonlySet<number> = new Set([
   STATUS_DONE,
@@ -379,12 +379,12 @@ export const REVERSIBLE_ACTIONS: ReadonlySet<ActionKind> = new Set([
 /**
  * Reversibility is a property of the *action*, not only of its kind:
  * `set_status` is fully reversible between live statuses, but a move into a
- * status that {@link syncsUpstream} also finished someone's external issue, and
- * `compensate` restores our column rather than theirs.
+ * {@link syncsUpstream} status ends a conversation the customer may think is
+ * live, which `compensate` can't take back. (These statuses no longer touch
+ * a linked external issue; see the ADR 0015 amendment.)
  *
  * This answers only "does rolling back a failed bundle restore the world".
- * Undo is still offered for a finishing status — it is FrontDesk retracting its
- * own write, so it reopens upstream too (see `undoAutonomousAction`).
+ * Undo is still offered for a finishing status: it restores our column.
  */
 export const isReversible = (action: Action): boolean => {
   if (action.kind === "set_status") {
