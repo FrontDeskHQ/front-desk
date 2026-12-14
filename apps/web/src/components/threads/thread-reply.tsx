@@ -12,7 +12,7 @@ type Message = InferLiveObject<
 
 export function ThreadReply({ message }: { message: Message }) {
   return (
-    <div className="group relative flex items-start gap-2.5 rounded-md p-2 transition-[background-color] duration-200 hover:duration-0 hover:bg-background-tertiary/75">
+    <div className="flex items-start gap-2.5 rounded-md p-2 transition-[background-color] duration-200 hover:duration-0 hover:bg-background-tertiary/75">
       <Avatar
         variant="user"
         size="lg"

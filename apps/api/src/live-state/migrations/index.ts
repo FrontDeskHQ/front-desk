@@ -6,7 +6,6 @@ import { migrations } from "./files";
 
 export async function runMigrations(storage: SQLStorage) {
   const db = createServerDB(storage, schema);
-  const rawDB = storage.internalDB;
   const appliedRows = await db.migration.where({}).get();
   const applied = new Set(appliedRows.map((m) => m.id));
 
@@ -16,11 +15,11 @@ export async function runMigrations(storage: SQLStorage) {
     }
     console.log(`[migrations] running ${m.name}`);
     if (m.transactional === false) {
-      await m.up({ db, rawDB });
+      await m.up({ db, rawDB: storage.internalDB });
       await db.migration.insert({ appliedAt: new Date(), id: m.name });
     } else {
       await db.transaction(async ({ trx }) => {
-        await m.up({ db: trx, rawDB });
+        await m.up({ db: trx });
         await trx.migration.insert({ appliedAt: new Date(), id: m.name });
       });
     }
