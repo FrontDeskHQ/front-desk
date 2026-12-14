@@ -16,7 +16,7 @@ import { useCallback } from "react";
 import { ulid } from "ulid";
 import type { z } from "zod";
 
-import { ThreadImportLink } from "~/components/integration-settings/thread-import";
+import { ThreadImportOffer } from "~/components/integration-settings/thread-import";
 import { IntegrationWarningCallout } from "~/components/integration-settings/warning-callout";
 import { activeOrganizationAtom } from "~/lib/atoms";
 import { DISCORD_INTEGRATION_FLAG } from "~/lib/feature-flag";
@@ -217,7 +217,7 @@ function RouteComponent() {
           )}
         </CardContent>
       </Card>
-      {integration?.enabled && <ThreadImportLink />}
+      {integration?.enabled && <ThreadImportOffer integration={integration} />}
     </div>
   );
 }
