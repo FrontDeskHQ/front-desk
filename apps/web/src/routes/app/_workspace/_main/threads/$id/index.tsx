@@ -45,7 +45,6 @@ import { IssuesSection } from "~/components/threads/issues";
 import { LabelsSection } from "~/components/threads/labels";
 import { PropertiesSection } from "~/components/threads/properties";
 import { PullRequestsSection } from "~/components/threads/pull-requests";
-import { RelatedThreadsSection } from "~/components/threads/related-threads-section";
 import { ThreadHeader } from "~/components/threads/thread-header";
 import { ThreadReply } from "~/components/threads/thread-reply";
 import { ThreadToolbar } from "~/components/threads/thread-toolbar";
@@ -89,7 +88,6 @@ function RouteComponent() {
   const navigate = useNavigate();
   const activeOrg = useAtomValue(activeOrganizationAtom);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [highlightAnswer, setHighlightAnswer] = useState(false);
 
   const parsed = parseThreadParam(rawParam);
   if (!parsed) {
@@ -108,32 +106,6 @@ function RouteComponent() {
     parsed.kind === "ulid"
       ? { id: parsed.id }
       : { organizationId: orgId, shortId: parsed.shortId };
-
-  useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-    const checkHash = () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-      if (window.location.hash === "#answer-message") {
-        setHighlightAnswer(true);
-        timeoutId = setTimeout(() => setHighlightAnswer(false), 5000);
-      } else {
-        setHighlightAnswer(false);
-      }
-    };
-
-    checkHash();
-    window.addEventListener("hashchange", checkHash);
-
-    return () => {
-      window.removeEventListener("hashchange", checkHash);
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-    };
-  }, []);
 
   const thread = useLiveQuery(
     query.thread.where(where).include({
@@ -265,10 +237,6 @@ function RouteComponent() {
     navigate({ to: "/app/threads" });
   };
 
-  const answerMessage = thread?.messages.find(
-    (message) => message.markedAsAnswer
-  );
-
   // TODO: distinguish "still syncing" from "genuinely not found" here.
   // useLiveQuery currently has no status signal, so an invalid thread URL
   // renders a blank loading state forever instead of triggering notFound().
@@ -386,14 +354,6 @@ function RouteComponent() {
                   {replyGroups.length > 0 && (
                     <>
                       <Separator />
-                      {answerMessage && (
-                        <ThreadReply
-                          message={answerMessage}
-                          canMarkAsAnswer={false}
-                          highlight={false}
-                          asCard
-                        />
-                      )}
                       <h2 className="text-base py-2">Replies</h2>
                     </>
                   )}
@@ -404,16 +364,7 @@ function RouteComponent() {
                       {group.type === "updates" ? (
                         <ThreadUpdates updates={group.items} user={user} />
                       ) : (
-                        <ThreadReply
-                          message={group.item}
-                          canMarkAsAnswer={!answerMessage}
-                          highlight={highlightAnswer}
-                          onMarkAsAnswer={() =>
-                            mutate.message.markAsAnswer({
-                              messageId: group.item.id,
-                            })
-                          }
-                        />
+                        <ThreadReply message={group.item} />
                       )}
                     </Fragment>
                   ))}
@@ -459,7 +410,6 @@ function RouteComponent() {
               externalPrId={thread?.externalPrId ?? null}
               captureThreadEvent={captureThreadEvent}
             />
-            <RelatedThreadsSection threadId={id} />
           </SidebarContent>
           <SidebarResizeHandle />
         </Sidebar>

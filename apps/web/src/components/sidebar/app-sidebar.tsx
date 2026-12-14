@@ -1,6 +1,4 @@
-import { useFlag } from "@reflag/react-sdk";
 import { Link, useMatches } from "@tanstack/react-router";
-import { ActionButton } from "@workspace/ui/components/button";
 import {
   Sidebar,
   SidebarContent,
@@ -13,7 +11,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@workspace/ui/components/sidebar";
-import { Activity, MessagesSquare, Search } from "lucide-react";
+import { Activity, MessagesSquare } from "lucide-react";
 
 import { OrgSwitcher } from "./organization-switcher";
 import { Widget } from "./widget";
@@ -43,22 +41,10 @@ const items: Item[] = [
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const matches = useMatches();
 
-  const { isEnabled: isSearchEnabled } = useFlag("in-app-search");
-
   return (
     <Sidebar {...props}>
       <SidebarHeader className="bg-none flex-row">
         <OrgSwitcher />
-        {isSearchEnabled && (
-          <ActionButton
-            variant="ghost"
-            size="icon"
-            tooltip="Search"
-            render={<Link to="/app/search" />}
-          >
-            <Search />
-          </ActionButton>
-        )}
         {/* <NavMain items={data.navMain} /> */}
       </SidebarHeader>
       <SidebarContent className="bg-none">
