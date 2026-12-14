@@ -1,0 +1,25 @@
+apps/docs/content/docs/integrations/discord.mdx
+  s_7d5a0a1606a29a::t_3d383d08f4377b 25-28
+apps/docs/content/docs/basics/organizations.mdx
+  s_7d5a0a1606a29a::t_3d383d08f4377b 34
+apps/docs/content/docs/meta.json
+  s_7d5a0a1606a29a::t_3d383d08f4377b 2
+apps/docs/content/docs/integrations/slack.mdx
+  s_7d5a0a1606a29a::t_3d383d08f4377b 37-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6eae240d11b75796284644e13d95fdb3bb255e2e",
+  "prompts": {},
+  "sessions": {
+    "s_7d5a0a1606a29a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7f3c2e2d-8718-4cc7-81f4-c55021e02982",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
