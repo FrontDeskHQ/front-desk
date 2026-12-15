@@ -98,12 +98,15 @@ export interface HistoryEntry {
 export type Ready =
   | {
       kind: "draft";
-      to: string;
+      /**
+       * Contact ids (contacts.ts), one per person. Several means one draft
+       * per person, each opening with their name.
+       */
+      to: string[];
       /** The first line or so, for the collapsed card. */
       preview: string;
       /** The whole draft, for the expanded card. */
       body: string;
-      count?: number;
     }
   | { kind: "nothing"; reason: string };
 
@@ -205,13 +208,12 @@ export const MOCK_LOOPS: FeedLoop[] = [
     primaryLabel: "Send all 3",
     priority: "high",
     ready: {
-      count: 3,
       kind: "draft",
       preview:
         "Good news: the CSV export bug you reported is fixed and live. Exports over 10k rows now finish…",
       body:
         "Good news: the CSV export bug you reported is fixed and live. Exports over 10k rows now finish in under a minute, and large downloads no longer stall at 99%.\n\nYou don't need to change anything on your side. If an export still times out, reply here and I'll look at it right away.",
-      to: "Acme, Northwind, Globex",
+      to: ["Lena Ortiz:#1832", "Sam Patel:#1838", "Ivy Chen:#1841"],
     },
     subject: { kind: "group", title: "CSV export timeout on >10k rows" },
     threads: [
@@ -268,7 +270,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hi Priya, this looks like the IdP certificate rotated overnight. Could you re-upload the new…",
       body:
         "Hi Priya, this looks like the IdP certificate rotated overnight. Could you re-upload the new certificate under Settings → Security → SSO? Your IdP admin can export it as a .pem file.\n\nOnce it's uploaded, sign-in should work right away for everyone on your team.",
-      to: "Priya",
+      to: ["Priya Nair:#1851"],
     },
     subject: { kind: "thread" },
     threads: [
@@ -321,7 +323,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hey Ana, Mosaic and Tandem are asking about the Slack duplicates. Can #874 get a review this week?",
       body:
         "Hey Ana, Mosaic and Tandem are asking about the Slack duplicates. Can #874 get a review this week?\n\nBoth asked for an update today, so even a rough date would help.",
-      to: "Ana (engineer)",
+      to: ["Ana Ruiz:pr-874"],
     },
     subject: {
       author: "Ana Ruiz",
@@ -382,7 +384,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hey Maya, Halcyon is still seeing webhook timeouts on ENG-377. Any update I can pass on?",
       body:
         "Hey Maya, Halcyon is still seeing webhook timeouts on ENG-377. Any update I can pass on?\n\nThey're retrying order events by hand in the meantime.",
-      to: "Maya (engineer)",
+      to: ["Maya Okafor:dm"],
     },
     subject: { kind: "thread" },
     threads: [
@@ -456,7 +458,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
       preview: "Hey Jordan, any ETA on ENG-398? Pinecrest is asking.",
       body:
         "Hey Jordan, any ETA on ENG-398? Pinecrest is asking.\n\nTheir bulk imports keep stopping at the rate limit.",
-      to: "Jordan (engineer)",
+      to: ["Jordan Lee:eng-398"],
     },
     subject: { kind: "thread" },
     threads: [
@@ -495,7 +497,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hi Wen, you can rotate keys from Settings → API. The old key keeps working for 24h…",
       body:
         "Hi Wen, you can rotate keys from Settings → API. The old key keeps working for 24h after you create a new one, so you can swap it in your services without downtime.",
-      to: "Wen",
+      to: ["Wen Zhao:#1853"],
     },
     subject: { kind: "thread" },
     threads: [
@@ -533,7 +535,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
         "Hi Rafa, the date-picker timezone bug is fixed and live as of this morning.",
       body:
         "Hi Rafa, the date-picker timezone bug is fixed and live as of this morning. Dates now follow your workspace timezone everywhere.\n\nThanks for the clear report, it made this one quick to track down.",
-      to: "Rafa",
+      to: ["Rafa Lima:#1760"],
     },
     subject: { kind: "thread" },
     threads: [

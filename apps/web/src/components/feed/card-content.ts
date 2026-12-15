@@ -31,6 +31,7 @@
  * (`can()`), so the UI never offers a move the machine rejects.
  */
 
+import { defaultRecipients, firstName } from "./contacts";
 import { can } from "./machine";
 import type { CardEvent, CardState, CardStatus } from "./machine";
 import type {
@@ -189,8 +190,15 @@ export function cardContent(
   };
 }
 
+/** "Priya", "Lena, Sam and Ivy". The Agent's pick; the expanded card's
+ * recipient changes stay local to it (prototype). */
 function draftTarget(loop: FeedLoop) {
-  return loop.ready.kind === "draft" ? loop.ready.to : "the customer";
+  const names = defaultRecipients(loop).map((c) => firstName(c.person));
+  if (names.length === 0) {
+    return "the customer";
+  }
+  const last = names.pop();
+  return names.length ? `${names.join(", ")} and ${last}` : (last ?? "");
 }
 
 function nowFor(

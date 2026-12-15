@@ -14,8 +14,9 @@
  *      (`now.needsYou`, nothing the history already says), then the move
  *      as an instruction ("Send Priya the fix."), where the collapsed row
  *      asks a question. The draft hangs
- *      off that step on a dashed rail, with every move in its footer, main
- *      move bottom-right. The move is plain text, no wave (the draft's
+ *      off that step on a dashed rail, the main move bottom-right in its
+ *      footer. Snooze, Assign and Not needed are icons at the card's top
+ *      right (2026-12-15). The move is plain text, no wave (the draft's
  *      Send button is the action here). No separate story paragraph: the timeline already tells it.
  *      Why: in story → history → draft, the history sat between the
  *      Agent's question and your answer, and the expanded card had dropped
@@ -30,16 +31,14 @@
  */
 
 import { Avatar } from "@workspace/ui/components/avatar";
-import { ActionButton } from "@workspace/ui/components/button";
 import { PriorityIndicator } from "@workspace/ui/components/indicator";
 import { cn } from "@workspace/ui/lib/utils";
-import { AlarmClock, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { ActionBar, CardMoves } from "./action-bar";
 import type { CardContent } from "./card-content";
 import { ORG_AVATAR, PILL, Story } from "./card-pieces";
-import { can, EXAMPLE_EVENTS } from "./machine";
 import type { CardEvent, CardState } from "./machine";
 import type {
   AgentLine,
@@ -47,6 +46,7 @@ import type {
   HistoryEntry,
   Priority,
 } from "./mock-loops";
+import { DraftComposer } from "./draft-composer";
 import { AgentText, mentionIds } from "./rich-text";
 
 export interface ExpandedProps {
@@ -69,9 +69,15 @@ export function ExpandedCard(props: ExpandedProps) {
     <div className="flex flex-col gap-4">
       <Header onCollapse={props.onCollapse}>
         <div className="flex flex-col gap-2.5">
-          <h2 className="text-base text-foreground-primary">
-            {content.subject.title}
-          </h2>
+          <div className="flex items-start gap-2">
+            <h2 className="min-w-0 flex-1 text-base text-foreground-primary">
+              {content.subject.title}
+            </h2>
+            {/* Pulled up so the icons sit on the title's line. */}
+            <div className="-my-1 -mr-1.5">
+              <CardMoves state={state} onEvent={props.onEvent} />
+            </div>
+          </div>
           <FactChips loop={loop} />
         </div>
       </Header>
@@ -413,7 +419,7 @@ function NeedsYouTimeline(props: ExpandedProps & { line: AgentLine }) {
               exclude={mentionIds(state)}
             />
           </p>
-          <Draft {...props} />
+          <DraftComposer {...props} />
         </div>
       }
     />
@@ -428,155 +434,9 @@ function NeedsYouTimeline(props: ExpandedProps & { line: AgentLine }) {
  * status gets the moves alone. */
 function Bottom(props: ExpandedProps) {
   if (props.state.status === "needs_you") {
-    return <Draft {...props} />;
+    return <DraftComposer {...props} />;
   }
   return <ActionBar {...props} />;
-}
-
-/**
- * The composer. One draft per customer: a group gets a recipient pill per
- * thread and an "N of M" count, and the editor shows the selected one. No draft →
- * an empty editor and the reason there's none.
- */
-function Draft(
-  props: ExpandedProps
-) {
-  const { loop } = props;
-  const { ready } = loop;
-  const many = ready.kind === "draft" && (ready.count ?? 1) > 1;
-  const [current, setCurrent] = useState(0);
-  const thread = loop.threads[current];
-  const recipients = many
-    ? loop.threads.map((t) => t.customer.name)
-    : [
-        ready.kind === "draft"
-          ? ready.to
-          : (loop.threads[0]?.customer.name ?? ""),
-      ];
-
-  let body = "";
-  if (ready.kind === "draft") {
-    body =
-      many && thread
-        ? `Hi ${thread.customer.name.split(" ")[0]},\n\n${ready.body}`
-        : ready.body;
-  }
-
-  return (
-    <div className="flex flex-col rounded-md border bg-background-secondary">
-      <div className="flex items-center gap-1.5 px-3 pt-2.5 text-sm">
-        <span className="text-foreground-secondary">To</span>
-        {recipients.map((name, i) =>
-          many ? (
-            <button
-              key={name}
-              type="button"
-              onClick={() => setCurrent(i)}
-              className={cn(
-                PILL,
-                "pl-[3px]",
-                i === current
-                  ? "border-foreground-tertiary"
-                  : "opacity-60 hover:opacity-100"
-              )}
-            >
-              <Avatar variant="user" size="sm" fallback={name} />
-              {name}
-            </button>
-          ) : (
-            <PersonPill key={name} name={name} />
-          )
-        )}
-        {many && (
-          <span className="ml-auto text-foreground-tertiary text-xs tabular-nums">
-            {current + 1} of {recipients.length}
-          </span>
-        )}
-      </div>
-      <textarea
-        key={`${loop.id}-${current}`}
-        defaultValue={body}
-        placeholder={
-          ready.kind === "nothing"
-            ? `${ready.reason}. Write your reply…`
-            : undefined
-        }
-        className="field-sizing-content min-h-24 w-full resize-none bg-transparent px-3 py-2.5 text-sm text-foreground-primary outline-none placeholder:text-foreground-tertiary"
-      />
-      <div className="px-2 pb-2">
-        <ActionBar {...props} />
-      </div>
-    </div>
-  );
-}
-
-const SNOOZE = EXAMPLE_EVENTS.SNOOZE;
-const ASSIGN = EXAMPLE_EVENTS.ASSIGN;
-const NOT_NEEDED: CardEvent = { type: "MARK_NOT_NEEDED" };
-
-/**
- * Every move, main one last (bottom-right). The main one comes from
- * `content.actions` (Send all 3, Nudge Ana, Undo…); the rest show only when
- * the machine accepts them.
- */
-function ActionBar({ state, content, onEvent }: ExpandedProps) {
-  const primary = content.actions.find((a) => a.emphasis === "primary");
-  const others = content.actions.filter(
-    (a) => a !== primary && !["snooze", "not-needed"].includes(a.id)
-  );
-  // No draft: the collapsed card's main move opens this card. Here the
-  // composer is already open, so the move is to send what you wrote.
-  const main =
-    primary?.event.type === "EXPAND"
-      ? { ...primary, event: { type: "SEND" } as CardEvent, label: "Send" }
-      : primary;
-  return (
-    <div className="flex items-center gap-0.5">
-      {can(state, SNOOZE) && (
-        <ActionButton size="sm" variant="ghost" onClick={() => onEvent(SNOOZE)}>
-          <AlarmClock className="size-3.5" />
-          Snooze
-        </ActionButton>
-      )}
-      {can(state, ASSIGN) && (
-        <ActionButton size="sm" variant="ghost" onClick={() => onEvent(ASSIGN)}>
-          <UserPlus className="size-3.5" />
-          Assign
-        </ActionButton>
-      )}
-      {can(state, NOT_NEEDED) && (
-        <ActionButton
-          size="sm"
-          variant="ghost"
-          onClick={() => onEvent(NOT_NEEDED)}
-        >
-          <X className="size-3.5" />
-          Not needed
-        </ActionButton>
-      )}
-      <div className="ml-auto flex items-center gap-1">
-        {others.map((a) => (
-          <ActionButton
-            key={a.id}
-            size="sm"
-            variant="secondary"
-            onClick={() => onEvent(a.event)}
-          >
-            {a.label}
-          </ActionButton>
-        ))}
-        {main && can(state, main.event) && (
-          <ActionButton
-            size="sm"
-            variant={content.tone === "ask" ? "primary" : "secondary"}
-            onClick={() => onEvent(main.event)}
-          >
-            {main.label}
-          </ActionButton>
-        )}
-      </div>
-    </div>
-  );
 }
 
 // ---------------------------------------------------------------------------
