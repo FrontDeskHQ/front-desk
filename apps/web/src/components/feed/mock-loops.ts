@@ -63,10 +63,35 @@ export type Subject =
     };
 
 export interface HistoryEntry {
+  /** When it happened; for a merged entry, the latest time. */
   at: number;
-  /** Who did it: a person's name, "The Agent", or a system ("GitHub"). */
+  /**
+   * A merged entry's earliest time: the same thing done by several people
+   * is one entry ("Lena, Sam and Ivy reported…"), shown as "26h–9h ago".
+   */
+  since?: number;
+  /**
+   * Who did it: a person's name, "The Agent", or a system ("GitHub").
+   * A merged entry names them all, by first name.
+   */
   actor: string;
+  /**
+   * What happened, in substance, after the actor's name: "reported that SSO
+   * stopped working for their whole team this morning", not "opened the
+   * thread". One line at card width.
+   */
   text: string;
+  /**
+   * The Agent prepared what `ready` holds. The expanded needs-you card hides
+   * this entry: the draft under the timeline is that step.
+   */
+  drafted?: true;
+  /**
+   * Doesn't move the story: follow-ups, the Agent's bookkeeping. Folded
+   * where it happened, so it never hides what does matter. The Agent sets
+   * this when it writes the entry.
+   */
+  minor?: true;
 }
 
 /** What the Agent has prepared for the user, if anything. */
@@ -88,6 +113,11 @@ export interface AgentLine {
   lead: string;
   /** Ends on a question the main button answers. */
   ask: string;
+  /**
+   * The same move as an instruction, for the expanded card's "now" step,
+   * where the draft that does it sits right below ("Send Priya the fix.").
+   */
+  move: string;
 }
 
 export interface FeedLoop {
@@ -108,6 +138,12 @@ export interface FeedLoop {
   agentLine?: AgentLine;
   context: string;
   now: {
+    /**
+     * Where the loop stands while it needs you. On a loop with an Agent line,
+     * this is the expanded card's "now" step, before the move: only what's
+     * true now and isn't in the history (no times, no causes, no "drafted").
+     * Mentions allowed. Empty when the move says it all.
+     */
     needsYou: string;
     agentWorking: string;
     handled: string;
@@ -136,25 +172,26 @@ export const MOCK_LOOPS: FeedLoop[] = [
   {
     agentLine: {
       ask: "Send each of them the update?",
+      move: "Send each of them the update.",
       lead: "@{person:Lena Ortiz|Lena}, @{person:Sam Patel|Sam} and @{person:Ivy Chen|Ivy} are still waiting on the CSV export timeouts, but the fix shipped 2h ago in @{issue:ENG-412}.",
     },
     context:
       "Acme, Northwind and Globex reported CSV exports timing out. The fix for ENG-412 shipped 2h ago.",
     history: [
-      { actor: "Lena Ortiz", at: hrs(26), text: "reported exports timing out" },
-      { actor: "Sam Patel", at: hrs(20), text: "reported the same timeout" },
       {
-        actor: "Ivy Chen",
+        actor: "Lena, Sam and Ivy",
         at: hrs(9),
-        text: "reported a download stuck at 99%",
+        since: hrs(26),
+        text: "reported CSV exports timing out",
       },
       {
         actor: "The Agent",
         at: hrs(9),
-        text: "linked all 3 threads to ENG-412",
+        minor: true,
+        text: "matched all 3 to the export timeout in ENG-412",
       },
-      { actor: "GitHub", at: hrs(2), text: "PR #866 merged, ENG-412 shipped" },
-      { actor: "The Agent", at: hrs(1), text: "drafted 3 updates" },
+      { actor: "GitHub", at: hrs(2), text: "merged PR #866; the ENG-412 fix is live" },
+      { actor: "The Agent", at: hrs(1), text: "drafted an update for each of them", drafted: true },
     ],
     id: "loop-csv-fix",
     initialState: { status: "needs_you", view: "collapsed" },
@@ -163,7 +200,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
     now: {
       agentWorking: "The Agent is drafting updates for the 3 customers.",
       handled: "Told Acme, Northwind and Globex that the fix shipped.",
-      needsYou: "None of them have been told. Updates are drafted for all 3.",
+      needsYou: "None of them know it's fixed.",
     },
     primaryLabel: "Send all 3",
     priority: "high",
@@ -202,17 +239,18 @@ export const MOCK_LOOPS: FeedLoop[] = [
   {
     agentLine: {
       ask: "Send @{person:Priya Nair|Priya} the fix?",
+      move: "Send @{person:Priya Nair|Priya} the fix.",
       lead: "@{person:Priya Nair|Priya}'s whole team at @{company:Lumen Health} has been locked out since this morning, likely a rotated SSO certificate.",
     },
     context: "Priya at Lumen Health can't log in with SSO since this morning.",
     history: [
-      { actor: "Priya Nair", at: min(47), text: "opened the thread" },
+      { actor: "Priya Nair", at: min(47), text: "reported that SSO stopped working for their whole team this morning" },
       {
         actor: "The Agent",
         at: min(40),
-        text: "found the SSO certificate docs",
+        text: "traced it to a rotated IdP certificate, using your SSO docs",
       },
-      { actor: "The Agent", at: min(38), text: "drafted a reply" },
+      { actor: "The Agent", at: min(38), text: "drafted the fix: re-upload the new certificate", drafted: true },
     ],
     id: "loop-sso",
     initialState: { status: "needs_you", view: "collapsed" },
@@ -220,7 +258,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
     now: {
       agentWorking: "The Agent is checking the SSO setup docs.",
       handled: "Replied to Priya with the SSO certificate fix.",
-      needsYou: "A reply is drafted from the SSO docs.",
+      needsYou: "Their team is still locked out.",
     },
     primaryLabel: "Send",
     priority: "urgent",
@@ -246,6 +284,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
   {
     agentLine: {
       ask: "Nudge @{teammate:Ana} to review it?",
+      move: "Nudge @{teammate:Ana} to review it.",
       lead: "@{person:Kai Moreno|Kai} at @{company:Mosaic} and @{person:June Park|June} at @{company:Tandem} both asked for an update today. Their fix, @{pr:874}, has waited 3 days for review.",
     },
     context:
@@ -254,12 +293,16 @@ export const MOCK_LOOPS: FeedLoop[] = [
       {
         actor: "Kai Moreno",
         at: hrs(96),
-        text: "reported duplicate Slack messages",
+        text: "reported every Slack message showing up twice in Mosaic",
       },
-      { actor: "Ana Ruiz", at: hrs(74), text: "opened PR #874" },
-      { actor: "June Park", at: hrs(30), text: "reported the same duplicates" },
-      { actor: "Kai Moreno", at: hrs(4), text: "asked for an update" },
-      { actor: "June Park", at: hrs(2), text: "asked for an update" },
+      { actor: "Ana Ruiz", at: hrs(74), text: "opened PR #874 to dedupe Slack sync" },
+      { actor: "June Park", at: hrs(30), text: "reported the same duplicates in Tandem" },
+      {
+        actor: "Kai and June",
+        at: hrs(2),
+        since: hrs(4),
+        text: "asked for an update",
+      },
     ],
     id: "loop-pr-review",
     initialState: { status: "needs_you", view: "collapsed" },
@@ -268,8 +311,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
     now: {
       agentWorking: "The Agent asked Ana when PR #874 gets reviewed.",
       handled: "PR #874 merged and the Agent told Mosaic and Tandem.",
-      needsYou:
-        "Both customers asked for an update today. A nudge to Ana is drafted.",
+      needsYou: "Both are waiting on @{teammate:Ana}'s review.",
     },
     primaryLabel: "Nudge Ana",
     priority: "high",
@@ -307,14 +349,20 @@ export const MOCK_LOOPS: FeedLoop[] = [
   {
     agentLine: {
       ask: "Nudge @{teammate:Maya}?",
+      move: "Nudge @{teammate:Maya}.",
       lead: "@{person:Noor Haddad|Noor} at @{company:Halcyon} is retrying order webhooks by hand while @{issue:ENG-377} waits on @{teammate:Maya}, who hasn't replied in 2 days.",
     },
     context:
       "Halcyon's webhook timeouts were escalated to Maya on ENG-377 on Tuesday.",
     history: [
-      { actor: "Noor Haddad", at: hrs(52), text: "reported webhook timeouts" },
-      { actor: "You", at: hrs(50), text: "escalated to Maya on ENG-377" },
-      { actor: "The Agent", at: hrs(1), text: "drafted a nudge to Maya" },
+      { actor: "Noor Haddad", at: hrs(52), text: "reported order webhooks timing out for Halcyon" },
+      { actor: "You", at: hrs(50), text: "escalated it to Maya on ENG-377" },
+      {
+        actor: "Noor Haddad",
+        at: hrs(6),
+        text: "said they're retrying order webhooks by hand meanwhile",
+      },
+      { actor: "The Agent", at: hrs(1), text: "drafted a nudge to Maya", drafted: true },
     ],
     id: "loop-webhook-escalation",
     initialState: { status: "needs_you", view: "collapsed" },
@@ -324,7 +372,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
       agentWorking: "The Agent asked Maya for an update.",
       handled:
         "Maya answered on ENG-377 and the Agent passed it on to Halcyon.",
-      needsYou: "Maya hasn't answered in 2 days. A nudge is drafted.",
+      needsYou: "@{teammate:Maya} hasn't replied in 2 days.",
     },
     primaryLabel: "Nudge Maya",
     priority: "high",
@@ -350,12 +398,13 @@ export const MOCK_LOOPS: FeedLoop[] = [
   {
     agentLine: {
       ask: "Your docs don't cover it. Can you write this one?",
+      move: "Write @{person:Tom Becker|Tom} the answer.",
       lead: "@{person:Tom Becker|Tom} at @{company:Brightline} is sizing a 40-seat deal and wants volume pricing.",
     },
     context: "Tom at Brightline asked about volume pricing for 40 seats.",
     history: [
-      { actor: "Tom Becker", at: hrs(3), text: "asked about volume pricing" },
-      { actor: "The Agent", at: hrs(3), text: "found nothing in your docs" },
+      { actor: "Tom Becker", at: hrs(3), text: "asked for volume pricing on a 40-seat deal" },
+      { actor: "The Agent", at: hrs(3), text: "checked your docs and pricing page; neither covers volume" },
     ],
     id: "loop-pricing",
     initialState: { status: "needs_you", view: "collapsed" },
@@ -363,8 +412,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
     now: {
       agentWorking: "The Agent is looking for an answer.",
       handled: "Replied to Tom with the volume pricing page.",
-      needsYou:
-        "Nothing in your docs covers it, so this one needs your answer.",
+      needsYou: "Your docs don't cover it.",
     },
     primaryLabel: "Write reply",
     priority: "medium",
@@ -387,10 +435,10 @@ export const MOCK_LOOPS: FeedLoop[] = [
       {
         actor: "Ola Brandt",
         at: hrs(5),
-        text: "reported rate limits on import",
+        text: "reported bulk imports stopping at the rate limit",
       },
-      { actor: "You", at: hrs(4), text: "escalated to Jordan on ENG-398" },
-      { actor: "The Agent", at: hrs(1), text: "asked Jordan for an ETA" },
+      { actor: "You", at: hrs(4), text: "escalated it to Jordan on ENG-398" },
+      { actor: "The Agent", at: hrs(1), text: "asked Jordan for an ETA on ENG-398" },
     ],
     id: "loop-rate-limit",
     initialState: { status: "agent_working", view: "collapsed" },
@@ -428,7 +476,7 @@ export const MOCK_LOOPS: FeedLoop[] = [
       {
         actor: "The Agent",
         at: min(22),
-        text: "replied with the rotation steps",
+        text: "replied: rotate in Settings → API, the old key works for 24h",
       },
     ],
     id: "loop-api-keys",
@@ -463,9 +511,9 @@ export const MOCK_LOOPS: FeedLoop[] = [
   {
     context: "Orbital reported the date picker ignoring their timezone.",
     history: [
-      { actor: "Rafa Lima", at: hrs(30), text: "reported the timezone bug" },
-      { actor: "GitHub", at: hrs(3), text: "ENG-355 shipped" },
-      { actor: "The Agent", at: hrs(2), text: "told Orbital the fix shipped" },
+      { actor: "Rafa Lima", at: hrs(30), text: "reported the date picker ignoring their workspace timezone" },
+      { actor: "GitHub", at: hrs(3), text: "merged the fix; ENG-355 is live" },
+      { actor: "The Agent", at: hrs(2), text: "told Rafa the timezone fix is live" },
     ],
     id: "loop-datepicker",
     initialState: { status: "handled", view: "collapsed" },
@@ -501,9 +549,9 @@ export const MOCK_LOOPS: FeedLoop[] = [
   {
     context: "Dana at Fieldnote wants dark mode in the embed widget.",
     history: [
-      { actor: "Dana Kim", at: hrs(72), text: "asked for dark mode" },
-      { actor: "You", at: hrs(70), text: "linked PR #881" },
-      { actor: "You", at: hrs(70), text: "snoozed until PR #881 merges" },
+      { actor: "Dana Kim", at: hrs(72), text: "asked for dark mode in the embed widget" },
+      { actor: "You", at: hrs(70), text: "linked PR #881, which adds it" },
+      { actor: "You", at: hrs(70), text: "snoozed this until PR #881 merges" },
     ],
     id: "loop-dark-mode",
     initialState: {

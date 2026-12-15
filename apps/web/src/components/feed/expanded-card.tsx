@@ -8,11 +8,21 @@
  *   1. The subject title as a heading, with the loop's facts right under it
  *      as one row of chips: priority, people, companies, the issue or PR.
  *      Facts cluster here and nowhere else.
- *   2. The story: what happened + what matters now.
- *   3. The history, folded to the latest two entries; the rest sit behind
- *      one "N more updates" row.
- *   4. The action part, always last: the draft (needs you) with every move
- *      in its footer, main move bottom-right. Other statuses: moves only.
+ *   2. Needs you: one timeline that reads past → now → next (2026-12-12).
+ *      The history (folded by importance, not age: see `historyRows`)
+ *      runs into a "now" step: where things stand
+ *      (`now.needsYou`, nothing the history already says), then the move
+ *      as an instruction ("Send Priya the fix."), where the collapsed row
+ *      asks a question. The draft hangs
+ *      off that step on a dashed rail, with every move in its footer, main
+ *      move bottom-right. The move is plain text, no wave (the draft's
+ *      Send button is the action here). No separate story paragraph: the timeline already tells it.
+ *      Why: in story → history → draft, the history sat between the
+ *      Agent's question and your answer, and the expanded card had dropped
+ *      the question. Rejected: history above the story (a GitHub event
+ *      opened the card), the Agent's line as the composer's header (history
+ *      became an appendix), history as a fact chip (hid the trail).
+ *   3. Every other status: the story, the history, then the moves alone.
  *
  * Carried over from the collapsed card: people and companies are pills with
  * avatars (org avatars are rounded squares); no wait time; no PR or stack
@@ -30,7 +40,13 @@ import type { CardContent } from "./card-content";
 import { ORG_AVATAR, PILL, Story } from "./card-pieces";
 import { can, EXAMPLE_EVENTS } from "./machine";
 import type { CardEvent, CardState } from "./machine";
-import type { FeedLoop, HistoryEntry, Priority } from "./mock-loops";
+import type {
+  AgentLine,
+  FeedLoop,
+  HistoryEntry,
+  Priority,
+} from "./mock-loops";
+import { AgentText, mentionIds } from "./rich-text";
 
 export interface ExpandedProps {
   loop: FeedLoop;
@@ -46,7 +62,8 @@ export interface ExpandedProps {
 // ---------------------------------------------------------------------------
 
 export function ExpandedCard(props: ExpandedProps) {
-  const { loop, content } = props;
+  const { loop, content, state } = props;
+  const line = state.status === "needs_you" ? content.line : undefined;
   return (
     <div className="flex flex-col gap-4">
       <Header onCollapse={props.onCollapse}>
@@ -57,9 +74,15 @@ export function ExpandedCard(props: ExpandedProps) {
           <FactChips loop={loop} />
         </div>
       </Header>
-      <Story content={{ ...content, context: loop.context }} />
-      <History entries={loop.history} />
-      <Bottom {...props} />
+      {line ? (
+        <NeedsYouTimeline {...props} line={line} />
+      ) : (
+        <>
+          <Story content={{ ...content, context: loop.context }} />
+          <History entries={loop.history} />
+          <Bottom {...props} />
+        </>
+      )}
     </div>
   );
 }
@@ -132,83 +155,173 @@ function CompanyPill({ name }: { name: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// History — main bits, the rest folded
+// History — fold the noise, not the old
 // ---------------------------------------------------------------------------
+
+/** Past this many rows, the middle folds too. */
+const MAX_ROWS = 4;
 
 type Row =
   | { kind: "entry"; entry: HistoryEntry }
-  | { kind: "more"; count: number };
+  /** A run of minor entries, folded where it happened. */
+  | { kind: "minor"; key: string; entries: HistoryEntry[] }
+  /** The middle, folded when there are still too many rows. */
+  | { kind: "earlier"; hidden: number }
+  | { kind: "fewer" };
 
-/** The latest two entries; everything before them becomes one "more" row. */
-function foldRows(entries: HistoryEntry[], all: boolean): Row[] {
-  const hidden = all ? 0 : Math.max(0, entries.length - 2);
-  const rows: Row[] = entries
-    .slice(hidden)
-    .map((entry) => ({ entry, kind: "entry" }));
-  return hidden > 0 ? [{ count: hidden, kind: "more" }, ...rows] : rows;
+/**
+ * What the timeline shows (2026-12-12), in order:
+ *   1. The first entry always shows: it's what the loop is about.
+ *   2. Runs of minor entries fold in place ("1 update from the Agent").
+ *      Merging repeats happens in the data (`since`), where the Agent
+ *      writes it.
+ *   3. If there are still more than MAX_ROWS rows, the middle folds into
+ *      "N earlier updates", keeping the first row and the latest two.
+ */
+function historyRows(
+  entries: HistoryEntry[],
+  openRuns: ReadonlySet<string>,
+  all: boolean
+): Row[] {
+  const rows: Row[] = [];
+  entries.forEach((entry, i) => {
+    const prev = rows.at(-1);
+    if (!entry.minor || i === 0) {
+      rows.push({ entry, kind: "entry" });
+    } else if (prev?.kind === "minor") {
+      prev.entries.push(entry);
+    } else {
+      rows.push({ entries: [entry], key: `${entry.at}-${i}`, kind: "minor" });
+    }
+  });
+  const shown = rows.flatMap((row): Row[] =>
+    row.kind === "minor" && openRuns.has(row.key)
+      ? row.entries.map((entry) => ({ entry, kind: "entry" }))
+      : [row]
+  );
+  if (shown.length <= MAX_ROWS) {
+    return shown;
+  }
+  const [first, ...rest] = shown;
+  if (!first) {
+    return shown;
+  }
+  if (all) {
+    return [first, { kind: "fewer" }, ...rest];
+  }
+  const middle = rest.slice(0, -2);
+  const hidden = middle.reduce(
+    (n, row) => n + (row.kind === "minor" ? row.entries.length : 1),
+    0
+  );
+  return [first, { hidden, kind: "earlier" }, ...rest.slice(-2)];
 }
 
-function History({ entries }: { entries: HistoryEntry[] }) {
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "1 update from the Agent" when it's all the Agent's, else "2 follow-ups". */
+function minorLabel(entries: HistoryEntry[]) {
+  const n = entries.length;
+  return entries.every((e) => e.actor === "The Agent")
+    ? `${plural(n, "update", "updates")} from the Agent`
+    : plural(n, "follow-up", "follow-ups");
+}
+
+/**
+ * The timeline, oldest at the top. With `now`, the history runs into one
+ * more step: the loop as it stands, which the history leads to.
+ */
+function History({
+  entries,
+  now,
+}: {
+  entries: HistoryEntry[];
+  now?: ReactNode;
+}) {
   const [all, setAll] = useState(false);
-  const rows = foldRows(entries, all);
+  const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set());
+  const rows = historyRows(entries, openRuns, all);
   return (
     <ol className="flex flex-col">
       {rows.map((row, i) => {
-        const last = i === rows.length - 1;
-        if (row.kind === "more") {
+        const last = !now && i === rows.length - 1;
+        if (row.kind === "entry") {
           return (
-            <TimelineItem key={`more-${i}`} last={last} dashed>
-              <button
-                type="button"
-                onClick={() => setAll(true)}
-                className="text-sm text-foreground-secondary hover:text-foreground-primary"
-              >
-                {row.count} more {row.count === 1 ? "update" : "updates"}
-              </button>
+            <TimelineItem key={`${row.entry.at}-${i}`} last={last}>
+              <HistoryLine entry={row.entry} />
             </TimelineItem>
           );
         }
+        let label: string;
+        let onClick: () => void;
+        if (row.kind === "minor") {
+          label = minorLabel(row.entries);
+          onClick = () => setOpenRuns(new Set(openRuns).add(row.key));
+        } else if (row.kind === "earlier") {
+          label = `${plural(row.hidden, "earlier update", "earlier updates")}`;
+          onClick = () => setAll(true);
+        } else {
+          label = "Show fewer";
+          onClick = () => {
+            setAll(false);
+            setOpenRuns(new Set());
+          };
+        }
         return (
-          <TimelineItem key={`${row.entry.at}-${i}`} last={last}>
-            <HistoryLine entry={row.entry} />
+          <TimelineItem key={`${row.kind}-${i}`} last={last} dot="dashed">
+            <button
+              type="button"
+              onClick={onClick}
+              className="text-sm text-foreground-secondary hover:text-foreground-primary"
+            >
+              {label}
+            </button>
           </TimelineItem>
         );
       })}
-      {all && entries.length > 2 && (
-        <li className="pl-5">
-          <button
-            type="button"
-            onClick={() => setAll(false)}
-            className="text-sm text-foreground-secondary hover:text-foreground-primary"
-          >
-            Show less
-          </button>
-        </li>
+      {now && (
+        <TimelineItem dot="now" last>
+          {now}
+        </TimelineItem>
       )}
     </ol>
   );
 }
 
+/**
+ * One step on the rail. `dot`: a past entry (filled), the fold row (dashed
+ * ring), or now (a ring in the primary text color, on a 24px line so it
+ * centers on the Agent's text). The rail runs solid between past steps;
+ * below now it turns dashed, because what hangs there hasn't happened.
+ */
 function TimelineItem({
   children,
   last,
-  dashed,
+  dot = "past",
 }: {
   children: ReactNode;
   last?: boolean;
-  dashed?: boolean;
+  dot?: "past" | "dashed" | "now";
 }) {
+  const now = dot === "now";
   return (
-    <li className="relative flex gap-3 pb-2.5">
-      {!last && (
-        <span className="absolute top-3.5 bottom-0 left-[3.5px] w-px bg-border-primary" />
+    <li className={cn("relative flex gap-3", !now && "pb-2.5")}>
+      {now ? (
+        <span className="absolute top-4.5 bottom-0 left-[3.5px] border-border-primary border-l border-dashed" />
+      ) : (
+        !last && (
+          <span className="absolute top-3.5 bottom-0 left-[3.5px] w-px bg-border-primary" />
+        )
       )}
       <span
         className={cn(
-          "mt-[7px] size-2 shrink-0 rounded-full",
-          dashed
-            ? "border border-foreground-tertiary border-dashed"
-            : "bg-foreground-tertiary"
+          "size-2 shrink-0 rounded-full",
+          dot === "past" && "mt-[7px] bg-foreground-tertiary",
+          dot === "dashed" &&
+            "mt-[7px] border border-foreground-tertiary border-dashed",
+          now && "mt-2 border-[1.5px] border-foreground-primary"
         )}
       />
       <div className="min-w-0 flex-1">{children}</div>
@@ -224,10 +337,15 @@ function HistoryLine({ entry }: { entry: HistoryEntry }) {
         <span className="text-foreground-secondary">{entry.text}</span>
       </span>
       <span className="shrink-0 text-foreground-tertiary tabular-nums">
-        {ago(entry.at)}
+        {entry.since ? `${agoShort(entry.since)}–${ago(entry.at)}` : ago(entry.at)}
       </span>
     </p>
   );
+}
+
+/** "26h–9h ago": the range's start without the "ago". */
+function agoShort(at: number) {
+  return ago(at).replace(" ago", "");
 }
 
 function ago(at: number) {
@@ -240,6 +358,46 @@ function ago(at: number) {
     return `${hrs}h ago`;
   }
   return `${Math.round(hrs / 24)}d ago`;
+}
+
+// ---------------------------------------------------------------------------
+// Needs you — past → now → next on one rail
+// ---------------------------------------------------------------------------
+
+/**
+ * The history, then the "now" step: where things stand plus the move, and
+ * under it the draft that does the move. History
+ * entries where the Agent drafted are left out: the draft is that step.
+ */
+function NeedsYouTimeline(props: ExpandedProps & { line: AgentLine }) {
+  const { loop, line, content } = props;
+  // The history already tells the cause and the timing, so the step says
+  // only where things stand (`now.needsYou`), then the move as an
+  // instruction (`line.move`): the draft that does it is right below.
+  const state = content.now;
+  const entries = loop.history.filter((h) => !h.drafted);
+  return (
+    <History
+      entries={entries}
+      now={
+        <div className="flex flex-col gap-3">
+          <p className="text-foreground-primary text-sm leading-6">
+            {state && (
+              <>
+                <AgentText loop={loop} segments={[{ text: state }]} />{" "}
+              </>
+            )}
+            <AgentText
+              loop={loop}
+              segments={[{ text: line.move }]}
+              exclude={mentionIds(state)}
+            />
+          </p>
+          <Draft {...props} />
+        </div>
+      }
+    />
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -257,10 +415,12 @@ function Bottom(props: ExpandedProps) {
 
 /**
  * The composer. One draft per customer: a group gets a recipient pill per
- * thread, and the editor shows the selected one ("Review each"). No draft →
+ * thread and an "N of M" count, and the editor shows the selected one. No draft →
  * an empty editor and the reason there's none.
  */
-function Draft(props: ExpandedProps) {
+function Draft(
+  props: ExpandedProps
+) {
   const { loop } = props;
   const { ready } = loop;
   const many = ready.kind === "draft" && (ready.count ?? 1) > 1;
@@ -306,6 +466,11 @@ function Draft(props: ExpandedProps) {
           ) : (
             <PersonPill key={name} name={name} />
           )
+        )}
+        {many && (
+          <span className="ml-auto text-foreground-tertiary text-xs tabular-nums">
+            {current + 1} of {recipients.length}
+          </span>
         )}
       </div>
       <textarea
