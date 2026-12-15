@@ -1,0 +1,29 @@
+apps/web/src/components/integration-settings/thread-import.tsx
+  s_7d5a0a1606a29a::t_4af6adc0edc813 1-7,9-13,15,17-19,80-118,122-135,142-162
+  s_7d5a0a1606a29a::t_55694365b0eeb3 119-121
+  s_7d5a0a1606a29a::t_114892dc6cd154 136-139
+apps/web/src/routes/app/_workspace/settings/organization/integration/slack/index.tsx
+  s_7d5a0a1606a29a::t_4af6adc0edc813 19,242
+packages/schemas/src/integration/support-channels.test.ts
+  s_7d5a0a1606a29a::t_114892dc6cd154 48-53
+packages/schemas/src/integration/support-channels.ts
+  s_7d5a0a1606a29a::t_114892dc6cd154 53,61-65
+apps/docs/content/docs/integrations/slack.mdx
+  s_7d5a0a1606a29a::t_ff5f092ec00f6e 35-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8903d59b3cdb57fdd87c18662873d2d6455d4369",
+  "prompts": {},
+  "sessions": {
+    "s_7d5a0a1606a29a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7f3c2e2d-8718-4cc7-81f4-c55021e02982",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
