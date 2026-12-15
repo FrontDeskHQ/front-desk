@@ -31,6 +31,7 @@
 
 import { Avatar } from "@workspace/ui/components/avatar";
 import { ActionButton } from "@workspace/ui/components/button";
+import { PriorityIndicator } from "@workspace/ui/components/indicator";
 import { cn } from "@workspace/ui/lib/utils";
 import { AlarmClock, UserPlus, X } from "lucide-react";
 import { useState } from "react";
@@ -98,6 +99,17 @@ const PRIORITY_LABEL: Record<Priority, string> = {
   urgent: "Urgent",
 };
 
+/**
+ * Bars for the shared `PriorityIndicator` (1 low … 3 high). The app has no
+ * urgent level yet, so urgent shows full bars and the label says the rest.
+ */
+const PRIORITY_BARS: Record<Priority, number> = {
+  high: 3,
+  low: 1,
+  medium: 2,
+  urgent: 3,
+};
+
 /** What the loop waits on: the PR it is about, or its issue. */
 function waitingOn(loop: FeedLoop) {
   if (loop.subject.kind === "pr") {
@@ -120,7 +132,15 @@ function FactChips({ loop }: { loop: FeedLoop }) {
   const on = waitingOn(loop);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className={PILL}>{PRIORITY_LABEL[loop.priority]}</span>
+      <span className={cn(PILL, "pl-[3px]")}>
+        {/* Same 12px box as the avatars on the other pills. */}
+        <span className="flex size-3 shrink-0 items-center justify-center">
+          <span className="scale-75">
+            <PriorityIndicator priority={PRIORITY_BARS[loop.priority]} />
+          </span>
+        </span>
+        {PRIORITY_LABEL[loop.priority]}
+      </span>
       {loop.threads.map((t) => (
         <PersonPill key={t.id} name={t.customer.name} />
       ))}
