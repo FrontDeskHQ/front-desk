@@ -1,0 +1,19 @@
+packages/ui/src/components/blocks/tiptap.tsx
+  s_952504038b7e87::t_6ed1faed1c7dd2 156-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "23e2e27acad25d8ec2bb4dc484815ee85653b3b8",
+  "prompts": {},
+  "sessions": {
+    "s_952504038b7e87": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1754a30f-08a5-43a4-a5ae-7953e621d50f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
