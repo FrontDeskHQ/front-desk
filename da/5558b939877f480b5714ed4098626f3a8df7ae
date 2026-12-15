@@ -1,0 +1,23 @@
+packages/schemas/src/integration/support-channels.test.ts
+  s_7d5a0a1606a29a::t_114892dc6cd154 48-53
+apps/web/src/components/integration-settings/thread-import.tsx
+  s_7d5a0a1606a29a::t_114892dc6cd154 136-139
+packages/schemas/src/integration/support-channels.ts
+  s_7d5a0a1606a29a::t_114892dc6cd154 53,61-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "da5558b939877f480b5714ed4098626f3a8df7ae",
+  "prompts": {},
+  "sessions": {
+    "s_7d5a0a1606a29a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7f3c2e2d-8718-4cc7-81f4-c55021e02982",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
