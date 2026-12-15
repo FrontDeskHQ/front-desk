@@ -1,0 +1,9 @@
+apps/docs/content/docs/integrations/github.mdx
+  ai_agent 77-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c0fc0f21cb8c5adf95540c5274df72400cd1377f",
+  "prompts": {}
+}

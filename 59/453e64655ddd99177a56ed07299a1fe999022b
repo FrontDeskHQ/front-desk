@@ -1,0 +1,22 @@
+apps/api/src/live-state/migrations/files/index.ts
+  s_d01594f90737aa::t_b108847e17c61c 8,10
+apps/api/src/live-state/migrations/files/007_drop_custom_instructions_and_agent_chat.ts
+  s_d01594f90737aa::t_b108847e17c61c 1-27,29-43
+  s_d01594f90737aa::t_e7650939f5311a 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "59453e64655ddd99177a56ed07299a1fe999022b",
+  "prompts": {},
+  "sessions": {
+    "s_d01594f90737aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb95272b-d494-4f24-985c-6e25b734d019",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}

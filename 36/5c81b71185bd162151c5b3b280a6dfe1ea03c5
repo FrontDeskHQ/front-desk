@@ -1,0 +1,34 @@
+apps/web/src/components/integration-settings/thread-import.tsx
+  s_7d5a0a1606a29a::t_072a7634cbfdc9 2,23-24,35-36
+connectors/framework/src/runtime/thread-import.ts
+  s_7d5a0a1606a29a::t_8433122a51a761 1,130-131,145,175-179,214-215
+apps/api/src/live-state/router/ingest.ts
+  s_7d5a0a1606a29a::t_976cf7b840c4e0 9-10,73-75,80,84,258-259,281-290,323
+connectors/framework/src/capabilities.ts
+  s_7d5a0a1606a29a::t_976cf7b840c4e0 136-137
+packages/schemas/src/integration/shared.ts
+  s_7d5a0a1606a29a::t_14f064b0b3d59f 7-8,21-22,26,39-41,43-44,46-51
+apps/api/src/live-state/router/ingest.test.ts
+  s_7d5a0a1606a29a::t_33321574698890 1-126
+connectors/framework/src/runtime/thread-import.test.ts
+  s_7d5a0a1606a29a::t_cb7f97903a3f58 1-80,82-144
+  s_7d5a0a1606a29a::t_b261a6bbe5d5d3 81
+apps/web/src/routes/app/_workspace/settings/organization/import.tsx
+  s_7d5a0a1606a29a::t_072a7634cbfdc9 4-7,397-407
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "365c81b71185bd162151c5b3b280a6dfe1ea03c5",
+  "prompts": {},
+  "sessions": {
+    "s_7d5a0a1606a29a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7f3c2e2d-8718-4cc7-81f4-c55021e02982",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}

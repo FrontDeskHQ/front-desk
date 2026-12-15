@@ -1,0 +1,9 @@
+apps/api/package.json
+  ai_agent 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d469dd80b175a388c57e96f47b1b8707d0f3d652",
+  "prompts": {}
+}

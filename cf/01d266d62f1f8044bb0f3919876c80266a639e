@@ -1,0 +1,11 @@
+packages/schemas/src/signals.ts
+  ai_agent 217-218
+packages/queue/src/thread-read.test.ts
+  ai_agent 379,607,628,637,644
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "cf01d266d62f1f8044bb0f3919876c80266a639e",
+  "prompts": {}
+}

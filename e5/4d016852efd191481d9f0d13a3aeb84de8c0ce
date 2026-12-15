@@ -1,0 +1,28 @@
+connectors/discord/src/index.ts
+  s_7d5a0a1606a29a::t_32b8f1daa2b917 14
+  s_7d5a0a1606a29a::t_ba13122e63d29d 119-122,155
+connectors/framework/src/runtime/thread-import.ts
+  s_7d5a0a1606a29a::t_ba13122e63d29d 218-219
+  s_7d5a0a1606a29a::t_dae5c508bb2135 130-134,147-149,180
+connectors/framework/src/runtime/thread-import.test.ts
+  s_7d5a0a1606a29a::t_6b90ba0fad688d 46-47,49-50,70,79,83,88-89,91-96,112-116,130,138-142,145,149
+connectors/slack/src/index.ts
+  s_7d5a0a1606a29a::t_6b90ba0fad688d 22
+  s_7d5a0a1606a29a::t_ba13122e63d29d 438-441,449
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e54d016852efd191481d9f0d13a3aeb84de8c0ce",
+  "prompts": {},
+  "sessions": {
+    "s_7d5a0a1606a29a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7f3c2e2d-8718-4cc7-81f4-c55021e02982",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}

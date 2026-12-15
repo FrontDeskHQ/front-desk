@@ -1,0 +1,13 @@
+packages/schemas/src/integration/support-channels.test.ts
+  ai_agent 1-56
+packages/schemas/src/integration/support-channels.ts
+  ai_agent 2,49-64
+apps/web/src/components/integration-settings/thread-import.tsx
+  ai_agent 3,9-12,83-84,86-89,94-99,101-106,131,135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2546e098a0133586fd29d27f7897de0cafeb67f0",
+  "prompts": {}
+}
