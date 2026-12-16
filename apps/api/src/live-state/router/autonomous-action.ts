@@ -3,7 +3,6 @@ import {
   parseAutonomousActionMetadata,
   REVERSIBLE_ACTIONS,
   STATUS_LABELS,
-  syncsUpstream,
 } from "@workspace/schemas/signals";
 import type {
   ActionKind,
@@ -21,7 +20,6 @@ import {
   recordAutonomousActionInputSchema,
   runRecordAutonomousAction,
 } from "../../lib/autonomous-action-mutations";
-import { syncLinkedIssueState } from "../../lib/capability-dispatch";
 import { errors } from "../../lib/errors";
 import { runRecordActivity } from "../../lib/update-mutations";
 import { privateRoute } from "../factories";
@@ -243,26 +241,7 @@ export default privateRoute.withProcedures(({ mutation, query }) => ({
     } else if (metadata?.kind === "set_status") {
       // Receipts written before FRO-228 may hold the retired Closed value.
       const previousStatus = fromStoredStatus(metadata.previousStatus);
-      const threads = await db.thread
-        .where({ id: threadId, organizationId: req.input.organizationId })
-        .get();
-      const current = threads[0];
       await db.thread.update(threadId, { status: previousStatus });
-
-      // The one place un-finishing reaches upstream (ADR 0015). Ordinary
-      // un-finishing never reopens an issue — a customer writing back is not
-      // evidence the work regressed — but undo is FrontDesk retracting a write
-      // it made, so it has to put the other system back as it found it.
-      const undoingAFinish =
-        syncsUpstream(current?.status ?? previousStatus) &&
-        !syncsUpstream(previousStatus);
-      if (current?.externalIssueId && undoingAFinish) {
-        await syncLinkedIssueState(db, {
-          closed: false,
-          externalIssueId: current.externalIssueId,
-          organizationId: req.input.organizationId,
-        });
-      }
 
       activityType = "status_changed";
       activityMetadata = {

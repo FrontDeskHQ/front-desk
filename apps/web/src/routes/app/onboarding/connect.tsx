@@ -1,3 +1,4 @@
+import { ReflagClientProvider, useFlag } from "@reflag/react-sdk";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@workspace/ui/components/button";
 import { Logo } from "@workspace/ui/components/logo";
@@ -8,6 +9,7 @@ import { usePostHog } from "posthog-js/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { DISCORD_INTEGRATION_FLAG, reflagClient } from "~/lib/feature-flag";
 import { useLogout } from "~/lib/hooks/auth";
 import { activateDiscord, activateSlack } from "~/lib/integrations/activate";
 import { fetchClient } from "~/lib/live-state";
@@ -42,7 +44,20 @@ const discordDetails = requireIntegrationOption("discord");
 const slackDetails = requireIntegrationOption("slack");
 
 function RouteComponent() {
+  useEffect(() => {
+    reflagClient.initialize();
+  }, []);
+
+  return (
+    <ReflagClientProvider client={reflagClient}>
+      <ConnectCommunities />
+    </ReflagClientProvider>
+  );
+}
+
+function ConnectCommunities() {
   const { user } = Route.useRouteContext();
+  const { isEnabled: discordEnabled } = useFlag(DISCORD_INTEGRATION_FLAG);
   const navigate = useNavigate();
   const posthog = usePostHog();
   const logout = useLogout();
@@ -83,6 +98,14 @@ function RouteComponent() {
         navigate({ to: "/app/onboarding/new" });
       });
   }, [name, slug, posthog, navigate, setName, setSlug, setOrgId]);
+
+  // Evaluate flags for the workspace being created, once it exists.
+  useEffect(() => {
+    reflagClient.setContext({
+      company: orgId ? { id: orgId, name } : undefined,
+      user: { id: user.id },
+    });
+  }, [orgId, name, user.id]);
 
   // Deferred path: run activation only when pendingConnect was set before orgId was available
   useEffect(() => {
@@ -152,30 +175,35 @@ function RouteComponent() {
         </div>
         <h1 className="text-xl font-medium">Connect your communities</h1>
         <p className="text-muted-foreground text-center text-sm">
-          Upgrade your Discord or Slack community with smart support tools, AI
-          insights, and seamless organization.
+          Upgrade your {discordEnabled ? "Discord or Slack" : "Slack"} community
+          with smart support tools, AI insights, and seamless organization.
         </p>
         <div className="flex flex-col gap-3 w-full">
-          <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/30 p-4">
-            <div className="flex items-center gap-3">
-              {discordDetails.icon}
-              <div>
-                <div className="font-medium">{discordDetails.label}</div>
-                <div className="text-sm text-muted-foreground">
-                  {discordDetails.description}
+          {discordEnabled ? (
+            <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/30 p-4">
+              <div className="flex items-center gap-3">
+                {discordDetails.icon}
+                <div>
+                  <div className="font-medium">{discordDetails.label}</div>
+                  <div className="text-sm text-muted-foreground">
+                    {discordDetails.description}
+                  </div>
                 </div>
               </div>
+              <Button
+                onClick={handleConnectDiscord}
+                disabled={!!pendingConnect}
+              >
+                {pendingConnect === "discord" ? (
+                  <>
+                    <Spinner /> Setting up...
+                  </>
+                ) : (
+                  "Connect"
+                )}
+              </Button>
             </div>
-            <Button onClick={handleConnectDiscord} disabled={!!pendingConnect}>
-              {pendingConnect === "discord" ? (
-                <>
-                  <Spinner /> Setting up...
-                </>
-              ) : (
-                "Connect"
-              )}
-            </Button>
-          </div>
+          ) : null}
           <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/30 p-4">
             <div className="flex items-center gap-3">
               {slackDetails.icon}

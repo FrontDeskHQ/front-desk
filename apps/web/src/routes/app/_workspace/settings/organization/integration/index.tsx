@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 
+import { DISCORD_INTEGRATION_FLAG } from "~/lib/feature-flag";
 import { useIntegrationWarnings } from "~/lib/hooks/query/use-integration-warnings";
 import { useOrganizationSwitcher } from "~/lib/hooks/query/use-organization-switcher";
 import { useIssueTargetOptions } from "~/lib/issue-targets";
@@ -133,18 +134,6 @@ FrontDesk requests read access plus permission to create issues. Linear remains 
     id: "linear",
     label: "Linear",
   },
-  // Uncomment and complete these when their integrations are ready
-  // {
-  //   label: "Email",
-  //   id: "email",
-  //   description: "Sync emails from your support inbox",
-  //   icon: (
-  //     <div className="flex items-center justify-center rounded-md bg-blue-500 size-9 overflow-clip">
-  //       <Mail className="text-white w-5 h-5" />
-  //     </div>
-  //   ),
-  //   fullDescription: "Connect your support email to sync incoming emails.",
-  // },
 ];
 
 /**
@@ -416,6 +405,7 @@ function IssueTrackingSection({
 function RouteComponent() {
   const { activeOrganization } = useOrganizationSwitcher();
   const { isEnabled: linearEnabled } = useFlag("linear-integration");
+  const { isEnabled: discordEnabled } = useFlag(DISCORD_INTEGRATION_FLAG);
 
   const allIntegrations = useLiveQuery(
     query.integration.where({
@@ -423,8 +413,15 @@ function RouteComponent() {
     })
   );
 
+  // A workspace that already runs Discord keeps it, flag or not.
+  const discordVisible =
+    discordEnabled ||
+    (allIntegrations?.some((i) => i.type === "discord" && i.enabled) ?? false);
+
   const filteredIntegrationOptions = integrationOptions.filter(
-    (option) => option.id !== "linear" || linearEnabled
+    (option) =>
+      (option.id !== "linear" || linearEnabled) &&
+      (option.id !== "discord" || discordVisible)
   );
 
   const activeIntegrations = filteredIntegrationOptions.filter((option) =>

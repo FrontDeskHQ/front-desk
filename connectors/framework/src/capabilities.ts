@@ -297,20 +297,6 @@ export type TrackerReadOutcomeResult = z.infer<
 >;
 
 /**
- * `issue-tracker` `setState` — push an open/closed state onto an existing issue,
- * keeping the external issue in sync with its linked thread's status. Routed by
- * the mirrored entity's owning integration; there is no provider selection.
- */
-export const issueTrackerSetStatePayloadSchema = z.object({
-  entity: capabilityEntityRefSchema,
-  state: z.enum(["open", "closed"]),
-});
-
-export type IssueTrackerSetStatePayload = z.infer<
-  typeof issueTrackerSetStatePayloadSchema
->;
-
-/**
  * `pr-tracker` `link` — record a back-reference from an existing pull request to
  * the FrontDesk thread it was linked to (a cross-link comment). The connector
  * composes the provider-native comment from the neutral `thread` fields.

@@ -1,10 +1,17 @@
+import { invokeCapability } from "@connectors/framework";
+import { STATUS_DONE } from "@workspace/schemas/signals";
 import { describe, expect, it, vi } from "vitest";
 
 import { runMarkDuplicate, runSetThreadStatus } from "./thread-mutations";
 
+vi.mock(import("@connectors/framework"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, invokeCapability: vi.fn<typeof invokeCapability>() };
+});
+
 const organizationId = "org-a";
 
-describe("runMarkDuplicate", () => {
+describe(runMarkDuplicate, () => {
   it("rejects a deleted target thread", async () => {
     const source = {
       deletedAt: null,
@@ -71,4 +78,29 @@ describe(runSetThreadStatus, () => {
       expect(update).not.toHaveBeenCalled();
     }
   );
+
+  it("marks a thread done without touching its linked GitHub issue", async () => {
+    const thread = {
+      externalIssueId: "github:123:acme:api",
+      id: "thread-1",
+      organizationId,
+      status: 0,
+    };
+    const update = vi.fn<(...args: unknown[]) => Promise<void>>();
+    const find = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+    const db = {
+      find,
+      thread: { one: () => ({ get: async () => thread }), update },
+    } as unknown as Parameters<typeof runSetThreadStatus>[0];
+
+    await runSetThreadStatus(
+      db,
+      { organizationId, status: STATUS_DONE, threadId: thread.id },
+      { userId: null, userName: null }
+    );
+
+    expect(update).toHaveBeenCalledWith(thread.id, { status: STATUS_DONE });
+    expect(find).not.toHaveBeenCalled();
+    expect(invokeCapability).not.toHaveBeenCalled();
+  });
 });

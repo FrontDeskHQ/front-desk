@@ -16,7 +16,7 @@ import type { z } from "zod";
 
 import { ChannelPicker } from "~/components/channel-picker";
 import type { ChannelOption } from "~/components/channel-picker";
-import { ThreadImportLink } from "~/components/integration-settings/thread-import";
+import { ThreadImportOffer } from "~/components/integration-settings/thread-import";
 import { IntegrationWarningCallout } from "~/components/integration-settings/warning-callout";
 import { activeOrganizationAtom } from "~/lib/atoms";
 import { activateSlack } from "~/lib/integrations/activate";
@@ -239,7 +239,7 @@ function RouteComponent() {
           )}
         </CardContent>
       </Card>
-      {integration?.enabled && <ThreadImportLink />}
+      {integration?.enabled && <ThreadImportOffer integration={integration} />}
     </div>
   );
 }

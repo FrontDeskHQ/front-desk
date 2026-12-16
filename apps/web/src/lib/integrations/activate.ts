@@ -21,7 +21,7 @@ export const generateStateToken = (): string => {
 // Discord bot permissions number - read messages, send messages, and manage webhooks, ...
 export const DISCORD_BOT_PERMISSIONS = "292594747456";
 
-// Slack bot scopes - chat:write, channels:read, channels:history, groups:read, im:read, users:read
+// Slack bot scopes. No feature reads DMs, so there is no `im:*` scope.
 export const SLACK_BOT_SCOPES = [
   "channels:history",
   "channels:read",
@@ -29,7 +29,6 @@ export const SLACK_BOT_SCOPES = [
   "chat:write.customize",
   "groups:history",
   "groups:read",
-  "im:read",
   "users:read",
 ].join(",");
 

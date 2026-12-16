@@ -72,6 +72,10 @@ The GitHub integration listens for events from your connected repositories. When
 
 the Agent reads the outcome and compares it with the customer's request. When the work delivered what they asked for, it drafts or sends a closing reply and marks the thread as **Done**, depending on your autonomy settings. Declined or unclear outcomes always go to your team for review. A pull request closed without merging does not trigger a follow-up.
 
+## Issue state stays with GitHub
+
+The sync runs one way. Resolving, closing or reopening a thread in FrontDesk never closes or reopens its linked GitHub issue. Engineering decides when an issue is done.
+
 ## Disabling the integration
 
 1. Go to **Organization Settings** → **Integrations** → **GitHub**
