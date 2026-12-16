@@ -2174,56 +2174,6 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
     },
   },
   {
-    // Gone quiet after an answer. Done with an `abandoned` witness, which cites
-    // nothing because the silence itself is the evidence, and needs no reply.
-    expected: {
-      expectedStatus: 2,
-      expectedWitnessClass: "abandoned",
-      mustIncludePrimaryKinds: ["set_status"],
-      requiresReplyDraft: false,
-    },
-    input: {
-      hasTeamReply: true,
-      hints: {},
-      sourceInputMessageId: "ts4m2",
-      summary: {
-        entities: ["webhooks"],
-        expectedAction: "close stale thread",
-        keywords: ["webhook", "signature", "no response"],
-        shortDescription:
-          "Support asked for the failing webhook signature and the customer never responded.",
-        title: "Webhook signature verification question",
-      },
-      threadId: "ts4",
-      threadMessages: [
-        {
-          id: "ts4m1",
-          authorId: "cs4",
-          role: "customer",
-          createdAt: now,
-          content:
-            "Our webhook signature check is failing sometimes. Any ideas?",
-        },
-        {
-          id: "ts4m2",
-          authorId: "as4",
-          role: "teammate",
-          createdAt: now,
-          content:
-            "Happy to dig in — can you send one failing request id and the raw signature header you computed?",
-        },
-      ],
-      threadName: "Webhook signature verification question",
-      triggers: [{ kind: "sla" }],
-    },
-    name: "status: silence after a reply is abandoned -> done",
-    toolFixtures: {
-      threads: {
-        ts4: mkThread("ts4", "Webhook signature verification question"),
-      },
-    },
-  },
-  {
     expected: {
       expectedLinkPrUrl: "https://github.com/acme/api/pull/733",
       expectedStatus: 2,

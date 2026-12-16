@@ -38,7 +38,6 @@ import { Route as AppWorkspaceSettingsUserIndexRouteImport } from "./routes/app/
 import { Route as AppWorkspaceSettingsOrganizationIndexRouteImport } from "./routes/app/_workspace/settings/organization/index"
 import { Route as AppWorkspaceMainThreadsIndexRouteImport } from "./routes/app/_workspace/_main/threads/index"
 import { Route as AppWorkspaceMainSignalIndexRouteImport } from "./routes/app/_workspace/_main/signal/index"
-import { Route as AppWorkspaceMainPlaygroundIndexRouteImport } from "./routes/app/_workspace/_main/playground/index"
 import { Route as AppWorkspaceSettingsOrganizationTeamRouteImport } from "./routes/app/_workspace/settings/organization/team"
 import { Route as AppWorkspaceSettingsOrganizationSupportIntelligenceRouteImport } from "./routes/app/_workspace/settings/organization/support-intelligence"
 import { Route as AppWorkspaceSettingsOrganizationLabelsRouteImport } from "./routes/app/_workspace/settings/organization/labels"
@@ -46,7 +45,6 @@ import { Route as AppWorkspaceSettingsOrganizationImportRouteImport } from "./ro
 import { Route as AppWorkspaceSettingsOrganizationDocumentationRouteImport } from "./routes/app/_workspace/settings/organization/documentation"
 import { Route as AppWorkspaceSettingsOrganizationBillingRouteImport } from "./routes/app/_workspace/settings/organization/billing"
 import { Route as AppWorkspaceSettingsOrganizationApiKeysRouteImport } from "./routes/app/_workspace/settings/organization/api-keys"
-import { Route as AppWorkspaceMainPlaygroundRichMarkdownRouteImport } from "./routes/app/_workspace/_main/playground/rich-markdown"
 import { Route as AppWorkspaceSettingsOrganizationIntegrationRouteRouteImport } from "./routes/app/_workspace/settings/organization/integration/route"
 import { Route as AppWorkspaceMainThreadsArchiveRouteRouteImport } from "./routes/app/_workspace/_main/threads/archive/route"
 import { Route as AppWorkspaceSettingsOrganizationIntegrationIndexRouteImport } from "./routes/app/_workspace/settings/organization/integration/index"
@@ -213,12 +211,6 @@ const AppWorkspaceMainSignalIndexRoute =
     path: "/signal/",
     getParentRoute: () => AppWorkspaceMainRouteRoute,
   } as any)
-const AppWorkspaceMainPlaygroundIndexRoute =
-  AppWorkspaceMainPlaygroundIndexRouteImport.update({
-    id: "/playground/",
-    path: "/playground/",
-    getParentRoute: () => AppWorkspaceMainRouteRoute,
-  } as any)
 const AppWorkspaceSettingsOrganizationTeamRoute =
   AppWorkspaceSettingsOrganizationTeamRouteImport.update({
     id: "/team",
@@ -260,12 +252,6 @@ const AppWorkspaceSettingsOrganizationApiKeysRoute =
     id: "/api-keys",
     path: "/api-keys",
     getParentRoute: () => AppWorkspaceSettingsOrganizationRouteRoute,
-  } as any)
-const AppWorkspaceMainPlaygroundRichMarkdownRoute =
-  AppWorkspaceMainPlaygroundRichMarkdownRouteImport.update({
-    id: "/playground/rich-markdown",
-    path: "/playground/rich-markdown",
-    getParentRoute: () => AppWorkspaceMainRouteRoute,
   } as any)
 const AppWorkspaceSettingsOrganizationIntegrationRouteRoute =
   AppWorkspaceSettingsOrganizationIntegrationRouteRouteImport.update({
@@ -365,7 +351,6 @@ export interface FileRoutesByFullPath {
   "/app/settings/": typeof AppWorkspaceSettingsIndexRoute
   "/app/threads/archive": typeof AppWorkspaceMainThreadsArchiveRouteRouteWithChildren
   "/app/settings/organization/integration": typeof AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren
-  "/app/playground/rich-markdown": typeof AppWorkspaceMainPlaygroundRichMarkdownRoute
   "/app/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
   "/app/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
@@ -373,7 +358,6 @@ export interface FileRoutesByFullPath {
   "/app/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
   "/app/settings/organization/support-intelligence": typeof AppWorkspaceSettingsOrganizationSupportIntelligenceRoute
   "/app/settings/organization/team": typeof AppWorkspaceSettingsOrganizationTeamRoute
-  "/app/playground": typeof AppWorkspaceMainPlaygroundIndexRoute
   "/app/signal": typeof AppWorkspaceMainSignalIndexRoute
   "/app/threads/": typeof AppWorkspaceMainThreadsIndexRoute
   "/app/settings/organization/": typeof AppWorkspaceSettingsOrganizationIndexRoute
@@ -407,7 +391,6 @@ export interface FileRoutesByTo {
   "/updates": typeof PublicUpdatesIndexRoute
   "/app/onboarding": typeof AppOnboardingIndexRoute
   "/app/settings": typeof AppWorkspaceSettingsIndexRoute
-  "/app/playground/rich-markdown": typeof AppWorkspaceMainPlaygroundRichMarkdownRoute
   "/app/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
   "/app/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
@@ -415,7 +398,6 @@ export interface FileRoutesByTo {
   "/app/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
   "/app/settings/organization/support-intelligence": typeof AppWorkspaceSettingsOrganizationSupportIntelligenceRoute
   "/app/settings/organization/team": typeof AppWorkspaceSettingsOrganizationTeamRoute
-  "/app/playground": typeof AppWorkspaceMainPlaygroundIndexRoute
   "/app/signal": typeof AppWorkspaceMainSignalIndexRoute
   "/app/threads": typeof AppWorkspaceMainThreadsIndexRoute
   "/app/settings/organization": typeof AppWorkspaceSettingsOrganizationIndexRoute
@@ -460,7 +442,6 @@ export interface FileRoutesById {
   "/app/_workspace/settings/": typeof AppWorkspaceSettingsIndexRoute
   "/app/_workspace/_main/threads/archive": typeof AppWorkspaceMainThreadsArchiveRouteRouteWithChildren
   "/app/_workspace/settings/organization/integration": typeof AppWorkspaceSettingsOrganizationIntegrationRouteRouteWithChildren
-  "/app/_workspace/_main/playground/rich-markdown": typeof AppWorkspaceMainPlaygroundRichMarkdownRoute
   "/app/_workspace/settings/organization/api-keys": typeof AppWorkspaceSettingsOrganizationApiKeysRoute
   "/app/_workspace/settings/organization/billing": typeof AppWorkspaceSettingsOrganizationBillingRoute
   "/app/_workspace/settings/organization/documentation": typeof AppWorkspaceSettingsOrganizationDocumentationRoute
@@ -468,7 +449,6 @@ export interface FileRoutesById {
   "/app/_workspace/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
   "/app/_workspace/settings/organization/support-intelligence": typeof AppWorkspaceSettingsOrganizationSupportIntelligenceRoute
   "/app/_workspace/settings/organization/team": typeof AppWorkspaceSettingsOrganizationTeamRoute
-  "/app/_workspace/_main/playground/": typeof AppWorkspaceMainPlaygroundIndexRoute
   "/app/_workspace/_main/signal/": typeof AppWorkspaceMainSignalIndexRoute
   "/app/_workspace/_main/threads/": typeof AppWorkspaceMainThreadsIndexRoute
   "/app/_workspace/settings/organization/": typeof AppWorkspaceSettingsOrganizationIndexRoute
@@ -511,7 +491,6 @@ export interface FileRouteTypes {
     | "/app/settings/"
     | "/app/threads/archive"
     | "/app/settings/organization/integration"
-    | "/app/playground/rich-markdown"
     | "/app/settings/organization/api-keys"
     | "/app/settings/organization/billing"
     | "/app/settings/organization/documentation"
@@ -519,7 +498,6 @@ export interface FileRouteTypes {
     | "/app/settings/organization/labels"
     | "/app/settings/organization/support-intelligence"
     | "/app/settings/organization/team"
-    | "/app/playground"
     | "/app/signal"
     | "/app/threads/"
     | "/app/settings/organization/"
@@ -553,7 +531,6 @@ export interface FileRouteTypes {
     | "/updates"
     | "/app/onboarding"
     | "/app/settings"
-    | "/app/playground/rich-markdown"
     | "/app/settings/organization/api-keys"
     | "/app/settings/organization/billing"
     | "/app/settings/organization/documentation"
@@ -561,7 +538,6 @@ export interface FileRouteTypes {
     | "/app/settings/organization/labels"
     | "/app/settings/organization/support-intelligence"
     | "/app/settings/organization/team"
-    | "/app/playground"
     | "/app/signal"
     | "/app/threads"
     | "/app/settings/organization"
@@ -605,7 +581,6 @@ export interface FileRouteTypes {
     | "/app/_workspace/settings/"
     | "/app/_workspace/_main/threads/archive"
     | "/app/_workspace/settings/organization/integration"
-    | "/app/_workspace/_main/playground/rich-markdown"
     | "/app/_workspace/settings/organization/api-keys"
     | "/app/_workspace/settings/organization/billing"
     | "/app/_workspace/settings/organization/documentation"
@@ -613,7 +588,6 @@ export interface FileRouteTypes {
     | "/app/_workspace/settings/organization/labels"
     | "/app/_workspace/settings/organization/support-intelligence"
     | "/app/_workspace/settings/organization/team"
-    | "/app/_workspace/_main/playground/"
     | "/app/_workspace/_main/signal/"
     | "/app/_workspace/_main/threads/"
     | "/app/_workspace/settings/organization/"
@@ -847,13 +821,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppWorkspaceMainSignalIndexRouteImport
       parentRoute: typeof AppWorkspaceMainRouteRoute
     }
-    "/app/_workspace/_main/playground/": {
-      id: "/app/_workspace/_main/playground/"
-      path: "/playground"
-      fullPath: "/app/playground"
-      preLoaderRoute: typeof AppWorkspaceMainPlaygroundIndexRouteImport
-      parentRoute: typeof AppWorkspaceMainRouteRoute
-    }
     "/app/_workspace/settings/organization/team": {
       id: "/app/_workspace/settings/organization/team"
       path: "/team"
@@ -902,13 +869,6 @@ declare module "@tanstack/react-router" {
       fullPath: "/app/settings/organization/api-keys"
       preLoaderRoute: typeof AppWorkspaceSettingsOrganizationApiKeysRouteImport
       parentRoute: typeof AppWorkspaceSettingsOrganizationRouteRoute
-    }
-    "/app/_workspace/_main/playground/rich-markdown": {
-      id: "/app/_workspace/_main/playground/rich-markdown"
-      path: "/playground/rich-markdown"
-      fullPath: "/app/playground/rich-markdown"
-      preLoaderRoute: typeof AppWorkspaceMainPlaygroundRichMarkdownRouteImport
-      parentRoute: typeof AppWorkspaceMainRouteRoute
     }
     "/app/_workspace/settings/organization/integration": {
       id: "/app/_workspace/settings/organization/integration"
@@ -1055,8 +1015,6 @@ const AppWorkspaceMainThreadsRouteRouteWithChildren =
 interface AppWorkspaceMainRouteRouteChildren {
   AppWorkspaceMainThreadsRouteRoute: typeof AppWorkspaceMainThreadsRouteRouteWithChildren
   AppWorkspaceMainIndexRoute: typeof AppWorkspaceMainIndexRoute
-  AppWorkspaceMainPlaygroundRichMarkdownRoute: typeof AppWorkspaceMainPlaygroundRichMarkdownRoute
-  AppWorkspaceMainPlaygroundIndexRoute: typeof AppWorkspaceMainPlaygroundIndexRoute
   AppWorkspaceMainSignalIndexRoute: typeof AppWorkspaceMainSignalIndexRoute
 }
 
@@ -1064,9 +1022,6 @@ const AppWorkspaceMainRouteRouteChildren: AppWorkspaceMainRouteRouteChildren = {
   AppWorkspaceMainThreadsRouteRoute:
     AppWorkspaceMainThreadsRouteRouteWithChildren,
   AppWorkspaceMainIndexRoute: AppWorkspaceMainIndexRoute,
-  AppWorkspaceMainPlaygroundRichMarkdownRoute:
-    AppWorkspaceMainPlaygroundRichMarkdownRoute,
-  AppWorkspaceMainPlaygroundIndexRoute: AppWorkspaceMainPlaygroundIndexRoute,
   AppWorkspaceMainSignalIndexRoute: AppWorkspaceMainSignalIndexRoute,
 }
 

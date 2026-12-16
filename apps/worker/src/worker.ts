@@ -535,8 +535,6 @@ const initialize = async () => {
     });
 
     // Ensure Qdrant collections exist
-    // `messageIndex` is absent: nothing writes to `messages-v1` any more, and
-    // ensuring it would recreate the collection after it is dropped in Qdrant.
     const indexes = [threadIndex, documentationIndex, prIndex, issueIndex];
     const readiness = await Promise.all(
       indexes.map(async (index) => [index.name, await index.ensure()] as const)

@@ -1,7 +1,6 @@
 import { useLiveQuery } from "@live-state/sync/client";
 import { useForm, useStore } from "@tanstack/react-form";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { slackIntegrationSchema } from "@workspace/schemas/integration/slack";
+import { createFileRoute } from "@tanstack/react-router";
 import {
   organizationSettingsSchema,
   safeParseOrgSettings,
@@ -31,10 +30,8 @@ import { useAtomValue } from "jotai/react";
 import { useMemo } from "react";
 import { z } from "zod";
 
-import { ChannelPicker } from "~/components/channel-picker";
-import type { ChannelOption } from "~/components/channel-picker";
 import { activeOrganizationAtom } from "~/lib/atoms";
-import { fetchClient, mutate, query } from "~/lib/live-state";
+import { mutate, query } from "~/lib/live-state";
 import { uploadFile } from "~/lib/server-funcs/upload-file";
 import { seo } from "~/utils/seo";
 
@@ -110,28 +107,6 @@ const timezoneItems: BaseItem[] = Intl.supportedValuesOf("timeZone")
   .toSorted((a, b) => a.minutes - b.minutes || a.label.localeCompare(b.label))
   .map(({ value, label }) => ({ value, label }));
 
-const digestTimeItems: BaseItem[] = Array.from({ length: 48 }, (_, i) => {
-  const hour24 = Math.floor(i / 2);
-  const minute = i % 2 === 0 ? 0 : 30;
-  const value = `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-  const period = hour24 < 12 ? "AM" : "PM";
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  const label = `${hour12}:${String(minute).padStart(2, "0")} ${period}`;
-  return { value, label };
-});
-
-const digestFormSchema = z.object({
-  pendingReplyThresholdMinutes: z
-    .number()
-    .int()
-    .min(5, "Minimum is 5 minutes")
-    .max(1440, "Maximum is 1440 minutes"),
-  digestTime: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be a valid time"),
-  slackChannel: z.object({ id: z.string(), name: z.string() }).nullable(),
-});
-
 const orgProfileSchema = z.object({
   orgName: z.string(),
   orgTimezone: z.string(),
@@ -167,11 +142,6 @@ function RouteComponent() {
   return (
     <div className="p-4 flex flex-col gap-8 w-full">
       <OrgProfileForm
-        org={org}
-        currentOrg={currentOrg}
-        isUserOwner={isUserOwner}
-      />
-      <DigestSettingsForm
         org={org}
         currentOrg={currentOrg}
         isUserOwner={isUserOwner}
@@ -345,248 +315,6 @@ function OrgProfileForm({ org, currentOrg, isUserOwner }: OrgFormProps) {
                   </Combobox>
                 </FormControl>
                 <FormMessage />
-              </FormItem>
-            )}
-          </Field>
-        </CardContent>
-      </Card>
-      {isUserOwner && (
-        <div className="flex justify-end">
-          <Button disabled={!nonPersistentIsDirty} type="submit">
-            Save
-          </Button>
-        </div>
-      )}
-    </form>
-  );
-}
-
-function DigestSettingsForm({ org, currentOrg, isUserOwner }: OrgFormProps) {
-  const settings = useMemo(
-    () => safeParseOrgSettings(org?.settings),
-    [org?.settings]
-  );
-
-  const slackIntegration = useLiveQuery(
-    query.integration.first({ organizationId: currentOrg?.id, type: "slack" })
-  );
-  const hasSlack = !!slackIntegration?.enabled;
-
-  const slackIntegrationTeamId = useMemo(() => {
-    if (!slackIntegration?.configStr) {
-      return null;
-    }
-    try {
-      const parsed = slackIntegrationSchema.safeParse(
-        JSON.parse(slackIntegration.configStr)
-      );
-      if (!parsed.success) {
-        return null;
-      }
-      const id = parsed.data.teamId;
-      return id === null || id === undefined ? null : String(id);
-    } catch {
-      return null;
-    }
-  }, [slackIntegration?.configStr]);
-
-  const { Field, handleSubmit, store } = useForm({
-    defaultValues: {
-      pendingReplyThresholdMinutes:
-        settings.digest.pendingReplyThresholdMinutes,
-      digestTime: settings.digest.time,
-      slackChannel:
-        settings.digest.slackChannelId || settings.digest.slackChannelName
-          ? {
-              id: settings.digest.slackChannelId ?? "",
-              name: settings.digest.slackChannelName ?? "",
-            }
-          : null,
-    } as z.infer<typeof digestFormSchema>,
-    onSubmit: ({ value }) => {
-      if (!currentOrg?.id) return;
-
-      const parsed = digestFormSchema.parse(value);
-      const existingDigest = settings.digest;
-
-      let slackChannelId: string | null;
-      let slackChannelName: string | null;
-      if (parsed.slackChannel === null) {
-        slackChannelId = null;
-        slackChannelName = null;
-      } else {
-        const trimmedId = parsed.slackChannel.id.trim();
-        const trimmedName = parsed.slackChannel.name.trim();
-        slackChannelId =
-          trimmedId.length > 0
-            ? trimmedId
-            : (existingDigest.slackChannelId ?? null);
-        slackChannelName =
-          trimmedName.length > 0
-            ? trimmedName
-            : (existingDigest.slackChannelName ?? null);
-      }
-
-      const nextSettings = organizationSettingsSchema.parse({
-        ...settings,
-        digest: {
-          ...settings.digest,
-          pendingReplyThresholdMinutes: parsed.pendingReplyThresholdMinutes,
-          time: parsed.digestTime,
-          slackChannelId,
-          slackChannelName,
-        },
-      });
-
-      mutate.organization.updateSettings({
-        organizationId: currentOrg.id,
-        settings: nextSettings,
-      });
-    },
-    validators: {
-      onSubmit: digestFormSchema,
-    },
-  });
-
-  const nonPersistentIsDirty = useStore(store, (s) =>
-    Object.values(s.fieldMeta).some((field) => !field?.isDefaultValue)
-  );
-
-  return (
-    <form
-      className="flex flex-col gap-4 w-full"
-      onSubmit={(e) => {
-        e.preventDefault();
-        handleSubmit();
-      }}
-      autoComplete="off"
-    >
-      <h2 className="text-base">Digest</h2>
-      <Card className="bg-[#27272A]/30">
-        <CardContent>
-          <Field name="pendingReplyThresholdMinutes">
-            {(field) => (
-              <FormItem field={field} className="flex justify-between">
-                <FormLabel>Pending reply threshold (minutes)</FormLabel>
-                <div className="flex flex-col w-full max-w-3xs">
-                  <FormControl>
-                    <Input
-                      id={field.name}
-                      type="number"
-                      min={5}
-                      max={1440}
-                      value={field.state.value}
-                      onChange={(e) => field.setValue(Number(e.target.value))}
-                      autoComplete="off"
-                      className="w-full max-w-3xs"
-                      disabled={!isUserOwner}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </div>
-              </FormItem>
-            )}
-          </Field>
-          <Field name="digestTime">
-            {(field) => (
-              <FormItem field={field} className="flex justify-between">
-                <FormLabel>Daily digest time</FormLabel>
-                <div className="flex flex-col w-full max-w-3xs">
-                  <FormControl>
-                    <Combobox
-                      items={digestTimeItems}
-                      value={field.state.value}
-                      onValueChange={(value) => {
-                        if (value) {
-                          field.setValue(value);
-                        }
-                      }}
-                      disabled={!isUserOwner}
-                    >
-                      <ComboboxTrigger className="w-full max-w-3xs" />
-                      <ComboboxContent className="w-(--anchor-width)">
-                        <ComboboxList>
-                          {(item: BaseItem) => (
-                            <ComboboxItem key={item.value} value={item.value}>
-                              {item.label}
-                            </ComboboxItem>
-                          )}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
-                  </FormControl>
-                  <FormMessage />
-                </div>
-              </FormItem>
-            )}
-          </Field>
-          <Field name="slackChannel">
-            {(field) => (
-              <FormItem field={field} className="flex justify-between">
-                <FormLabel>Slack channel</FormLabel>
-                <div className="flex flex-col w-full max-w-3xs">
-                  <FormControl>
-                    {hasSlack ? (
-                      <ChannelPicker
-                        mode="single"
-                        className="w-full max-w-3xs"
-                        placeholder="Select a channel"
-                        disabled={!isUserOwner}
-                        queryKey={[
-                          "slack-channels",
-                          currentOrg?.id,
-                          slackIntegrationTeamId,
-                        ]}
-                        fetchChannels={async () => {
-                          if (!currentOrg?.id) {
-                            return [];
-                          }
-                          const result =
-                            await fetchClient.mutate.integration.fetchSlackChannels(
-                              {
-                                organizationId: currentOrg.id,
-                                ...(slackIntegrationTeamId === null ||
-                                slackIntegrationTeamId === undefined
-                                  ? {}
-                                  : { teamId: slackIntegrationTeamId }),
-                              }
-                            );
-                          return result.channels.map((c) => ({
-                            id: c.id,
-                            meta: { isPrivate: c.isPrivate },
-                            name: c.name,
-                          }));
-                        }}
-                        value={field.state.value as ChannelOption | null}
-                        onChange={(channel) =>
-                          field.setValue(
-                            channel
-                              ? { id: channel.id, name: channel.name }
-                              : null
-                          )
-                        }
-                      />
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          disabled
-                          placeholder="No Slack integration"
-                          className="w-full max-w-3xs"
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          render={
-                            <Link to="/app/settings/organization/integration/slack">
-                              Connect Slack
-                            </Link>
-                          }
-                        />
-                      </div>
-                    )}
-                  </FormControl>
-                  <FormMessage />
-                </div>
               </FormItem>
             )}
           </Field>

@@ -27,7 +27,6 @@ import {
 import { parse } from "@workspace/utils/md-tiptap";
 
 import { slackAuthorName } from "./lib/author-name";
-import { closeDigestWorker, initializeDigestWorker } from "./lib/digest-queue";
 import { installationStore } from "./lib/installation-store";
 import { fetchClient, store } from "./lib/live-state";
 import { formatSlackOutboundText } from "./lib/markdown-to-mrkdwn";
@@ -1016,9 +1015,6 @@ let closeThreadImportWorker = async (): Promise<void> => {};
   });
   closeThreadImportWorker = () => threadImportWorker.close();
 
-  // Initialize the digest delivery worker
-  initializeDigestWorker(getClientForTeam);
-
   setTimeout(async () => {
     // Watch un-replicated outbound messages/updates for Slack threads and
     // deliver them; the framework owns the round-trip of external message ids.
@@ -1038,7 +1034,6 @@ let closeThreadImportWorker = async (): Promise<void> => {};
 const shutdown = async () => {
   console.log("[Slack] Shutting down...");
   await closeThreadImportWorker();
-  await closeDigestWorker();
   try {
     await flushSharedLogger();
   } catch (error) {

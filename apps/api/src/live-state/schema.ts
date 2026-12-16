@@ -30,7 +30,6 @@ function timestamp(): ReturnType<typeof liveTimestamp> {
 
 const organization = object("organization", {
   createdAt: timestamp(),
-  customInstructions: string().nullable(),
   id: id(),
   logoUrl: string().nullable(),
   name: string(),
@@ -234,25 +233,6 @@ const onboarding = object("onboarding", {
   updatedAt: timestamp(),
 });
 
-const agentChat = object("agentChat", {
-  createdAt: timestamp(),
-  draft: string().nullable(),
-  draftStatus: string().default("none"),
-  id: id(),
-  organizationId: reference("organization.id"),
-  threadId: reference("thread.id"),
-  userId: reference("user.id"),
-});
-
-const agentChatMessage = object("agentChatMessage", {
-  agentChatId: reference("agentChat.id"),
-  content: string(),
-  createdAt: timestamp(),
-  id: id(),
-  role: string(),
-  toolCalls: string().nullable(),
-});
-
 const documentationSource = object("documentationSource", {
   baseUrl: string(),
   chunksIndexed: number().default(0),
@@ -319,7 +299,6 @@ const externalEntity = object("externalEntity", {
 });
 
 const organizationRelations = createRelations(organization, ({ many }) => ({
-  agentChats: many(agentChat, "organizationId"),
   authors: many(author, "organizationId"),
   autonomousActions: many(autonomousAction, "organizationId"),
   documentationSources: many(documentationSource, "organizationId"),
@@ -406,20 +385,6 @@ const autonomousActionRelations = createRelations(
 const onboardingRelations = createRelations(onboarding, ({ one }) => ({
   organization: one(organization, "organizationId"),
 }));
-
-const agentChatRelations = createRelations(agentChat, ({ one, many }) => ({
-  messages: many(agentChatMessage, "agentChatId"),
-  organization: one(organization, "organizationId"),
-  thread: one(thread, "threadId"),
-  user: one(user, "userId"),
-}));
-
-const agentChatMessageRelations = createRelations(
-  agentChatMessage,
-  ({ one }) => ({
-    agentChat: one(agentChat, "agentChatId"),
-  })
-);
 
 const documentationSourceRelations = createRelations(
   documentationSource,
@@ -605,8 +570,6 @@ export const schema = createSchema({
   pipelineJob,
   onboarding,
   documentationSource,
-  agentChat,
-  agentChatMessage,
   externalEntity,
   migration,
   connectionToken,
@@ -626,8 +589,6 @@ export const schema = createSchema({
   autonomousActionRelations,
   onboardingRelations,
   documentationSourceRelations,
-  agentChatRelations,
-  agentChatMessageRelations,
   externalEntityRelations,
   agentRunRelations,
   agentRunAttemptRelations,
