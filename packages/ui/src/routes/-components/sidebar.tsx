@@ -227,6 +227,19 @@ export const RootSidebar = () => {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      data-active={
+                        matches.at(-1)?.pathname ===
+                        "/blocks/composer-explorations"
+                      }
+                      asChild
+                    >
+                      <Link to="/blocks/composer-explorations">
+                        <span>Composer explorations</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                 </SidebarMenu>
               </SidebarGroupContent>
             </CollapsibleContent>

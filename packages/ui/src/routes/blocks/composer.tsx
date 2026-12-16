@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   Composer,
   ComposerAvatar,
+  ComposerBand,
   ComposerBody,
+  ComposerCard,
   ComposerChannelIcon,
   ComposerContactGroup,
   ComposerContactGroupLabel,
@@ -12,26 +14,22 @@ import {
   ComposerContactMenuTrigger,
   ComposerContactOption,
   ComposerContactOptions,
-  ComposerDestination,
   ComposerField,
   ComposerFieldInput,
   ComposerFooter,
-  ComposerHeader,
   ComposerInput,
-  ComposerLabel,
   ComposerQuote,
   ComposerQuoteHeader,
   ComposerQuoteText,
-  ComposerRecipient,
-  ComposerRecipientCaret,
-  ComposerRecipientDivider,
+  ComposerSentence,
+  ComposerSentencePart,
 } from "@workspace/ui/components/blocks/composer";
 import type { ComposerChannel } from "@workspace/ui/components/blocks/composer";
 import { Editor } from "@workspace/ui/components/blocks/tiptap";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { parse } from "@workspace/utils/md-tiptap";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
@@ -45,22 +43,21 @@ import type { ComponentMeta } from "../-components/doc-kit";
 
 export const meta: ComponentMeta = {
   description:
-    "One draft and where it goes: a To row (person · channel), a rich-text editor, and the moves underneath. The recipient pill can open a contact menu to change who and where together. The block draws state; the caller owns it.",
+    "One draft and where it goes. The frame takes the color of the platform it goes to, and its band says where in a sentence (“Reply to Lena in the thread · #acme-support”); the words you can change open the contact menu. The block draws state; the caller owns it.",
   import:
-    'import { Composer, ComposerHeader, ComposerRecipient, ComposerBody, ComposerInput, ComposerFooter } from "@workspace/ui/components/blocks/composer";',
+    'import { Composer, ComposerBand, ComposerSentence, ComposerSentencePart, ComposerCard, ComposerBody, ComposerInput, ComposerFooter } from "@workspace/ui/components/blocks/composer";',
   name: "Composer",
   status: "beta",
   whenNotToUse: [
     "Use EditorInput alone when the destination is fixed and obvious, like the reply box at the bottom of a thread.",
     "Don't put recipient data or send logic in the block. Keep it in the feature and compose the parts.",
-    "Don't add props to the root to toggle regions. Leave a part out instead (no ComposerHeader means no To row).",
     "Several drafts at once (one per person): the parent switches between them and renders one Composer for the draft in front.",
   ],
   whenToUse: [
-    "A draft whose destination is a choice: reply in the thread, DM, email, or comment on a PR or issue.",
+    "A draft whose destination is a choice: reply in the thread, post in the channel, DM, email, or comment on a PR or issue.",
     "Anywhere the Agent hands over a draft for review before it goes out.",
   ],
-  related: ["Editor", "Menu", "Avatar", "Button"],
+  related: ["Editor", "Menu", "Tooltip", "Button", "Surface Frame"],
 };
 
 export const Route = createFileRoute(
@@ -180,84 +177,25 @@ const DRAFT =
   "Thanks for the patience. The fix for the duplicate invoices shipped this morning, and your March invoices have been re-issued.";
 
 // ---------------------------------------------------------------------------
-// Demos
+// Sentence: the band's words, each opening the contact menu
 // ---------------------------------------------------------------------------
 
-function SingleRecipientDemo() {
-  const priya = contact("priya:thread");
-  return (
-    <Composer className="w-full max-w-xl">
-      <ComposerHeader>
-        <ComposerLabel>To</ComposerLabel>
-        <ComposerRecipient>
-          <ComposerAvatar name={priya.person} />
-          {priya.person}
-          <ComposerRecipientDivider />
-          <ComposerDestination>
-            <ComposerChannelIcon channel={priya.channel} />
-            <span>{priya.short}</span>
-          </ComposerDestination>
-          <ComposerRecipientCaret />
-        </ComposerRecipient>
-      </ComposerHeader>
-      <ComposerBody>
-        <Editor initialValue={parse(DRAFT)}>
-          <ComposerInput placeholder="Write a reply…" />
-        </Editor>
-      </ComposerBody>
-      <ComposerFooter>
-        <Button size="sm" variant="primary">
-          Send
-        </Button>
-      </ComposerFooter>
-    </Composer>
-  );
-}
-
-const SINGLE_CODE = `<Composer>
-  <ComposerHeader>
-    <ComposerLabel>To</ComposerLabel>
-    <ComposerRecipient>
-      <ComposerAvatar name={priya.person} />
-      {priya.person}
-      <ComposerRecipientDivider />
-      <ComposerDestination>
-        <ComposerChannelIcon channel={priya.channel} />
-        <span>{priya.short}</span>
-      </ComposerDestination>
-      <ComposerRecipientCaret />
-    </ComposerRecipient>
-  </ComposerHeader>
-  <ComposerBody>
-    <Editor initialValue={parse(DRAFT)}>
-      <ComposerInput placeholder="Write a reply…" />
-    </Editor>
-  </ComposerBody>
-  <ComposerFooter>
-    <Button size="sm" variant="primary">Send</Button>
-  </ComposerFooter>
-</Composer>`;
-
-/** A pill that opens the contact menu. */
-function RecipientMenu({
+function SentencePartMenu({
   value,
   onChange,
+  hint,
+  children,
 }: {
   value: Contact;
   onChange: (c: Contact) => void;
+  hint: string;
+  children: ReactNode;
 }) {
   return (
     <ComposerContactMenu>
-      <ComposerContactMenuTrigger render={<ComposerRecipient />}>
-        <ComposerAvatar name={value.person} />
-        {value.person}
-        <ComposerRecipientDivider />
-        <ComposerDestination>
-          <ComposerChannelIcon channel={value.channel} />
-          <span>{value.short}</span>
-        </ComposerDestination>
-        <ComposerRecipientCaret />
-      </ComposerContactMenuTrigger>
+      <ComposerSentencePart hint={hint} render={<ComposerContactMenuTrigger />}>
+        {children}
+      </ComposerSentencePart>
       <ComposerContactMenuContent>
         <ComposerContactOptions
           value={value.id}
@@ -284,324 +222,52 @@ function RecipientMenu({
   );
 }
 
-const MENU_CODE = `<ComposerContactMenu>
-  <ComposerContactMenuTrigger render={<ComposerRecipient />}>
-    <ComposerAvatar name={value.person} />
-    {value.person}
-    <ComposerRecipientDivider />
-    <ComposerDestination>
-      <ComposerChannelIcon channel={value.channel} />
-      <span>{value.short}</span>
-    </ComposerDestination>
-    <ComposerRecipientCaret />
-  </ComposerContactMenuTrigger>
-  <ComposerContactMenuContent>
-    <ComposerContactOptions value={value.id} onValueChange={pick}>
-      {groups.map((g, gi) => (
-        <ComposerContactGroup key={g.person}>
-          {gi > 0 && <ComposerContactMenuSeparator />}
-          <ComposerContactGroupLabel>
-            <ComposerAvatar name={g.person} />
-            {g.person}
-          </ComposerContactGroupLabel>
-          {g.contacts.map((c) => (
-            <ComposerContactOption key={c.id} value={c.id}>
-              <ComposerChannelIcon channel={c.channel} />
-              <span>{c.detail}</span>
-            </ComposerContactOption>
-          ))}
-        </ComposerContactGroup>
-      ))}
-    </ComposerContactOptions>
-  </ComposerContactMenuContent>
-</ComposerContactMenu>`;
-
-function ContactMenuDemo() {
-  const [value, setValue] = useState(() => contact("priya:thread"));
-  return <RecipientMenu value={value} onChange={setValue} />;
-}
-
-function NoDraftDemo() {
-  const maya = contact("maya:eng-377");
+/** Where a mock contact goes, as the band's sentence. */
+function ChromeSentence({
+  value,
+  onChange,
+}: {
+  value: Contact;
+  onChange: (c: Contact) => void;
+}) {
+  const part = (hint: string, text: string) => (
+    <SentencePartMenu value={value} onChange={onChange} hint={hint}>
+      {text}
+    </SentencePartMenu>
+  );
+  const who = part("Change who it goes to", value.person.split(" ")[0] ?? "");
+  const where = (text: string) => part("Change where it goes", text);
+  if (value.channel === "email") {
+    return (
+      <>
+        Email {who} at {where(value.detail.replace("New email to ", ""))}
+      </>
+    );
+  }
+  if (value.id.endsWith(":channel")) {
+    return <>Post in {where(value.short)}</>;
+  }
+  if (value.id.endsWith(":dm")) {
+    return <>Message {who} directly</>;
+  }
+  if (value.channel === "github" || value.channel === "linear") {
+    return (
+      <>
+        Comment on {where(value.short)} for {who}
+      </>
+    );
+  }
+  const place = value.detail.match(/#[a-z-]+(?= on| ?$)/)?.[0];
   return (
-    <Composer className="w-full max-w-xl">
-      <ComposerHeader>
-        <ComposerLabel>To</ComposerLabel>
-        <ComposerRecipient>
-          <ComposerAvatar name={maya.person} />
-          {maya.person}
-          <ComposerRecipientDivider />
-          <ComposerDestination>
-            <ComposerChannelIcon channel={maya.channel} />
-            <span>{maya.short}</span>
-          </ComposerDestination>
-          <ComposerRecipientCaret />
-        </ComposerRecipient>
-      </ComposerHeader>
-      <ComposerBody>
-        <Editor>
-          <ComposerInput placeholder="The Agent couldn't tell what's blocking ENG-377. Write your nudge…" />
-        </Editor>
-      </ComposerBody>
-      <ComposerFooter>
-        <Button size="sm" variant="secondary">
-          Hand back to Agent
-        </Button>
-        <Button size="sm" variant="primary">
-          Nudge Maya
-        </Button>
-      </ComposerFooter>
-    </Composer>
+    <>
+      Reply to {who} in {where("the thread")}
+      {place && <> · {where(place)}</>}
+    </>
   );
 }
 
-const NO_DRAFT_CODE = `<Composer>
-  <ComposerHeader>
-    <ComposerLabel>To</ComposerLabel>
-    <ComposerRecipient>
-      <ComposerAvatar name={maya.person} />
-      {maya.person}
-      <ComposerRecipientDivider />
-      <ComposerDestination>
-        <ComposerChannelIcon channel={maya.channel} />
-        <span>{maya.short}</span>
-      </ComposerDestination>
-      <ComposerRecipientCaret />
-    </ComposerRecipient>
-  </ComposerHeader>
-  <ComposerBody>
-    <Editor>
-      <ComposerInput placeholder="The Agent couldn't tell what's blocking ENG-377. Write your nudge…" />
-    </Editor>
-  </ComposerBody>
-  <ComposerFooter>
-    <Button size="sm" variant="secondary">Hand back to Agent</Button>
-    <Button size="sm" variant="primary">Nudge Maya</Button>
-  </ComposerFooter>
-</Composer>`;
-
-function BareDemo() {
+function Quote() {
   return (
-    <Composer className="w-full max-w-xl">
-      <ComposerBody>
-        <Editor>
-          <ComposerInput placeholder="Write an internal note…" />
-        </Editor>
-      </ComposerBody>
-      <ComposerFooter>
-        <Button size="sm" variant="primary">
-          Add note
-        </Button>
-      </ComposerFooter>
-    </Composer>
-  );
-}
-
-const BARE_CODE = `<Composer>
-  <ComposerBody>
-    <Editor>
-      <ComposerInput placeholder="Write an internal note…" />
-    </Editor>
-  </ComposerBody>
-  <ComposerFooter>
-    <Button size="sm" variant="primary">Add note</Button>
-  </ComposerFooter>
-</Composer>`;
-
-/** One pill, for the states grid. */
-function Pill({ c }: { c: Contact }) {
-  return (
-    <ComposerRecipient>
-      <ComposerAvatar name={c.person} />
-      {c.person}
-      <ComposerRecipientDivider />
-      <ComposerDestination>
-        <ComposerChannelIcon channel={c.channel} />
-        <span>{c.short}</span>
-      </ComposerDestination>
-      <ComposerRecipientCaret />
-    </ComposerRecipient>
-  );
-}
-
-function StateRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="w-24 shrink-0 text-foreground-tertiary text-xs">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-/** A new email: the Agent drafted the subject too. */
-function NewEmailDemo() {
-  const lena = contact("lena:email");
-  return (
-    <Composer className="w-full max-w-xl">
-      <ComposerHeader>
-        <ComposerLabel>To</ComposerLabel>
-        <ComposerRecipient>
-          <ComposerAvatar name={lena.person} />
-          {lena.person}
-          <ComposerRecipientDivider />
-          <ComposerDestination>
-            <ComposerChannelIcon channel={lena.channel} />
-            <span>lena@acme.com</span>
-          </ComposerDestination>
-          <ComposerRecipientCaret />
-        </ComposerRecipient>
-      </ComposerHeader>
-      <ComposerField>
-        <ComposerLabel>Subject</ComposerLabel>
-        <ComposerFieldInput
-          aria-label="Subject"
-          defaultValue="Your CSV exports are fixed"
-          placeholder="Add a subject"
-        />
-      </ComposerField>
-      <ComposerBody>
-        <Editor initialValue={parse(`Hi Lena,\n\n${DRAFT}`)}>
-          <ComposerInput />
-        </Editor>
-      </ComposerBody>
-      <ComposerFooter>
-        <Button size="sm" variant="primary">
-          Send email
-        </Button>
-      </ComposerFooter>
-    </Composer>
-  );
-}
-
-const NEW_EMAIL_CODE = `<Composer>
-  <ComposerHeader>
-    <ComposerLabel>To</ComposerLabel>
-    <ComposerRecipient>…lena@acme.com</ComposerRecipient>
-  </ComposerHeader>
-  <ComposerField>
-    <ComposerLabel>Subject</ComposerLabel>
-    <ComposerFieldInput
-      aria-label="Subject"
-      defaultValue="Your CSV exports are fixed"
-      placeholder="Add a subject"
-    />
-  </ComposerField>
-  <ComposerBody>
-    <Editor initialValue={draft}>
-      <ComposerInput />
-    </Editor>
-  </ComposerBody>
-  <ComposerFooter>
-    <Button size="sm" variant="primary">Send email</Button>
-  </ComposerFooter>
-</Composer>`;
-
-/** Replying in an email thread: the subject is the thread's. */
-function EmailReplyDemo() {
-  const sam = {
-    channel: "email" as const,
-    person: "Sam Patel",
-    short: "#1838 on email",
-  };
-  return (
-    <Composer className="w-full max-w-xl">
-      <ComposerHeader>
-        <ComposerLabel>To</ComposerLabel>
-        <ComposerRecipient>
-          <ComposerAvatar name={sam.person} />
-          {sam.person}
-          <ComposerRecipientDivider />
-          <ComposerDestination>
-            <ComposerChannelIcon channel={sam.channel} />
-            <span>{sam.short}</span>
-          </ComposerDestination>
-          <ComposerRecipientCaret />
-        </ComposerRecipient>
-      </ComposerHeader>
-      <ComposerField>
-        <ComposerLabel>Subject</ComposerLabel>
-        <span className="truncate text-foreground-secondary">
-          Re: CSV export times out on large workspaces
-        </span>
-      </ComposerField>
-      <ComposerBody>
-        <Editor initialValue={parse(`Hi Sam,\n\n${DRAFT}`)}>
-          <ComposerInput />
-        </Editor>
-      </ComposerBody>
-      <ComposerFooter>
-        <Button size="sm" variant="primary">
-          Send
-        </Button>
-      </ComposerFooter>
-    </Composer>
-  );
-}
-
-const EMAIL_REPLY_CODE = `<ComposerField>
-  <ComposerLabel>Subject</ComposerLabel>
-  <span className="truncate text-foreground-secondary">
-    Re: CSV export times out on large workspaces
-  </span>
-</ComposerField>`;
-
-/**
- * Slack: a thread reply quotes the message it answers and can also go to
- * the channel; a channel post has neither. Switch with the pill's menu.
- */
-function SlackDemo() {
-  const [value, setValue] = useState(() => contact("lena:thread"));
-  const inThread = value.id === "lena:thread";
-  return (
-    <Composer className="w-full max-w-xl">
-      <ComposerHeader>
-        <ComposerLabel>To</ComposerLabel>
-        <RecipientMenu value={value} onChange={setValue} />
-      </ComposerHeader>
-      {inThread && (
-        <ComposerQuote>
-          <ComposerQuoteHeader>
-            <ComposerAvatar name="Lena Ortiz" />
-            Lena Ortiz
-            <time>Mon 9:42 AM</time>
-          </ComposerQuoteHeader>
-          <ComposerQuoteText>
-            CSV exports over 10k rows time out after 30s and the download stalls
-            at 99%. This blocks our month-end reporting. Any update?
-          </ComposerQuoteText>
-        </ComposerQuote>
-      )}
-      <ComposerBody>
-        <Editor key={value.id} initialValue={parse(`Hi Lena,\n\n${DRAFT}`)}>
-          <ComposerInput />
-        </Editor>
-      </ComposerBody>
-      <ComposerFooter>
-        {inThread && (
-          <label
-            htmlFor="also-send"
-            className="mr-auto flex items-center gap-1.5 pl-1 text-foreground-secondary text-xs"
-          >
-            <Checkbox id="also-send" />
-            Also send to #acme-support
-          </label>
-        )}
-        <Button size="sm" variant="primary">
-          {inThread ? "Reply in thread" : "Post"}
-        </Button>
-      </ComposerFooter>
-    </Composer>
-  );
-}
-
-const SLACK_CODE = `<Composer>
-  <ComposerHeader>
-    <ComposerLabel>To</ComposerLabel>
-    <RecipientMenu value={value} onChange={setValue} />
-  </ComposerHeader>
-  {inThread && (
     <ComposerQuote>
       <ComposerQuoteHeader>
         <ComposerAvatar name="Lena Ortiz" />
@@ -609,22 +275,318 @@ const SLACK_CODE = `<Composer>
         <time>Mon 9:42 AM</time>
       </ComposerQuoteHeader>
       <ComposerQuoteText>
-        CSV exports over 10k rows time out after 30s and the download
-        stalls at 99%. This blocks our month-end reporting. Any update?
+        CSV exports over 10k rows time out after 30s and the download stalls at
+        99%. This blocks our month-end reporting. Any update?
       </ComposerQuoteText>
     </ComposerQuote>
+  );
+}
+
+/** A Composer for one mock contact, with its sentence and menu. */
+function ContactComposer({
+  initial,
+  children,
+  send,
+}: {
+  initial: string;
+  children?: (value: Contact) => ReactNode;
+  send: (value: Contact) => string;
+}) {
+  const [value, setValue] = useState(() => contact(initial));
+  return (
+    <Composer channel={value.channel} className="w-full max-w-xl">
+      <ComposerBand>
+        <ComposerChannelIcon channel={value.channel} />
+        <ComposerSentence>
+          <ChromeSentence value={value} onChange={setValue} />
+        </ComposerSentence>
+      </ComposerBand>
+      <ComposerCard>
+        {children?.(value)}
+        <ComposerBody>
+          <Editor key={value.id} initialValue={parse(DRAFT)}>
+            <ComposerInput />
+          </Editor>
+        </ComposerBody>
+        <ComposerFooter>
+          <Button size="sm" variant="primary">
+            {send(value)}
+          </Button>
+        </ComposerFooter>
+      </ComposerCard>
+    </Composer>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Demos
+// ---------------------------------------------------------------------------
+
+function OverviewDemo() {
+  return (
+    <ContactComposer
+      initial="lena:thread"
+      send={(v) => (v.id === "lena:thread" ? "Reply in thread" : "Send")}
+    >
+      {(v) => (
+        <>
+          {v.channel === "email" && (
+            <ComposerField className="border-b pb-2.5">
+              <ComposerFieldInput
+                aria-label="Subject"
+                defaultValue="Your CSV exports are fixed"
+                className="font-medium"
+              />
+            </ComposerField>
+          )}
+          {v.id === "lena:thread" && <Quote />}
+        </>
+      )}
+    </ContactComposer>
+  );
+}
+
+const OVERVIEW_CODE = `<Composer channel="slack">
+  <ComposerBand>
+    <ComposerChannelIcon channel="slack" />
+    <ComposerSentence>
+      Reply to{" "}
+      <ComposerContactMenu>
+        <ComposerSentencePart
+          hint="Change who it goes to"
+          render={<ComposerContactMenuTrigger />}
+        >
+          Lena
+        </ComposerSentencePart>
+        <ComposerContactMenuContent>…</ComposerContactMenuContent>
+      </ComposerContactMenu>{" "}
+      in <ComposerSentencePart hint="Change where it goes">the thread</ComposerSentencePart>
+      {" · "}
+      <ComposerSentencePart hint="Change where it goes">#acme-support</ComposerSentencePart>
+    </ComposerSentence>
+  </ComposerBand>
+  <ComposerCard>
+    <ComposerQuote>…</ComposerQuote>
+    <ComposerBody>
+      <Editor initialValue={draft}>
+        <ComposerInput />
+      </Editor>
+    </ComposerBody>
+    <ComposerFooter>
+      {/* Primary buttons take the platform color from the Composer. */}
+      <Button size="sm" variant="primary">Reply in thread</Button>
+    </ComposerFooter>
+  </ComposerCard>
+</Composer>`;
+
+/** A static composer: just the frame, band and a short draft. */
+function Mini({
+  channel,
+  children,
+  send,
+}: {
+  channel: ComposerChannel;
+  children: ReactNode;
+  send: string;
+}) {
+  return (
+    <Composer channel={channel} className="w-full">
+      <ComposerBand>
+        <ComposerChannelIcon channel={channel} />
+        <ComposerSentence>{children}</ComposerSentence>
+      </ComposerBand>
+      <ComposerCard>
+        <ComposerBody>
+          <Editor initialValue={parse("Thanks, the fix shipped this morning.")}>
+            <ComposerInput className="min-h-12" />
+          </Editor>
+        </ComposerBody>
+        <ComposerFooter>
+          <Button size="sm" variant="primary">
+            {send}
+          </Button>
+        </ComposerFooter>
+      </ComposerCard>
+    </Composer>
+  );
+}
+
+function PlatformsDemo() {
+  const part = (hint: string, text: string) => (
+    <ComposerSentencePart hint={hint}>{text}</ComposerSentencePart>
+  );
+  const who = (name: string) => part("Change who it goes to", name);
+  const where = (text: string) => part("Change where it goes", text);
+  return (
+    <div className="grid w-full gap-4 sm:grid-cols-2">
+      <Mini channel="slack" send="Reply in thread">
+        Reply to {who("Lena")} in {where("the thread")} ·{" "}
+        {where("#acme-support")}
+      </Mini>
+      <Mini channel="discord" send="Reply in thread">
+        Reply to {who("Ivy")} in {where("the thread")} · {where("#help")}
+      </Mini>
+      <Mini channel="email" send="Send email">
+        Email {who("Priya")} at {where("priya@lumenhealth.com")}
+      </Mini>
+      <Mini channel="github" send="Comment">
+        Comment on {where("PR #874")} for {who("Ana")}
+      </Mini>
+      <Mini channel="linear" send="Comment">
+        Comment on {where("ENG-377")} for {who("Maya")}
+      </Mini>
+      <Mini channel="slack" send="Send">
+        Message {who("Maya")} directly
+      </Mini>
+    </div>
+  );
+}
+
+const PLATFORMS_CODE = `<Composer channel="github">
+  <ComposerBand>
+    <ComposerChannelIcon channel="github" />
+    <ComposerSentence>
+      Comment on <ComposerSentencePart hint="Change where it goes">PR #874</ComposerSentencePart>{" "}
+      for <ComposerSentencePart hint="Change who it goes to">Ana</ComposerSentencePart>
+    </ComposerSentence>
+  </ComposerBand>
+  <ComposerCard>…</ComposerCard>
+</Composer>`;
+
+function NewEmailDemo() {
+  return (
+    <ContactComposer initial="lena:email" send={() => "Send email"}>
+      {() => (
+        <ComposerField className="border-b pb-2.5">
+          <ComposerFieldInput
+            aria-label="Subject"
+            defaultValue="Your CSV exports are fixed"
+            className="font-medium"
+          />
+        </ComposerField>
+      )}
+    </ContactComposer>
+  );
+}
+
+const NEW_EMAIL_CODE = `<Composer channel="email">
+  <ComposerBand>…Email Lena at lena@acme.com</ComposerBand>
+  <ComposerCard>
+    <ComposerField className="border-b pb-2.5">
+      <ComposerFieldInput
+        aria-label="Subject"
+        defaultValue="Your CSV exports are fixed"
+        className="font-medium"
+      />
+    </ComposerField>
+    <ComposerBody>…</ComposerBody>
+    <ComposerFooter>
+      <Button size="sm" variant="primary">Send email</Button>
+    </ComposerFooter>
+  </ComposerCard>
+</Composer>`;
+
+function EmailReplyDemo() {
+  return (
+    <Composer channel="email" className="w-full max-w-xl">
+      <ComposerBand>
+        <ComposerChannelIcon channel="email" />
+        <ComposerSentence>
+          Reply to{" "}
+          <ComposerSentencePart hint="Change who it goes to">
+            Priya
+          </ComposerSentencePart>{" "}
+          in{" "}
+          <ComposerSentencePart hint="Change where it goes">
+            the email thread
+          </ComposerSentencePart>
+        </ComposerSentence>
+      </ComposerBand>
+      <ComposerCard>
+        <ComposerField className="border-b pb-2.5">
+          <span className="truncate text-foreground-secondary">
+            Re: Duplicate invoices for March
+          </span>
+        </ComposerField>
+        <ComposerBody>
+          <Editor initialValue={parse(DRAFT)}>
+            <ComposerInput />
+          </Editor>
+        </ComposerBody>
+        <ComposerFooter>
+          <Button size="sm" variant="primary">
+            Send reply
+          </Button>
+        </ComposerFooter>
+      </ComposerCard>
+    </Composer>
+  );
+}
+
+const EMAIL_REPLY_CODE = `<ComposerField className="border-b pb-2.5">
+  <span className="truncate text-foreground-secondary">
+    Re: Duplicate invoices for March
+  </span>
+</ComposerField>`;
+
+function SlackDemo() {
+  const id = useId();
+  return <SlackThreadOrChannel id={id} />;
+}
+
+function SlackThreadOrChannel({ id }: { id: string }) {
+  const [value, setValue] = useState(() => contact("lena:thread"));
+  const inThread = value.id === "lena:thread";
+  return (
+    <Composer channel={value.channel} className="w-full max-w-xl">
+      <ComposerBand>
+        <ComposerChannelIcon channel={value.channel} />
+        <ComposerSentence>
+          <ChromeSentence value={value} onChange={setValue} />
+        </ComposerSentence>
+      </ComposerBand>
+      <ComposerCard>
+        {inThread && <Quote />}
+        <ComposerBody>
+          <Editor key={value.id} initialValue={parse(`Hi Lena,\n\n${DRAFT}`)}>
+            <ComposerInput />
+          </Editor>
+        </ComposerBody>
+        <ComposerFooter>
+          {inThread && (
+            <label
+              htmlFor={id}
+              className="mr-auto flex items-center gap-1.5 pl-1 text-foreground-secondary text-xs"
+            >
+              <Checkbox id={id} />
+              Also send to #acme-support
+            </label>
+          )}
+          <Button size="sm" variant="primary">
+            {inThread ? "Reply in thread" : "Post"}
+          </Button>
+        </ComposerFooter>
+      </ComposerCard>
+    </Composer>
+  );
+}
+
+const SLACK_CODE = `<ComposerCard>
+  {inThread && (
+    <ComposerQuote>
+      <ComposerQuoteHeader>
+        <ComposerAvatar name="Lena Ortiz" />
+        Lena Ortiz
+        <time>Mon 9:42 AM</time>
+      </ComposerQuoteHeader>
+      <ComposerQuoteText>CSV exports over 10k rows time out…</ComposerQuoteText>
+    </ComposerQuote>
   )}
-  <ComposerBody>
-    <Editor key={value.id} initialValue={draft}>
-      <ComposerInput />
-    </Editor>
-  </ComposerBody>
+  <ComposerBody>…</ComposerBody>
   <ComposerFooter>
     {inThread && (
-      <label
-            htmlFor="also-send"
-            className="mr-auto flex items-center gap-1.5 pl-1 text-foreground-secondary text-xs">
-        <Checkbox id="also-send" />
+      <label htmlFor={id} className="mr-auto flex items-center gap-1.5 pl-1 text-foreground-secondary text-xs">
+        <Checkbox id={id} />
         Also send to #acme-support
       </label>
     )}
@@ -632,37 +594,74 @@ const SLACK_CODE = `<Composer>
       {inThread ? "Reply in thread" : "Post"}
     </Button>
   </ComposerFooter>
-</Composer>`;
+</ComposerCard>`;
+
+function NoDraftDemo() {
+  return (
+    <Composer channel="slack" className="w-full max-w-xl">
+      <ComposerBand>
+        <ComposerChannelIcon channel="slack" />
+        <ComposerSentence>
+          Message{" "}
+          <ComposerSentencePart hint="Change who it goes to">
+            Maya
+          </ComposerSentencePart>{" "}
+          directly
+        </ComposerSentence>
+      </ComposerBand>
+      <ComposerCard>
+        <ComposerBody>
+          <Editor>
+            <ComposerInput placeholder="The Agent couldn't tell what's blocking ENG-377. Write your nudge…" />
+          </Editor>
+        </ComposerBody>
+        <ComposerFooter>
+          <Button size="sm" variant="secondary">
+            Hand back to Agent
+          </Button>
+          <Button size="sm" variant="primary">
+            Nudge Maya
+          </Button>
+        </ComposerFooter>
+      </ComposerCard>
+    </Composer>
+  );
+}
+
+const NO_DRAFT_CODE = `<ComposerBody>
+  <Editor>
+    <ComposerInput placeholder="The Agent couldn't tell what's blocking ENG-377. Write your nudge…" />
+  </Editor>
+</ComposerBody>`;
 
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
 function RouteComponent() {
-  const lena = contact("lena:thread");
   return (
     <DocPage meta={meta}>
       <DocSection
-        title="One recipient"
-        description="Replying in the customer's thread. The pill says who and where; the Agent's draft is ready to edit. Mod-Enter in the editor calls the Editor's onSubmit."
+        title="Overview"
+        description="The frame is the platform's color, toned to one strength across platforms, and primary buttons inside take it. The band says where in a sentence. The words you can change look like the rest until hovered, then a tooltip says what they change; here they open the contact menu. Pick Lena's email to see the color and subject follow."
       >
-        <Demo code={SINGLE_CODE}>
-          <SingleRecipientDemo />
+        <Demo code={OVERVIEW_CODE}>
+          <OverviewDemo />
         </Demo>
       </DocSection>
 
       <DocSection
-        title="Contact menu"
-        description="Who and where are picked together: every contact of every person in the loop, grouped by person, the current one first. The trigger renders a ComposerRecipient through Base UI's render prop."
+        title="Platforms"
+        description="The sentence leaves the platform's name to the color and icon, and leads with the verb, because that's what changes between destinations: reply, post, email, comment, message."
       >
-        <Demo code={MENU_CODE}>
-          <ContactMenuDemo />
+        <Demo code={PLATFORMS_CODE}>
+          <PlatformsDemo />
         </Demo>
       </DocSection>
 
       <DocSection
         title="Email"
-        description="A new email needs a subject: the Agent drafts it, ComposerField holds it, and it stays editable. A reply in an email thread keeps the thread's subject, shown read-only."
+        description="A new email needs a subject: the Agent drafts it, a ComposerField at the top of the card holds it, and it stays editable. A reply in an email thread keeps the thread's subject, read-only."
       >
         <Demo code={NEW_EMAIL_CODE}>
           <NewEmailDemo />
@@ -674,7 +673,7 @@ function RouteComponent() {
 
       <DocSection
         title="Slack: thread or channel"
-        description="The pill says where it lands: “Thread in #acme-support” or “#acme-support”. A thread reply quotes the message it answers, and like Slack it can also go to the channel. Switch between the two from the pill's menu."
+        description="A thread reply quotes the message it answers and offers Slack's “Also send to #channel”. Pick “Post in #acme-support” from the menu: the quote and checkbox go, and the button says Post."
       >
         <Demo code={SLACK_CODE}>
           <SlackDemo />
@@ -690,82 +689,26 @@ function RouteComponent() {
         </Demo>
       </DocSection>
 
-      <DocSection
-        title="Without a To row"
-        description="Leave out ComposerHeader when the destination isn't a choice."
-      >
-        <Demo code={BARE_CODE}>
-          <BareDemo />
-        </Demo>
-      </DocSection>
-
-      <DocSection
-        title="Recipient states"
-        description="A button by default, so it can open the contact menu. Render a span for a pill that can't be changed."
-      >
-        <Demo
-          className="flex-col items-start gap-3"
-          code={`<ComposerRecipient>…</ComposerRecipient>
-<ComposerRecipient render={<span />}>…</ComposerRecipient>`}
-        >
-          <StateRow label="Button">
-            <Pill c={lena} />
-          </StateRow>
-          <StateRow label="Read-only">
-            <ComposerRecipient render={<span />}>
-              <ComposerAvatar name={lena.person} />
-              {lena.person}
-              <ComposerRecipientDivider />
-              <ComposerDestination>
-                <ComposerChannelIcon channel={lena.channel} />
-                <span>{lena.short}</span>
-              </ComposerDestination>
-            </ComposerRecipient>
-          </StateRow>
-        </Demo>
-      </DocSection>
-
-      <DocSection
-        title="Destinations"
-        description="A channel icon and a short place. Long places truncate."
-      >
-        <Demo
-          className="flex-col items-start gap-3"
-          code={`<ComposerDestination>
-  <ComposerChannelIcon channel="slack" />
-  <span>#1851 on Slack</span>
-</ComposerDestination>`}
-        >
-          {(
-            [
-              ["slack", "#1851 on Slack"],
-              ["discord", "#1841 on Discord"],
-              ["email", "Email"],
-              ["github", "PR #874"],
-              ["linear", "ENG-377"],
-            ] as const
-          ).map(([channel, place]) => (
-            <StateRow key={channel} label={channel}>
-              <ComposerDestination className="text-xs">
-                <ComposerChannelIcon channel={channel} />
-                <span>{place}</span>
-              </ComposerDestination>
-            </StateRow>
-          ))}
-        </Demo>
-      </DocSection>
-
-      <DocSection
-        title="API"
-        description="Props beyond the native element's. Every frame part (Composer, ComposerHeader, ComposerLabel, ComposerFooter, ComposerRecipient) takes Base UI's render prop. Menu parts take the Base UI Menu props."
-      >
+      <DocSection title="API">
         <PropsTable
           rows={[
             {
+              description:
+                "The platform the draft goes to. Colors the frame and sets the brand color inside it, so primary buttons match.",
+              name: "Composer.channel",
+              type: '"slack" | "discord" | "github" | "linear" | "email"',
+            },
+            {
+              description:
+                "What clicking the word changes, shown in a tooltip after 600ms.",
+              name: "ComposerSentencePart.hint",
+              type: "ReactNode",
+            },
+            {
               default: '<button type="button">',
               description:
-                "Swap the element, e.g. <span /> for a read-only pill. ComposerContactMenuTrigger passes its own via render={<ComposerRecipient />}.",
-              name: "ComposerRecipient.render",
+                "Swap the element; pass <ComposerContactMenuTrigger /> to open the contact menu.",
+              name: "ComposerSentencePart.render",
               type: "ReactElement | (props) => ReactElement",
             },
             {
@@ -774,22 +717,22 @@ function RouteComponent() {
               type: '"slack" | "discord" | "github" | "linear" | "email"',
             },
             {
-              description: "Name for the initial-letter fallback and alt text.",
-              name: "ComposerAvatar.name",
-              type: "string",
-            },
-            {
-              default: '"text"',
-              description:
-                "A native input without a frame; it fills the rest of its ComposerField. Use value or defaultValue for a drafted subject.",
-              name: "ComposerFieldInput",
-              type: "input props",
-            },
-            {
               default: "false",
               description:
-                "EditorInput's props. Keeps the draft after Mod-Enter by default; the caller decides what happens on send.",
+                "The editor keeps the draft after Mod-Enter; the caller decides what sending does.",
               name: "ComposerInput.clearOnSubmit",
+              type: "boolean",
+            },
+            {
+              description:
+                "A frameless text input for ComposerField, e.g. the subject.",
+              name: "ComposerFieldInput",
+              type: 'React.ComponentProps<"input">',
+            },
+            {
+              default: "true",
+              description: "Close the menu when a contact is picked.",
+              name: "ComposerContactOption.closeOnClick",
               type: "boolean",
             },
           ]}
@@ -798,42 +741,39 @@ function RouteComponent() {
 
       <DocSection title="Anatomy">
         <Anatomy
-          code={`<Composer>
-  <ComposerHeader>
-    <ComposerLabel />
-    <ComposerContactMenu>
-      <ComposerContactMenuTrigger render={<ComposerRecipient />}>
-        <ComposerAvatar />
-        <ComposerRecipientDivider />
-        <ComposerDestination>
-          <ComposerChannelIcon />
-        </ComposerDestination>
-        <ComposerRecipientCaret />
-      </ComposerContactMenuTrigger>
-      <ComposerContactMenuContent>
-        <ComposerContactOptions>
-          <ComposerContactGroup>
-            <ComposerContactGroupLabel />
-            <ComposerContactOption />
-          </ComposerContactGroup>
-        </ComposerContactOptions>
-      </ComposerContactMenuContent>
-    </ComposerContactMenu>
-  </ComposerHeader>
-  <ComposerField>
-    <ComposerLabel />
-    <ComposerFieldInput />
-  </ComposerField>
-  <ComposerQuote>
-    <ComposerQuoteHeader />
-    <ComposerQuoteText />
-  </ComposerQuote>
-  <ComposerBody>
-    <Editor>
-      <ComposerInput />
-    </Editor>
-  </ComposerBody>
-  <ComposerFooter />
+          code={`<Composer channel>
+  <ComposerBand>
+    <ComposerChannelIcon />
+    <ComposerSentence>
+      <ComposerContactMenu>
+        <ComposerSentencePart hint render={<ComposerContactMenuTrigger />} />
+        <ComposerContactMenuContent>
+          <ComposerContactOptions>
+            <ComposerContactGroup>
+              <ComposerContactGroupLabel />
+              <ComposerContactOption />
+            </ComposerContactGroup>
+          </ComposerContactOptions>
+        </ComposerContactMenuContent>
+      </ComposerContactMenu>
+    </ComposerSentence>
+  </ComposerBand>
+  <ComposerCard>
+    <ComposerField>
+      <ComposerLabel />
+      <ComposerFieldInput />
+    </ComposerField>
+    <ComposerQuote>
+      <ComposerQuoteHeader />
+      <ComposerQuoteText />
+    </ComposerQuote>
+    <ComposerBody>
+      <Editor>
+        <ComposerInput />
+      </Editor>
+    </ComposerBody>
+    <ComposerFooter />
+  </ComposerCard>
 </Composer>`}
         />
       </DocSection>

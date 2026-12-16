@@ -8,27 +8,31 @@
  * drafts (one per person) are the parent's job: it switches between them
  * and renders one Composer for the draft in front.
  *
- *   Composer
- *   ├─ ComposerHeader                 the "To" row
- *   │  ├─ ComposerLabel               "To"
- *   │  └─ ComposerRecipient           one pill: person · destination
- *   │     ├─ ComposerAvatar
- *   │     ├─ ComposerRecipientDivider
- *   │     ├─ ComposerDestination  →  ComposerChannelIcon + place
- *   │     └─ ComposerRecipientCaret
- *   ├─ ComposerField                  another row: Subject (email), Cc…
- *   │  ├─ ComposerLabel
- *   │  └─ ComposerFieldInput
- *   ├─ ComposerQuote                  the message a thread reply answers
- *   │  ├─ ComposerQuoteHeader         avatar, author, time
- *   │  └─ ComposerQuoteText
- *   ├─ ComposerBody                   wraps <Editor><ComposerInput/></Editor>
- *   └─ ComposerFooter                 the moves, main one last
+ * The frame is the color of the platform the draft goes to, and its band
+ * says where in a sentence (locked 2026-12-16, chosen in the UI Studio's
+ * Composer explorations; the To row with recipient pills is gone):
  *
- * The contact menu is a Base UI Menu whose trigger renders a recipient:
+ *   Composer channel="slack"          platform color; primary buttons inside
+ *   │                                 (Send) take it too
+ *   ├─ ComposerBand                   the strip above the card
+ *   │  ├─ ComposerChannelIcon
+ *   │  └─ ComposerSentence            "Reply to Lena in the thread · #acme"
+ *   │     └─ ComposerSentencePart     a word you can change: muted until
+ *   │                                 hovered, with a tooltip
+ *   └─ ComposerCard                   the surface inside the frame
+ *      ├─ ComposerField               a row: Subject (email), Cc…
+ *      │  ├─ ComposerLabel
+ *      │  └─ ComposerFieldInput
+ *      ├─ ComposerQuote               the message a thread reply answers
+ *      │  ├─ ComposerQuoteHeader      avatar, author, time
+ *      │  └─ ComposerQuoteText
+ *      ├─ ComposerBody                wraps <Editor><ComposerInput/></Editor>
+ *      └─ ComposerFooter              the moves, main one last
+ *
+ * The contact menu is a Base UI Menu opened from a sentence part:
  *
  *   ComposerContactMenu
- *   ├─ ComposerContactMenuTrigger render={<ComposerRecipient />}
+ *   ├─ ComposerSentencePart render={<ComposerContactMenuTrigger />}
  *   └─ ComposerContactMenuContent
  *      └─ ComposerContactOptions      one radio group across all people
  *         └─ ComposerContactGroup
@@ -50,16 +54,78 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@workspace/ui/components/menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import { cva } from "class-variance-authority";
-import { ChevronDown, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import type * as React from "react";
 
+export type ComposerChannel =
+  | "slack"
+  | "discord"
+  | "github"
+  | "linear"
+  | "email";
+
 // ---------------------------------------------------------------------------
-// Frame
+// Frame: the platform's color around the card
 // ---------------------------------------------------------------------------
 
+/**
+ * Platform colors, toned to one strength (Linear's): the same lightness and
+ * similar chroma, so no platform shouts louder than another.
+ */
+const composerPlatformColors: Record<ComposerChannel, string> = {
+  discord: "oklch(0.57 0.14 265)",
+  email: "oklch(0.57 0.13 250)",
+  github: "oklch(0.5 0.015 260)",
+  linear: "oklch(0.57 0.14 277)",
+  slack: "oklch(0.47 0.1 318)",
+};
+
+/**
+ * The frame, in the color of the platform the draft goes to. Built like the
+ * primary button (strong bevel, ring tinted by the fill). Sets the brand
+ * color for its subtree, so primary buttons inside (Send) take the platform
+ * color with no extra props.
+ */
 function Composer({
+  channel,
+  className,
+  style,
+  render,
+  ...props
+}: useRender.ComponentProps<"div"> & { channel: ComposerChannel }) {
+  const color = composerPlatformColors[channel];
+  return useRender({
+    defaultTagName: "div",
+    props: {
+      className: cn(
+        // Outer radius = the card's (8px) + the padding (4px).
+        "surface-frame surface-frame-elevation-sm surface-frame-bevel-strong flex flex-col rounded-[12px] p-1 pt-0 before:bg-(--composer-platform) [--surface-frame-ring-color:color-mix(in_oklch,var(--composer-platform)_60%,transparent)]!",
+        className
+      ),
+      "data-channel": channel,
+      style: {
+        // Both: utilities read --brand, but the primary button's ring,
+        // shadow and hover read --color-brand, which :root resolves once.
+        "--brand": color,
+        "--color-brand": color,
+        "--composer-platform": color,
+        ...style,
+      } as React.CSSProperties,
+      ...props,
+      "data-slot": "composer",
+    },
+    render,
+  });
+}
+
+/** The strip above the card: a channel icon and the sentence. */
+function ComposerBand({
   className,
   render,
   ...props
@@ -68,18 +134,106 @@ function Composer({
     defaultTagName: "div",
     props: {
       className: cn(
-        "flex flex-col rounded-md border bg-background-secondary",
+        "flex min-h-8 items-center gap-1.5 px-2 py-1 text-white/70 text-xs [&>[data-slot=composer-channel-icon]]:size-3.5 [&>[data-slot=composer-channel-icon]]:text-white",
         className
       ),
-      "data-slot": "composer",
+      "data-slot": "composer-band",
       ...props,
     },
     render,
   });
 }
 
-/** The "To" row: a label, the recipients, and an optional count. */
-function ComposerHeader({
+/**
+ * Where the draft goes, as a sentence: "Reply to Lena in the thread ·
+ * #acme-support". The verb carries what sending does; the platform name is
+ * left to the color and icon.
+ */
+function ComposerSentence({
+  className,
+  render,
+  ...props
+}: useRender.ComponentProps<"p">) {
+  return useRender({
+    defaultTagName: "p",
+    props: {
+      className: cn("min-w-0", className),
+      "data-slot": "composer-sentence",
+      ...props,
+    },
+    render,
+  });
+}
+
+/**
+ * A word in the sentence you can change. Looks like the rest of the
+ * sentence until hovered: then it turns primary, and after a beat a tooltip
+ * (`hint`) says what clicking it changes. A button by default; pass
+ * `render={<ComposerContactMenuTrigger />}` to open the contact menu.
+ */
+function ComposerSentencePart({
+  hint,
+  className,
+  render,
+  ...props
+}: useRender.ComponentProps<"button"> & { hint: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        delay={600}
+        render={render as React.ReactElement | undefined}
+        data-slot="composer-sentence-part"
+        className={cn(
+          "rounded-sm outline-none transition-colors duration-100 ease-out hover:text-white focus-visible:text-white focus-visible:ring-2 focus-visible:ring-white/60 data-popup-open:text-white",
+          className
+        )}
+        {...(props as React.ComponentProps<typeof TooltipTrigger>)}
+      />
+      <TooltipContent side="top" sideOffset={4}>
+        {hint}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ComposerChannelIcon({
+  channel,
+  className,
+}: {
+  channel: ComposerChannel;
+  className?: string;
+}) {
+  const cls = cn("size-3 shrink-0", className);
+  switch (channel) {
+    case "slack": {
+      return <Slack data-slot="composer-channel-icon" className={cls} />;
+    }
+    case "discord": {
+      return <Discord data-slot="composer-channel-icon" className={cls} />;
+    }
+    case "github": {
+      return <GitHub data-slot="composer-channel-icon" className={cls} />;
+    }
+    case "linear": {
+      return <Linear data-slot="composer-channel-icon" className={cls} />;
+    }
+    default: {
+      return (
+        <Mail
+          data-slot="composer-channel-icon"
+          className={cn("text-foreground-secondary", cls)}
+        />
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Card: the surface inside the frame
+// ---------------------------------------------------------------------------
+
+/** The surface inside the frame that holds the draft. */
+function ComposerCard({
   className,
   render,
   ...props
@@ -88,10 +242,10 @@ function ComposerHeader({
     defaultTagName: "div",
     props: {
       className: cn(
-        "flex flex-wrap items-center gap-1.5 px-3 pt-2.5 text-sm",
+        "surface-frame surface-frame-elevation-xs surface-frame-bevel-subtle flex flex-col rounded-md before:bg-background-secondary",
         className
       ),
-      "data-slot": "composer-header",
+      "data-slot": "composer-card",
       ...props,
     },
     render,
@@ -115,8 +269,8 @@ function ComposerLabel({
 }
 
 /**
- * A row under the To row: the subject of a new email, later Cc. Put a
- * ComposerLabel and a ComposerFieldInput (or anything) inside.
+ * A row at the top of the card: the subject of a new email, later Cc. Put a
+ * ComposerFieldInput (or anything) inside, with a ComposerLabel if needed.
  */
 function ComposerField({
   className,
@@ -161,7 +315,7 @@ function ComposerFieldInput({
 
 /**
  * The message this reply answers, e.g. the Slack message whose thread it
- * goes into. Sits between the header and the body.
+ * goes into. Sits at the top of the card.
  */
 function ComposerQuote({
   className,
@@ -210,41 +364,6 @@ function ComposerQuoteText({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Recipient pill
-// ---------------------------------------------------------------------------
-
-const composerRecipientVariants = cva(
-  [
-    "flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border bg-background-tertiary px-2 text-foreground-primary text-xs outline-none",
-    "has-[>[data-slot=avatar]:first-child]:pl-[3px]",
-    "focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    "[&:is(button)]:hover:bg-background-primary",
-  ].join(" ")
-);
-
-/**
- * One recipient: a person on one channel. A button by default, so it can be
- * a menu trigger; `render={<span />}` for a read-only pill.
- */
-function ComposerRecipient({
-  className,
-  render,
-  ...props
-}: useRender.ComponentProps<"button">) {
-  return useRender({
-    defaultTagName: "button",
-    props: {
-      className: cn(composerRecipientVariants(), className),
-      type: render ? undefined : "button",
-      ...props,
-      // Last: a menu trigger rendering this pill passes its own data-slot.
-      "data-slot": "composer-recipient",
-    },
-    render,
-  });
-}
-
 function ComposerAvatar({
   name,
   src,
@@ -266,95 +385,6 @@ function ComposerAvatar({
   );
 }
 
-function ComposerRecipientDivider({
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
-  return (
-    <span
-      aria-hidden
-      data-slot="composer-recipient-divider"
-      className={cn("text-foreground-tertiary", className)}
-      {...props}
-    >
-      ·
-    </span>
-  );
-}
-
-function ComposerRecipientCaret({
-  className,
-  ...props
-}: React.ComponentProps<typeof ChevronDown>) {
-  return (
-    <ChevronDown
-      aria-hidden
-      data-slot="composer-recipient-caret"
-      className={cn("size-3 text-foreground-tertiary", className)}
-      {...props}
-    />
-  );
-}
-
-/** Where it goes: a channel icon and a short place, truncated. */
-function ComposerDestination({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="composer-destination"
-      className={cn(
-        "flex min-w-0 items-center gap-1 text-foreground-secondary [&>span]:truncate",
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </span>
-  );
-}
-
-export type ComposerChannel =
-  | "slack"
-  | "discord"
-  | "github"
-  | "linear"
-  | "email";
-
-function ComposerChannelIcon({
-  channel,
-  className,
-}: {
-  channel: ComposerChannel;
-  className?: string;
-}) {
-  const cls = cn("size-3 shrink-0", className);
-  switch (channel) {
-    case "slack": {
-      return <Slack data-slot="composer-channel-icon" className={cls} />;
-    }
-    case "discord": {
-      return <Discord data-slot="composer-channel-icon" className={cls} />;
-    }
-    case "github": {
-      return <GitHub data-slot="composer-channel-icon" className={cls} />;
-    }
-    case "linear": {
-      return <Linear data-slot="composer-channel-icon" className={cls} />;
-    }
-    default: {
-      return (
-        <Mail
-          data-slot="composer-channel-icon"
-          className={cn("text-foreground-secondary", cls)}
-        />
-      );
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Body
 // ---------------------------------------------------------------------------
@@ -365,7 +395,7 @@ function ComposerBody({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
- * The thread reply editor without its own frame: the composer is the frame.
+ * The thread reply editor without its own frame: the card is the frame.
  * Must sit inside `<Editor>`; Mod-Enter calls the Editor's `onSubmit`.
  */
 function ComposerInput({
@@ -470,7 +500,9 @@ function ComposerContactOption({
 export {
   Composer,
   ComposerAvatar,
+  ComposerBand,
   ComposerBody,
+  ComposerCard,
   ComposerChannelIcon,
   ComposerContactGroup,
   ComposerContactGroupLabel,
@@ -480,18 +512,15 @@ export {
   ComposerContactMenuTrigger,
   ComposerContactOption,
   ComposerContactOptions,
-  ComposerDestination,
   ComposerField,
   ComposerFieldInput,
   ComposerFooter,
-  ComposerHeader,
   ComposerInput,
   ComposerLabel,
   ComposerQuote,
   ComposerQuoteHeader,
   ComposerQuoteText,
-  ComposerRecipient,
-  ComposerRecipientCaret,
-  ComposerRecipientDivider,
-  composerRecipientVariants,
+  ComposerSentence,
+  ComposerSentencePart,
+  composerPlatformColors,
 };
