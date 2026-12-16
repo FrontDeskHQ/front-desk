@@ -112,8 +112,9 @@ const lastMessageRole = (
 /**
  * Resolve the entity a `state_report` names and confirm the thread is attached
  * to it — already, or by a sibling link that is itself executing on this run.
- * `link_pr` ships at `off`, so without the sibling half a `[link_pr, reply]`
- * bundle would drop the link and still tell the customer "tracked in #412".
+ * An org can hold `link_pr` below `auto`, so without the sibling half a
+ * `[link_pr, reply]` bundle would drop the link and still tell the customer
+ * "tracked in #412".
  */
 const resolveReportedEntity = async (
   organizationId: string,

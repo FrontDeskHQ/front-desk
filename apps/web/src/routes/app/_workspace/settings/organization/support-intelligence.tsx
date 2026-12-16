@@ -120,8 +120,6 @@ const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
     description:
       "Points a thread at a pull request and leaves a back-reference comment on it.",
     label: "PR linking",
-    locked:
-      "Linking writes a comment to your repository and can't be undone, so this action stops at Suggest.",
   },
   mark_duplicate: {
     description:

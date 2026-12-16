@@ -738,20 +738,21 @@ export const actionAutonomyMapSchema = z.partialRecord(
 export type ActionAutonomyMap = z.infer<typeof actionAutonomyMapSchema>;
 
 /**
- * Per-kind starting autonomy. Explicit rather than derived: the old
- * `reversible ? "suggest" : "off"` rule broke on `create_issue`, which is
- * non-reversible yet ships at `suggest` — filing an issue is the whole point of
- * offering the action, and a human reviews every one under the default. Every
- * pre-existing kind keeps the value the derivation gave it.
+ * Per-kind starting autonomy, split by audience rather than reversibility.
+ * Actions that stay inside the team's own tools (labels, status, duplicates,
+ * issue and PR links) start at `auto`; each still passes its own evidence or
+ * gate before it runs. The two that reach past the team start at `suggest`:
+ * `reply` because the customer reads it, and `create_issue` because it adds
+ * new work to the tracker. Both may still be raised to `auto`.
  */
 export const DEFAULT_ACTION_AUTONOMY: Record<ActionKind, AutonomyLevel> = {
-  apply_label: "suggest",
+  apply_label: "auto",
   create_issue: "suggest",
-  link_issue: "suggest",
-  link_pr: "off",
-  mark_duplicate: "suggest",
-  reply: "off",
-  set_status: "suggest",
+  link_issue: "auto",
+  link_pr: "auto",
+  mark_duplicate: "auto",
+  reply: "suggest",
+  set_status: "auto",
 };
 
 export function getDefaultActionAutonomy(): Record<ActionKind, AutonomyLevel> {
@@ -760,22 +761,26 @@ export function getDefaultActionAutonomy(): Record<ActionKind, AutonomyLevel> {
 
 /**
  * Kinds an org may raise all the way to `auto`. Reversible actions qualify by
- * construction (undo is a receipt away). Two non-reversible kinds also qualify:
- * `create_issue`, whose `auto` has a deterministic destination in the org's
- * default issue target, and `reply`, which earns it only through its
- * [action gate](../../CONTEXT.md) — `auto` on reply means "auto when grounded"
- * (ADR 0013, which reverses the earlier cap on customer-facing actions).
+ * construction (undo is a receipt away). Three non-reversible kinds also
+ * qualify: `create_issue`, whose `auto` has a deterministic destination in the
+ * org's default issue target; `link_pr`, whose only outside effect is a
+ * back-reference comment on the team's own PR, and which synthesis proposes
+ * only for a PR it verified with `read_pr`; and `reply`, which earns it only
+ * through its [action gate](../../CONTEXT.md) — `auto` on reply means "auto
+ * when grounded" (ADR 0013, which reverses the earlier cap on customer-facing
+ * actions).
  *
  * `set_status` qualifies through `REVERSIBLE_ACTIONS` but is only *locally*
  * reversible; its gate is what earns it the finishing half, so `auto` on it
  * means "auto between live statuses, auto into a finished one when witnessed"
  * (ADR 0015).
  *
- * Everything else stays at `suggest`: destructive, with no gate to get past.
+ * A future kind left out of this set stops at `suggest`.
  */
 export const AUTO_CAPABLE_ACTIONS: ReadonlySet<ActionKind> = new Set([
   ...REVERSIBLE_ACTIONS,
   "create_issue",
+  "link_pr",
   "reply",
 ]);
 

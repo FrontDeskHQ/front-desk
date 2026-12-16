@@ -2,6 +2,8 @@
 
 **Status:** Accepted **Date:** 2026-08-09
 
+> **Amended 2026-12-16 (FRO-235):** reply now defaults to `suggest`, not `off`. A new org gets drafts to review from the start. Nothing auto-sends unless an owner raises reply to `auto`, so the gate and the consecutive-reply invariant still guard every auto-sent reply.
+
 ## Context
 
 `AUTO_CAPABLE_ACTIONS` deliberately excluded every customer-facing action, with `reply` capped at `suggest` on the reasoning that free-form generated prose has no structural check on it — unlike `link_pr` (requires a verified `read_pr`), `mark_duplicate` (requires a scored hint), or `create_issue` (requires a default target). That reasoning was right about the problem and wrong about the conclusion: the fix is to give reply a check, not to withhold the action.
