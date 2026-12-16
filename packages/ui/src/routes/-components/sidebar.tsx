@@ -203,6 +203,35 @@ export const RootSidebar = () => {
             </CollapsibleContent>
           </Collapsible>
         </SidebarGroup>
+        <SidebarGroup className="py-0">
+          <Collapsible defaultOpen>
+            <CollapsibleTrigger
+              type="button"
+              className={navSectionTriggerClassName}
+            >
+              <NavSectionChevron />
+              <span>Blocks</span>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="overflow-hidden">
+              <SidebarGroupContent className="pt-1">
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      data-active={
+                        matches.at(-1)?.pathname === "/blocks/composer"
+                      }
+                      asChild
+                    >
+                      <Link to="/blocks/composer">
+                        <span>Composer</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>

@@ -16,29 +16,36 @@
  * editor ("Reply to Priya Nair in #1851…") and the destination beside Send.
  */
 
-import { Avatar } from "@workspace/ui/components/avatar";
-import type { JSONContent } from "@workspace/ui/components/blocks/tiptap";
-import { Editor, EditorInput } from "@workspace/ui/components/blocks/tiptap";
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@workspace/ui/components/dropdown-menu";
-import { Discord, GitHub, Linear, Slack } from "@workspace/ui/components/icons";
+  Composer,
+  ComposerAvatar,
+  ComposerBody,
+  ComposerChannelIcon,
+  ComposerContactGroup,
+  ComposerContactGroupLabel,
+  ComposerContactMenu,
+  ComposerContactMenuContent,
+  ComposerContactMenuSeparator,
+  ComposerContactMenuTrigger,
+  ComposerContactOption,
+  ComposerContactOptions,
+  ComposerDestination,
+  ComposerFooter,
+  ComposerHeader,
+  ComposerInput,
+  ComposerLabel,
+  ComposerRecipient,
+  ComposerRecipientCaret,
+  ComposerRecipientDivider,
+} from "@workspace/ui/components/blocks/composer";
+import type { JSONContent } from "@workspace/ui/components/blocks/tiptap";
+import { Editor } from "@workspace/ui/components/blocks/tiptap";
+import { MenuCheckboxItem } from "@workspace/ui/components/menu";
 import { cn } from "@workspace/ui/lib/utils";
 import { parse } from "@workspace/utils/md-tiptap";
-import { ChevronDown, Mail } from "lucide-react";
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import { ActionBar } from "./action-bar";
-import { PILL } from "./card-pieces";
 import type { CardContent } from "./card-content";
 import {
   contactOptions,
@@ -46,7 +53,7 @@ import {
   describeChannel,
   firstName,
 } from "./contacts";
-import type { ChannelIcon, Contact } from "./contacts";
+import type { Contact } from "./contacts";
 import type { CardEvent, CardState } from "./machine";
 import type { FeedLoop } from "./mock-loops";
 
@@ -141,27 +148,25 @@ export function DraftComposer(props: ComposerProps) {
   };
 
   return (
-    <div className="flex flex-col rounded-md border bg-background-secondary">
+    <Composer>
       <PillsHeader {...props} r={r} />
-      <div className={cn(skippedNow && "opacity-50")}>
+      <ComposerBody className={cn(skippedNow && "opacity-50")}>
         <Editor
           key={`${loop.id}-${bodyKey}`}
           initialValue={bodies[bodyKey] ?? draftFor(loop, contact, many)}
           onValueChange={(v) => setBodies((b) => ({ ...b, [bodyKey]: v }))}
           onSubmit={send}
         >
-          <EditorInput
-            clearOnSubmit={false}
+          <ComposerInput
             placeholder={
               loop.ready.kind === "nothing"
                 ? `${loop.ready.reason}. Write your reply…`
                 : "Write a reply…"
             }
-            className="min-h-24 cursor-text rounded-none border-0 px-3 py-2.5 text-sm focus-within:border-0 focus-within:ring-0"
           />
         </Editor>
-      </div>
-      <div className="px-2 pb-2">
+      </ComposerBody>
+      <ComposerFooter>
         <ActionBar
           state={props.state}
           content={props.content}
@@ -169,8 +174,8 @@ export function DraftComposer(props: ComposerProps) {
           mainLabel={mainLabel(loop, r)}
           mainDisabled={allSkipped}
         />
-      </div>
-    </div>
+      </ComposerFooter>
+    </Composer>
   );
 }
 
@@ -181,129 +186,113 @@ export function DraftComposer(props: ComposerProps) {
 function PillsHeader(props: ComposerProps & { r: Recipients }) {
   const { loop, r } = props;
   const many = r.recipients.length > 1;
+  const [openAt, setOpenAt] = useState<number | null>(null);
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 text-sm">
-      <span className="text-foreground-secondary">To</span>
-      {r.recipients.map((c, i) => {
-        const skipped = r.skipped.has(i);
-        const selected = many && i === r.current;
-        return (
-          <ContactMenu
-            key={`${i}-${c.id}`}
-            loop={loop}
-            value={c}
-            onChange={(next) => r.replace(i, next)}
-            skip={many ? { on: skipped, toggle: () => r.toggleSkip(i) } : undefined}
-          >
-            <button
-              type="button"
-              // A group: the first click picks whose draft you edit, the
-              // next one opens the menu.
-              onPointerDown={(e) => {
-                if (many && i !== r.current) {
-                  e.preventDefault();
-                  r.select(i);
-                }
-              }}
-              className={cn(
-                PILL,
-                "pl-[3px] hover:bg-background-primary",
-                selected && "border-foreground-tertiary",
-                many && !selected && "opacity-70 hover:opacity-100",
-                skipped && "line-through"
-              )}
-            >
-              <Avatar variant="user" size="sm" fallback={c.person} />
-              {c.person}
-              <span className="text-foreground-tertiary">·</span>
-              <Destination contact={c} />
-              <ChevronDown className="size-3 text-foreground-tertiary" />
-            </button>
-          </ContactMenu>
-        );
-      })}
+    <ComposerHeader>
+      <ComposerLabel>To</ComposerLabel>
+      {r.recipients.map((c, i) => (
+        <ContactMenu
+          key={`${i}-${c.id}`}
+          loop={loop}
+          value={c}
+          onChange={(next) => r.replace(i, next)}
+          // Single: no highlight. A group: the one you're editing.
+          selected={many ? i === r.current : undefined}
+          skip={
+            many
+              ? { on: r.skipped.has(i), toggle: () => r.toggleSkip(i) }
+              : undefined
+          }
+          open={openAt === i}
+          onOpenChange={(open) => {
+            // A group: the first click picks whose draft you edit, the
+            // next one opens the menu.
+            if (open && many && i !== r.current) {
+              r.select(i);
+              return;
+            }
+            setOpenAt(open ? i : null);
+          }}
+        />
+      ))}
       {many && (
         <span className="ml-auto text-foreground-tertiary text-xs tabular-nums">
           {r.current + 1} of {r.recipients.length}
         </span>
       )}
-    </div>
+    </ComposerHeader>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Shared: the destination, the menu
+// The pill and its menu
 // ---------------------------------------------------------------------------
-
-function ChannelGlyph({ icon }: { icon: ChannelIcon }) {
-  const cls = "size-3 shrink-0";
-  switch (icon) {
-    case "slack": {
-      return <Slack className={cls} />;
-    }
-    case "discord": {
-      return <Discord className={cls} />;
-    }
-    case "github": {
-      return <GitHub className={cls} />;
-    }
-    case "linear": {
-      return <Linear className={cls} />;
-    }
-    default: {
-      return <Mail className={cn(cls, "text-foreground-secondary")} />;
-    }
-  }
-}
-
-/** Icon + short place: "#1851 on Slack", "Slack DM", "PR #874". */
-function Destination({ contact }: { contact: Contact }) {
-  const d = describeChannel(contact.channel);
-  return (
-    <span className="flex min-w-0 items-center gap-1 text-foreground-secondary">
-      <ChannelGlyph icon={d.icon} />
-      <span className="truncate">{d.short}</span>
-    </span>
-  );
-}
 
 /**
- * Every contact you could send this to, grouped by person, the current
- * person first. In a group, also "Leave Lena out".
+ * A recipient pill that opens every contact you could send this to, grouped
+ * by person, the current person first. In a group, also "Send to Lena".
+ *
+ * Groups are the feed's, not the Composer block's (one draft): the feed
+ * styles the selected, faded and left-out pills here.
  */
 function ContactMenu({
   loop,
   value,
   onChange,
+  selected,
   skip,
-  children,
+  open,
+  onOpenChange,
 }: {
   loop: FeedLoop;
   value: Contact;
   onChange: (c: Contact) => void;
+  selected?: boolean;
   skip?: { on: boolean; toggle: () => void };
-  children: ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const groups = contactOptions(loop, value);
   const byId = new Map(groups.flatMap((g) => g.contacts).map((c) => [c.id, c]));
+  const d = describeChannel(value.channel);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
+    <ComposerContactMenu open={open} onOpenChange={onOpenChange}>
+      <ComposerContactMenuTrigger
+        render={
+          <ComposerRecipient
+            className={cn(
+              selected === true && "border-foreground-tertiary",
+              selected === false && "opacity-70 hover:opacity-100",
+              skip?.on && "line-through"
+            )}
+          />
+        }
+      >
+        <ComposerAvatar name={value.person} />
+        {value.person}
+        <ComposerRecipientDivider />
+        <ComposerDestination>
+          <ComposerChannelIcon channel={d.icon} />
+          <span>{d.short}</span>
+        </ComposerDestination>
+        <ComposerRecipientCaret />
+      </ComposerContactMenuTrigger>
+      <ComposerContactMenuContent>
         {skip && (
           <>
-            <DropdownMenuCheckboxItem
+            <MenuCheckboxItem
               checked={!skip.on}
+              closeOnClick
               onCheckedChange={() => skip.toggle()}
             >
               Send to {firstName(value.person)}
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuSeparator />
+            </MenuCheckboxItem>
+            <ComposerContactMenuSeparator />
           </>
         )}
-        <DropdownMenuRadioGroup
+        <ComposerContactOptions
           value={value.id}
-          onValueChange={(id) => {
+          onValueChange={(id: string) => {
             const next = byId.get(id);
             if (next) {
               onChange(next);
@@ -311,27 +300,25 @@ function ContactMenu({
           }}
         >
           {groups.map((g, gi) => (
-            <DropdownMenuGroup key={g.person}>
-              {gi > 0 && <DropdownMenuSeparator />}
-              <DropdownMenuLabel className="flex items-center gap-1.5 text-foreground-secondary text-xs">
-                <Avatar variant="user" size="sm" fallback={g.person} />
+            <ComposerContactGroup key={g.person}>
+              {gi > 0 && <ComposerContactMenuSeparator />}
+              <ComposerContactGroupLabel>
+                <ComposerAvatar name={g.person} />
                 {g.person}
-              </DropdownMenuLabel>
+              </ComposerContactGroupLabel>
               {g.contacts.map((c) => {
-                const d = describeChannel(c.channel);
+                const cd = describeChannel(c.channel);
                 return (
-                  <DropdownMenuRadioItem key={c.id} value={c.id}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      <ChannelGlyph icon={d.icon} />
-                      <span className="truncate">{d.detail}</span>
-                    </span>
-                  </DropdownMenuRadioItem>
+                  <ComposerContactOption key={c.id} value={c.id}>
+                    <ComposerChannelIcon channel={cd.icon} />
+                    <span>{cd.detail}</span>
+                  </ComposerContactOption>
                 );
               })}
-            </DropdownMenuGroup>
+            </ComposerContactGroup>
           ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </ComposerContactOptions>
+      </ComposerContactMenuContent>
+    </ComposerContactMenu>
   );
 }
