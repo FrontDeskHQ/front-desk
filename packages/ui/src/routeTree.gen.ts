@@ -21,6 +21,8 @@ import { Route as ColorsRouteImport } from './routes/colors'
 import { Route as ButtonRouteImport } from './routes/button'
 import { Route as AvatarRouteImport } from './routes/avatar'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BlocksComposerExplorationsRouteImport } from './routes/blocks/composer-explorations'
+import { Route as BlocksComposerRouteImport } from './routes/blocks/composer'
 
 const TreeRoute = TreeRouteImport.update({
   id: '/tree',
@@ -82,6 +84,17 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlocksComposerExplorationsRoute =
+  BlocksComposerExplorationsRouteImport.update({
+    id: '/blocks/composer-explorations',
+    path: '/blocks/composer-explorations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BlocksComposerRoute = BlocksComposerRouteImport.update({
+  id: '/blocks/composer',
+  path: '/blocks/composer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +109,8 @@ export interface FileRoutesByFullPath {
   '/surface-frame': typeof SurfaceFrameRoute
   '/toggle-group': typeof ToggleGroupRoute
   '/tree': typeof TreeRoute
+  '/blocks/composer': typeof BlocksComposerRoute
+  '/blocks/composer-explorations': typeof BlocksComposerExplorationsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -110,6 +125,8 @@ export interface FileRoutesByTo {
   '/surface-frame': typeof SurfaceFrameRoute
   '/toggle-group': typeof ToggleGroupRoute
   '/tree': typeof TreeRoute
+  '/blocks/composer': typeof BlocksComposerRoute
+  '/blocks/composer-explorations': typeof BlocksComposerExplorationsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -125,6 +142,8 @@ export interface FileRoutesById {
   '/surface-frame': typeof SurfaceFrameRoute
   '/toggle-group': typeof ToggleGroupRoute
   '/tree': typeof TreeRoute
+  '/blocks/composer': typeof BlocksComposerRoute
+  '/blocks/composer-explorations': typeof BlocksComposerExplorationsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -141,6 +160,8 @@ export interface FileRouteTypes {
     | '/surface-frame'
     | '/toggle-group'
     | '/tree'
+    | '/blocks/composer'
+    | '/blocks/composer-explorations'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -155,6 +176,8 @@ export interface FileRouteTypes {
     | '/surface-frame'
     | '/toggle-group'
     | '/tree'
+    | '/blocks/composer'
+    | '/blocks/composer-explorations'
   id:
     | '__root__'
     | '/'
@@ -169,6 +192,8 @@ export interface FileRouteTypes {
     | '/surface-frame'
     | '/toggle-group'
     | '/tree'
+    | '/blocks/composer'
+    | '/blocks/composer-explorations'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -184,6 +209,8 @@ export interface RootRouteChildren {
   SurfaceFrameRoute: typeof SurfaceFrameRoute
   ToggleGroupRoute: typeof ToggleGroupRoute
   TreeRoute: typeof TreeRoute
+  BlocksComposerRoute: typeof BlocksComposerRoute
+  BlocksComposerExplorationsRoute: typeof BlocksComposerExplorationsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,6 +299,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blocks/composer-explorations': {
+      id: '/blocks/composer-explorations'
+      path: '/blocks/composer-explorations'
+      fullPath: '/blocks/composer-explorations'
+      preLoaderRoute: typeof BlocksComposerExplorationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blocks/composer': {
+      id: '/blocks/composer'
+      path: '/blocks/composer'
+      fullPath: '/blocks/composer'
+      preLoaderRoute: typeof BlocksComposerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -288,6 +329,8 @@ const rootRouteChildren: RootRouteChildren = {
   SurfaceFrameRoute: SurfaceFrameRoute,
   ToggleGroupRoute: ToggleGroupRoute,
   TreeRoute: TreeRoute,
+  BlocksComposerRoute: BlocksComposerRoute,
+  BlocksComposerExplorationsRoute: BlocksComposerExplorationsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
