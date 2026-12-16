@@ -1,5 +1,4 @@
 import { useLiveQuery } from "@live-state/sync/client";
-import { useForm, useStore } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
 import { safeParseOrgSettings } from "@workspace/schemas/organization";
 import {
@@ -10,17 +9,9 @@ import type { ActionKind, AutonomyLevel } from "@workspace/schemas/signals";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import {
-  FormControl,
-  FormDescription,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@workspace/ui/components/form";
-import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@workspace/ui/components/segmented-control";
-import { Textarea } from "@workspace/ui/components/textarea";
 import {
   Tooltip,
   TooltipContent,
@@ -28,7 +19,6 @@ import {
 } from "@workspace/ui/components/tooltip";
 import { useAtomValue } from "jotai/react";
 import { useEffect, useMemo, useState } from "react";
-import { z } from "zod";
 
 import { activeOrganizationAtom } from "~/lib/atoms";
 import { mutate, query } from "~/lib/live-state";
@@ -51,10 +41,6 @@ export const Route = createFileRoute(
   }),
 });
 
-const formSchema = z.object({
-  customInstructions: z.string(),
-});
-
 function RouteComponent() {
   const currentOrg = useAtomValue(activeOrganizationAtom);
   const org = useLiveQuery(query.organization.first({ id: currentOrg?.id }));
@@ -68,80 +54,12 @@ function RouteComponent() {
       })
     )?.role === "owner";
 
-  const { Field, handleSubmit, store } = useForm({
-    defaultValues: {
-      customInstructions: org?.customInstructions ?? "",
-    } as z.infer<typeof formSchema>,
-    onSubmit: async ({ value }) => {
-      if (!currentOrg?.id) return;
-
-      mutate.organization.updateSettings({
-        organizationId: currentOrg.id,
-        customInstructions: value.customInstructions || null,
-      });
-    },
-    validators: {
-      onSubmit: formSchema,
-    },
-  });
-
-  const nonPersistentIsDirty = useStore(store, (s) =>
-    Object.values(s.fieldMeta).some((field) => !field?.isDefaultValue)
-  );
-
   if (!org) {
     return null;
   }
 
   return (
     <div className="p-4 flex flex-col gap-8 w-full">
-      <form
-        className="flex flex-col gap-4 w-full"
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSubmit();
-        }}
-        autoComplete="off"
-      >
-        <h2 className="text-base">Agent</h2>
-        <Card className="bg-[#27272A]/30">
-          <CardContent>
-            <Field name="customInstructions">
-              {(field) => (
-                <FormItem field={field} className="flex flex-col gap-4">
-                  <div className="flex flex-col gap-1">
-                    <FormLabel>Custom instructions</FormLabel>
-                    <FormDescription>
-                      Added to the Agent's system prompt for every thread. Use
-                      this to set tone, escalation rules, or product-specific
-                      guidance.
-                    </FormDescription>
-                  </div>
-                  <FormControl>
-                    <Textarea
-                      id={field.name}
-                      value={field.state.value}
-                      onChange={(e) => field.setValue(e.target.value)}
-                      placeholder="e.g., Always recommend checking the FAQ before escalating. Use a friendly, casual tone."
-                      rows={6}
-                      disabled={!isUserOwner}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            </Field>
-          </CardContent>
-        </Card>
-        {isUserOwner && (
-          <div className="flex justify-end">
-            <Button disabled={!nonPersistentIsDirty} type="submit">
-              Save
-            </Button>
-          </div>
-        )}
-      </form>
-
       <AutomationCard
         organizationId={currentOrg?.id}
         settings={org.settings}

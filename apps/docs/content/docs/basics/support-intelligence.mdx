@@ -8,58 +8,20 @@ Support Intelligence is FrontDesk's AI system that automatically analyzes your s
 
 Support Intelligence powers two main surfaces in FrontDesk:
 
-- **Inside a thread** — An inline panel with per-thread suggestions (labels, status, duplicates), a sidebar section showing related threads, and an AI assistant.
+- **Inside a thread** — An inline panel with per-thread suggestions (labels, status, duplicates).
 - **Signals** — A dedicated feed of AI-generated suggestions (resolve, duplicate) that help you take quick action across your threads without reviewing each one individually.
 
 ## Inside a thread
-
-When viewing a thread, Support Intelligence appears in three places:
 
 ### Suggestions
 
 The **Support Intelligence** panel appears above the message input area when there are pending suggestions for the current thread. It can suggest:
 
 - **Labels** — Labels that are likely relevant to the thread based on its content. Each suggested label appears as a dashed chip that you can click to apply immediately.
-- **Status changes** — A recommended status (e.g. marking a thread as Resolved) when the conversation appears to have reached a conclusion.
+- **Status changes** — A recommended status (e.g. marking a thread as Done) when the conversation appears to have reached a conclusion.
 - **Duplicates** — When the thread looks like a duplicate of an existing conversation, the panel shows the original thread with a link to review it.
 
 Each suggestion shows a hover card with the reasoning behind it when you hover over it. You can accept or dismiss suggestions individually, or use **Accept all** / **Ignore all** to handle them in bulk. The panel collapses automatically when all suggestions have been acted on, and can be manually collapsed with the chevron button.
-
-### Related threads
-
-The sidebar includes a **Related Threads** section that automatically shows threads similar to the one you're currently viewing, ranked by relevance.
-
-This is useful for:
-
-- **Spotting patterns** — See if multiple customers are reporting the same issue
-- **Referencing past solutions** — Quickly jump to a similar thread that was already resolved to reuse the same approach
-- **Identifying duplicates** — Notice when a new thread is essentially the same as an existing one
-
-The related threads section appears automatically once the intelligence pipeline has processed the thread. If no similar threads are found, the section is hidden.
-
-### Chat with Support Intelligence
-
-When viewing a thread, you can open the **Support Intelligence** chat panel from the toolbar (or press `b`). The chat assistant has access to the current thread context and can:
-
-- **Search documentation** — Query your organization's documentation to find relevant answers
-- **Draft replies** — Compose reply suggestions that you can review and edit before sending
-- **Read the current draft** — Reference and modify drafts you're working on
-
-#### Custom instructions
-
-Organization owners can configure custom instructions for the Support Intelligence agent. These instructions are included in the agent's system prompt when it assists with support threads, allowing you to:
-
-- Define tone and style (e.g., friendly, formal, casual)
-- Add escalation rules (e.g., always recommend checking the FAQ before escalating)
-- Specify product- or process-specific guidance
-
-To configure custom instructions:
-
-1. Go to **Organization Settings** → **Support Intelligence**
-2. Enter your instructions in the text area
-3. Click **Save**
-
-Custom instructions apply to the Support Intelligence chat assistant when team members use it within threads.
 
 ## Signals
 
@@ -73,7 +35,7 @@ Signals currently surfaces two types of suggestions:
 
 #### Resolve suggestions
 
-When Support Intelligence detects that a thread's conversation has likely reached a resolution, it suggests marking the thread as **Resolved**. Each suggestion card shows the affected threads with links to review them before taking action.
+When Support Intelligence detects that a thread's conversation has likely reached a resolution, it suggests marking the thread as **Done**. Each suggestion card shows the affected threads with links to review them before taking action.
 
 #### Duplicate suggestions
 
@@ -99,5 +61,4 @@ Once you apply or dismiss suggestions, they move below an "Applied suggestions" 
 
 - **Review before applying** — Click on any thread link in a suggestion card to open and review it before deciding
 - **Use batch actions for routine cleanup** — When you trust the suggestions, use "Apply all" to quickly resolve or deduplicate groups of threads
-- **Check related threads** — When working on a thread, glance at the Related Threads section in the sidebar to see if similar issues have been resolved before
 - **Intelligence improves over time** — The more threads your organization processes, the better the similarity and duplicate detection becomes

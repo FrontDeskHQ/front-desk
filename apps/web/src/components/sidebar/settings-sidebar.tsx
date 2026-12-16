@@ -17,7 +17,6 @@ import {
 import { useAtomValue } from "jotai/react";
 import {
   ArrowLeft,
-  Banknote,
   BookOpen,
   SparklesIcon,
   Cable,
@@ -29,7 +28,6 @@ import {
   Users,
 } from "lucide-react";
 
-import { FirstStepsChecklist } from "~/components/onboarding/first-steps-checklist";
 import { Widget } from "~/components/sidebar/widget";
 import { activeOrganizationAtom } from "~/lib/atoms";
 import { query } from "~/lib/live-state";
@@ -82,12 +80,6 @@ const groups: {
         title: "Import threads",
         url: "/app/settings/organization/import",
         icon: Import,
-        role: "owner",
-      },
-      {
-        title: "Billing",
-        url: "/app/settings/organization/billing",
-        icon: Banknote,
         role: "owner",
       },
       {
@@ -167,9 +159,9 @@ export function SettingsSidebar() {
         {/* <NavSecondary items={data.navSecondary} className="mt-auto" /> */}
       </SidebarContent>
       <SidebarFooter>
-        <FirstStepsChecklist>
+        <div className="flex items-center gap-2 pt-9">
           <Widget />
-        </FirstStepsChecklist>
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -67,7 +67,6 @@ const onboardingFormSchema = z.object({
     .refine((slug) => !reservedSlugs.has(slug.toLowerCase()), {
       message: "This slug is reserved and cannot be used",
     }),
-  teamMembers: z.string().optional(),
 });
 
 function OnboardingForm() {
@@ -91,7 +90,6 @@ function OnboardingForm() {
       defaultValues: {
         organizationName: "",
         organizationSlug: "",
-        teamMembers: "",
       } as z.infer<typeof onboardingFormSchema>,
       onSubmit: async ({ value }) => {
         navigate({

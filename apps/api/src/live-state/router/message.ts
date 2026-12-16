@@ -8,7 +8,6 @@ import {
   assertIntegrationAuthor,
   authorize,
   authorizeWidgetCustomer,
-  getWorkspaceUserId,
   requireInternalApiKey,
   resolveHumanAuthor,
 } from "../../lib/authorize";
@@ -18,13 +17,9 @@ import {
   ensureWidgetAuthor,
   widgetAuthorMetaId,
 } from "../../lib/external-author";
-// Retired with `messages-v1` (FRO-224); see the commented search handler below.
-// import { searchMessages } from "../../lib/search/qdrant";
 import { serializeMessageContent } from "../../lib/tiptap-content";
 import { publicRoute } from "../factories";
 import { schema } from "../schema";
-
-const STATUS_RESOLVED = 2;
 
 const messageCreateInputSchema = z.object({
   author: z
@@ -287,103 +282,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
 
     return message;
   }),
-  markAsAnswer: mutation(
-    z.object({
-      messageId: z.string(),
-    })
-  ).handler(async ({ req, db }) => {
-    const callerUserId = getWorkspaceUserId(req.context ?? {});
-
-    if (!req.context?.internalApiKey && !callerUserId) {
-      throw accessDenied(req.context);
-    }
-
-    const message = await db.message.one(req.input.messageId).get();
-    if (!message) {
-      throw errors.notFound("message");
-    }
-
-    const thread = await db.thread.one(message.threadId).get();
-    if (!thread) {
-      throw errors.notFound("thread");
-    }
-
-    if (!req.context?.internalApiKey) {
-      authorize(req, {
-        organizationId: thread.organizationId,
-      });
-    }
-
-    const existingAnswers = Object.values(
-      await db.find(schema.message, {
-        where: {
-          markedAsAnswer: true,
-          threadId: message.threadId,
-        },
-      })
-    );
-
-    const hasOtherAnswer = existingAnswers.some(
-      (existingMessage) => existingMessage.id !== message.id
-    );
-
-    if (hasOtherAnswer) {
-      throw errors.conflict(
-        "ANSWER_ALREADY_SET",
-        "This thread already has an accepted answer"
-      );
-    }
-
-    if (!message.markedAsAnswer) {
-      await db.transaction(async ({ trx }) => {
-        await trx.update(schema.message, message.id, {
-          markedAsAnswer: true,
-        });
-        await trx.update(schema.thread, thread.id, {
-          status: STATUS_RESOLVED,
-        });
-      });
-    }
-
-    const updatedMessage = await db.message
-      .one(message.id)
-      .include({
-        author: true,
-      })
-      .get();
-
-    return updatedMessage ?? { ...message, markedAsAnswer: true };
-  }),
-  /**
-   * Stubbed with the `messages-v1` index behind it (FRO-224). Kept as a
-   * procedure so the search page keeps rendering its empty state instead of
-   * erroring; the page is gated behind the `in-app-search` flag, which is off
-   * everywhere.
-   */
-  search: mutation(
-    z.object({
-      organizationId: z.string(),
-      query: z.string(),
-    })
-  ).handler(async () => ({ hits: [] as { document: { id: string } }[] })),
-
-  // search: mutation(
-  //   z.object({
-  //     organizationId: z.string(),
-  //     query: z.string(),
-  //   })
-  // ).handler(async ({ req }) => {
-  //   const results = await searchMessages({
-  //     organizationId: req.input.organizationId,
-  //     query: req.input.query,
-  //   });
-  //
-  //   return {
-  //     hits: results.map((r) => ({
-  //       document: { id: r.messageId },
-  //     })),
-  //   };
-  // }),
   setExternalMessageId: mutation(setExternalMessageIdInputSchema).handler(
     async ({ req, db }) => {
       requireInternalApiKey(req.context);

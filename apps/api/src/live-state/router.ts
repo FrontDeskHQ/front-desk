@@ -48,7 +48,6 @@ import {
   resolveIssueTrackerTarget,
 } from "../lib/issue-tracker";
 import { organizationMemberUserIds } from "../lib/organization-membership";
-import { dodopayments } from "../lib/payment";
 import { resend } from "../lib/resend";
 import { notifyWaitlistSignup } from "../lib/waitlist-discord";
 import {
@@ -59,7 +58,6 @@ import {
 } from "../lib/widget-identity";
 import { sendWelcomeEmail } from "../trigger/send-welcome-email";
 import { privateRoute, publicRoute } from "./factories";
-import { agentChatRoute } from "./router/agent-chat";
 import { agentRunRoutes } from "./router/agent-run";
 import autonomousActionRoute from "./router/autonomous-action";
 import developerActionRoute from "./router/developer-action";
@@ -371,11 +369,6 @@ export const router = createRouter({
         const userName = req.context?.user?.name ?? actor.userName ?? undefined;
         const organizationId = ulid().toLowerCase();
 
-        const dodopaymentsCustomer = await dodopayments?.customers.create({
-          email: userEmail,
-          name: userName,
-        });
-
         let organization;
         try {
           organization = await db.insert(schema.organization, {
@@ -385,19 +378,9 @@ export const router = createRouter({
             createdAt: new Date(),
             logoUrl: null,
             socials: null,
-            customInstructions: null,
             settings: {
               timezone: "UTC",
-              digest: {
-                pendingReplyThresholdMinutes: 30,
-                time: "09:00",
-                slackChannelId: null,
-                slackChannelName: null,
-                lastDigestSentAt: null,
-              },
               actionAutonomy: getDefaultActionAutonomy(),
-              plan: "trial",
-              subscriptionStatus: null,
             },
           });
         } catch (error) {
@@ -410,17 +393,6 @@ export const router = createRouter({
           }
           throw error;
         }
-
-        await db.insert(schema.subscription, {
-          id: ulid().toLowerCase(),
-          organizationId,
-          customerId: dodopaymentsCustomer?.customer_id ?? null,
-          subscriptionId: null,
-          plan: "trial",
-          status: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
 
         await db.insert(schema.organizationUser, {
           id: ulid().toLowerCase(),
@@ -666,12 +638,11 @@ export const router = createRouter({
               })
               .optional(),
             logoUrl: z.string().nullable().optional(),
-            customInstructions: z.string().nullable().optional(),
             // `capabilityPrimary` is intentionally excluded: it must go through
             // `setCapabilityPrimary`, which validates the capability and that the
             // pinned integration is enabled, configured, and provides it.
             // `.partial()` so a stripped patch can't materialize schema
-            // defaults (timezone, digest, plan) and silently reset existing
+            // defaults (timezone, plan) and silently reset existing
             // settings — only the keys actually sent are merged.
             settings: organizationSettingsSchema
               .omit({ capabilityPrimary: true, widgetIdentity: true })
@@ -703,7 +674,6 @@ export const router = createRouter({
           name,
           slug,
           logoUrl,
-          customInstructions,
           settings,
         } = req.input;
 
@@ -718,7 +688,6 @@ export const router = createRouter({
           ...(name === undefined ? {} : { name }),
           ...(slug === undefined ? {} : { slug }),
           ...(logoUrl === undefined ? {} : { logoUrl }),
-          ...(customInstructions === undefined ? {} : { customInstructions }),
           ...(settings === undefined
             ? {}
             : {
@@ -870,14 +839,12 @@ export const router = createRouter({
     organizationUser: privateRoute.withProcedures(({ mutation, query }) => ({
       /**
        * The caller's own org memberships (each with its organization) — SSR
-       * loaders (billing, onboarding, workspace shell). Always scoped to the
-       * session user; `withSubscriptions` includes billing state for the
-       * owner-facing billing screen.
+       * loaders (onboarding, workspace shell). Always scoped to the session
+       * user.
        */
       forUser: query(
         z.object({
           enabledOnly: z.boolean().optional(),
-          withSubscriptions: z.boolean().optional(),
         })
       ).handler(async ({ req, db }) => {
         const userId = req.context?.session?.userId;
@@ -888,16 +855,8 @@ export const router = createRouter({
           .where({
             userId,
             ...(req.input.enabledOnly ? { enabled: true } : {}),
-            // Subscriptions are owner-only: when requested, restrict to the
-            // caller's owner memberships so billing data never leaks to
-            // non-owner members.
-            ...(req.input.withSubscriptions ? { role: "owner" } : {}),
           })
-          .include({
-            organization: req.input.withSubscriptions
-              ? { include: { subscriptions: true } }
-              : true,
-          })
+          .include({ organization: true })
           .get();
       }),
       // Un-executed query returned to the client, which loads it via
@@ -930,10 +889,6 @@ export const router = createRouter({
               invites: true,
               integrations: true,
               threadImportRuns: true,
-              // `subscriptions` is intentionally NOT synced here: it carries
-              // billing identifiers and is owner-only (see subscription.forOrg).
-              // Feature-gating state lives in organization.settings (plan,
-              // subscriptionStatus), which syncs to every member.
               labels: true,
               organizationUsers: {
                 include: { user: true },
@@ -941,10 +896,6 @@ export const router = createRouter({
               authors: true,
               onboardings: true,
               documentationSources: true,
-              // TODO improve this to load only when needed
-              agentChats: {
-                include: { messages: true },
-              },
               autonomousActions: true,
               externalEntities: true,
             },
@@ -1388,26 +1339,6 @@ export const router = createRouter({
         }
       ),
     })),
-    subscription: privateRoute.withProcedures(({ query }) => ({
-      /**
-       * Subscription for an org — billing UI and the integration bots' backfill
-       * gate. Owner-only for sessions (matching the old read clause); internal
-       * bot keys read freely.
-       */
-      forOrg: query(z.object({ organizationId: z.string() })).handler(
-        async ({ db, req }) => {
-          authorize(req, {
-            organizationId: req.input.organizationId,
-            role: "owner",
-          });
-          return Object.values(
-            await db.find(schema.subscription, {
-              where: { organizationId: req.input.organizationId },
-            })
-          )[0];
-        }
-      ),
-    })),
     // Mirror of external issues/PRs. Default mutators are disabled; writes go
     // through the route's custom `upsert` / `softDelete` procedures.
     externalEntity: externalEntityRoute,
@@ -1420,7 +1351,6 @@ export const router = createRouter({
     autonomousAction: autonomousActionRoute,
     onboarding: onboardingRoute,
     documentationSource: documentationSourcesRoute,
-    agentChat: agentChatRoute,
     ...agentRunRoutes,
     ...labelsRoute,
     ...pipelineRoutes,

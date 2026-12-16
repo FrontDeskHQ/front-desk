@@ -1,5 +1,5 @@
 import type { Action } from "@workspace/schemas/signals";
-import { STATUS_RESOLVED } from "@workspace/schemas/signals";
+import { STATUS_DONE } from "@workspace/schemas/signals";
 import { describe, expect, it, vi } from "vitest";
 
 import { executeBundle } from "./execute-bundle";
@@ -12,7 +12,7 @@ const reply: Action = {
 };
 const finish: Action = {
   kind: "set_status",
-  status: STATUS_RESOLVED,
+  status: STATUS_DONE,
   witness: {
     class: "entity_settled",
     outcome: "delivered",
@@ -51,6 +51,29 @@ describe(executeBundle, () => {
     } as unknown as ActionHandlerRegistry;
 
     const result = await executeBundle([finish, reply], registry, context);
+
+    expect(result.failed?.action.kind).toBe("reply");
+    expect(statusApply).not.toHaveBeenCalled();
+  });
+
+  it("keeps a stored legacy Closed status behind the reply", async () => {
+    // Proposals stored before FRO-228 can still carry the retired value 3.
+    const legacyFinish: Action = {
+      kind: "set_status",
+      status: 3,
+      witness: { class: "abandoned", sources: [] },
+    };
+    const statusApply = vi.fn<() => Promise<void>>();
+    const registry = {
+      reply: {
+        apply: vi.fn<() => Promise<void>>(async () => {
+          throw new Error("send failed");
+        }),
+      },
+      set_status: { apply: statusApply },
+    } as unknown as ActionHandlerRegistry;
+
+    const result = await executeBundle([legacyFinish, reply], registry, context);
 
     expect(result.failed?.action.kind).toBe("reply");
     expect(statusApply).not.toHaveBeenCalled();

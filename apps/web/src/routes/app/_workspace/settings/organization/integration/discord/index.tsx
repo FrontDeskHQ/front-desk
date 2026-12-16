@@ -1,4 +1,5 @@
 import { useLiveQuery } from "@live-state/sync/client";
+import { useFlag } from "@reflag/react-sdk";
 import { createFileRoute } from "@tanstack/react-router";
 import { discordIntegrationSchema } from "@workspace/schemas/integration/discord";
 import {
@@ -15,11 +16,10 @@ import { useCallback } from "react";
 import { ulid } from "ulid";
 import type { z } from "zod";
 
-import { LimitCallout } from "~/components/integration-settings/limit-callout";
-import { ThreadImportLink } from "~/components/integration-settings/thread-import";
+import { ThreadImportOffer } from "~/components/integration-settings/thread-import";
 import { IntegrationWarningCallout } from "~/components/integration-settings/warning-callout";
 import { activeOrganizationAtom } from "~/lib/atoms";
-import { usePlanLimits } from "~/lib/hooks/query/use-plan-limits";
+import { DISCORD_INTEGRATION_FLAG } from "~/lib/feature-flag";
 import { activateDiscord } from "~/lib/integrations/activate";
 import { mutate, query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
@@ -46,13 +46,12 @@ export const Route = createFileRoute(
 const integrationDetails = requireIntegrationOption("discord");
 
 function RouteComponent() {
+  const { isEnabled: discordEnabled } = useFlag(DISCORD_INTEGRATION_FLAG);
   const posthog = usePostHog();
   const activeOrg = useAtomValue(activeOrganizationAtom);
   const integration = useLiveQuery(
     query.integration.first({ organizationId: activeOrg?.id, type: "discord" })
   );
-
-  const { integrations } = usePlanLimits("discord");
 
   const parsedConfig: ReturnType<
     typeof discordIntegrationSchema.safeParse
@@ -105,10 +104,6 @@ function RouteComponent() {
   );
 
   const handleEnableDiscord = async () => {
-    if (integrations.hasReachedLimit) {
-      return;
-    }
-
     if (!activeOrg?.id) {
       console.error("[Discord] No active organization selected");
       return;
@@ -121,6 +116,11 @@ function RouteComponent() {
       posthog,
     });
   };
+
+  // Hidden behind the flag, except for a workspace that already runs Discord.
+  if (!(discordEnabled || integration?.enabled)) {
+    return null;
+  }
 
   if (parsedConfig && !parsedConfig.success) {
     // TODO Handle this better
@@ -142,7 +142,6 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-4">
-      {integrations.hasReachedLimit && <LimitCallout className="mb-4" />}
       {integration?.enabled &&
         (!parsedConfig?.data?.selectedChannels ||
           parsedConfig.data.selectedChannels.length === 0) && (
@@ -167,12 +166,7 @@ function RouteComponent() {
               <h3 className="text-muted-foreground">Built by</h3>
               <p>FrontDesk</p>
             </div>
-            <Button
-              onClick={handleEnableDiscord}
-              disabled={integrations.hasReachedLimit}
-            >
-              Enable
-            </Button>
+            <Button onClick={handleEnableDiscord}>Enable</Button>
           </div>
         )}
       </div>
@@ -223,7 +217,7 @@ function RouteComponent() {
           )}
         </CardContent>
       </Card>
-      {integration?.enabled && <ThreadImportLink />}
+      {integration?.enabled && <ThreadImportOffer integration={integration} />}
     </div>
   );
 }

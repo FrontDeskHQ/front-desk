@@ -2092,7 +2092,7 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
     },
   },
   {
-    // "Known and being worked on" is In progress, not Resolved: the customer is
+    // "Known and being worked on" is In progress, not Done: the customer is
     // still owed an update when the linked issue lands. The forward-looking
     // test is what separates the two, and it is the easiest one to get wrong.
     expected: {
@@ -2170,57 +2170,6 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
       },
       threads: {
         ts3: mkThread("ts3", "Search results lag behind new records"),
-      },
-    },
-  },
-  {
-    // Gone quiet after an answer. Closed, not Resolved — they differ on
-    // outcome, not on degree — and `abandoned` cites nothing, because the
-    // silence itself is the evidence.
-    expected: {
-      expectedStatus: 3,
-      expectedWitnessClass: "abandoned",
-      mustIncludePrimaryKinds: ["set_status"],
-      requiresReplyDraft: false,
-    },
-    input: {
-      hasTeamReply: true,
-      hints: {},
-      sourceInputMessageId: "ts4m2",
-      summary: {
-        entities: ["webhooks"],
-        expectedAction: "close stale thread",
-        keywords: ["webhook", "signature", "no response"],
-        shortDescription:
-          "Support asked for the failing webhook signature and the customer never responded.",
-        title: "Webhook signature verification question",
-      },
-      threadId: "ts4",
-      threadMessages: [
-        {
-          id: "ts4m1",
-          authorId: "cs4",
-          role: "customer",
-          createdAt: now,
-          content:
-            "Our webhook signature check is failing sometimes. Any ideas?",
-        },
-        {
-          id: "ts4m2",
-          authorId: "as4",
-          role: "teammate",
-          createdAt: now,
-          content:
-            "Happy to dig in — can you send one failing request id and the raw signature header you computed?",
-        },
-      ],
-      threadName: "Webhook signature verification question",
-      triggers: [{ kind: "sla" }],
-    },
-    name: "status: silence after a reply is abandoned -> closed",
-    toolFixtures: {
-      threads: {
-        ts4: mkThread("ts4", "Webhook signature verification question"),
       },
     },
   },

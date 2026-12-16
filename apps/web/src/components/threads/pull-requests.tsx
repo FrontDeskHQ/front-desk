@@ -22,7 +22,6 @@ import {
   formatMirrorEntityLabel,
 } from "./external-entities";
 import type { MirrorEntity } from "./external-entities";
-import { LinkedPrSuggestionsSection } from "./linked-pr-suggestions-section";
 
 interface PullRequestsSectionProps {
   threadId: string;
@@ -235,12 +234,6 @@ export function PullRequestsSection({
             </ActionButton>
           )} */}
         </div>
-        <LinkedPrSuggestionsSection
-          threadId={threadId}
-          externalPrId={externalPrId}
-          user={user}
-          captureThreadEvent={captureThreadEvent}
-        />
       </div>
     </div>
   );

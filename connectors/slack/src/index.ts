@@ -19,6 +19,7 @@ import type {
 import { App } from "@slack/bolt";
 import { WebClient } from "@slack/web-api";
 import type { MessageElement } from "@slack/web-api/dist/types/response/ConversationsHistoryResponse";
+import { threadImportCutoff } from "@workspace/schemas/integration/shared";
 import {
   createLogger,
   flushSharedLogger,
@@ -27,7 +28,6 @@ import {
 import { parse } from "@workspace/utils/md-tiptap";
 
 import { slackAuthorName } from "./lib/author-name";
-import { closeDigestWorker, initializeDigestWorker } from "./lib/digest-queue";
 import { installationStore } from "./lib/installation-store";
 import { fetchClient, store } from "./lib/live-state";
 import { formatSlackOutboundText } from "./lib/markdown-to-mrkdwn";
@@ -434,6 +434,10 @@ const createSlackImportSource = (
     return author;
   };
 
+  // Slack filters by root timestamp server-side, so history past the import
+  // window is never paged through.
+  const oldest = String(threadImportCutoff(new Date()).getTime() / 1000);
+
   async function* listChannelThreads(channel: { id: string; name: string }) {
     let cursor: string | undefined;
     do {
@@ -441,6 +445,7 @@ const createSlackImportSource = (
         channel: channel.id,
         cursor,
         limit: 200,
+        oldest,
       });
       if (!page.ok) {
         throw new Error(
@@ -1016,9 +1021,6 @@ let closeThreadImportWorker = async (): Promise<void> => {};
   });
   closeThreadImportWorker = () => threadImportWorker.close();
 
-  // Initialize the digest delivery worker
-  initializeDigestWorker(getClientForTeam);
-
   setTimeout(async () => {
     // Watch un-replicated outbound messages/updates for Slack threads and
     // deliver them; the framework owns the round-trip of external message ids.
@@ -1038,7 +1040,6 @@ let closeThreadImportWorker = async (): Promise<void> => {};
 const shutdown = async () => {
   console.log("[Slack] Shutting down...");
   await closeThreadImportWorker();
-  await closeDigestWorker();
   try {
     await flushSharedLogger();
   } catch (error) {

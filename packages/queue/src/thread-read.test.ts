@@ -376,7 +376,7 @@ describe(ThreadReadQueueManager, () => {
     const newerPending = JSON.stringify({
       generation: 99,
       priority: 1,
-      triggers: [{ kind: "sla" }],
+      triggers: [{ kind: "manual" }],
     });
     redis.onGet = (key) => {
       if (
@@ -604,7 +604,7 @@ describe(ThreadReadQueueManager, () => {
 
     let newerSettled = false;
     const newerEnqueue = manager
-      .enqueue("t1", [{ kind: "sla" }])
+      .enqueue("t1", [{ kind: "manual" }])
       .finally(() => {
         newerSettled = true;
       });
@@ -625,7 +625,7 @@ describe(ThreadReadQueueManager, () => {
     expect(queue.jobs.get("thread:t1:read")?.data.triggers).toStrictEqual([
       { kind: "message" },
       prTrigger("pr-1"),
-      { kind: "sla" },
+      { kind: "manual" },
     ]);
   });
 
@@ -634,14 +634,14 @@ describe(ThreadReadQueueManager, () => {
     await Promise.all([
       manager.enqueue("t1", [prTrigger("pr-1")]),
       manager.enqueue("t1", [prTrigger("pr-2")]),
-      manager.enqueue("t1", [{ kind: "sla" }]),
+      manager.enqueue("t1", [{ kind: "manual" }]),
     ]);
 
     expect(queue.jobs.size).toBe(1);
     expect(queue.jobs.get("thread:t1:read")?.data.triggers).toStrictEqual([
       prTrigger("pr-1"),
       prTrigger("pr-2"),
-      { kind: "sla" },
+      { kind: "manual" },
     ]);
   });
 });

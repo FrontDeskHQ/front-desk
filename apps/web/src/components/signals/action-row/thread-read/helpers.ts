@@ -1,11 +1,11 @@
 import {
   ACTION_KIND_VERB,
   ACTION_KIND_VERB_PAST,
-  STATUS_CLOSED,
+  fromStoredStatus,
+  STATUS_DONE,
   STATUS_DUPLICATED,
   STATUS_IN_PROGRESS,
   STATUS_OPEN,
-  STATUS_RESOLVED,
 } from "@workspace/schemas/signals";
 import type { Action, ReplyAction } from "@workspace/schemas/signals";
 import { getErrorMessage, getErrorReason } from "api/errors";
@@ -99,11 +99,9 @@ function actionAppliedPhrase(action: Action): string {
     case "mark_duplicate":
       return "Marked as duplicate";
     case "set_status":
-      switch (action.status) {
-        case STATUS_RESOLVED:
-          return "Thread resolved";
-        case STATUS_CLOSED:
-          return "Thread closed";
+      switch (fromStoredStatus(action.status)) {
+        case STATUS_DONE:
+          return "Marked as done";
         case STATUS_DUPLICATED:
           return "Marked as duplicate";
         case STATUS_OPEN:

@@ -51,7 +51,6 @@ export const MESSAGES = {
     ),
     createdAt: new Date(NOW - 1000 * 60 * 3),
     id: "msg-agent",
-    markedAsAnswer: false,
   },
   customer: {
     author: { name: "Jordan Chen" },
@@ -60,7 +59,6 @@ export const MESSAGES = {
     ),
     createdAt: new Date(NOW - 1000 * 60 * 4),
     id: "msg-customer",
-    markedAsAnswer: false,
   },
   human: {
     author: { name: "Pedro" },
@@ -69,7 +67,6 @@ export const MESSAGES = {
     ),
     createdAt: new Date(NOW - 1000 * 30),
     id: "msg-human",
-    markedAsAnswer: false,
   },
   pushback: {
     author: { name: "Jordan Chen" },
@@ -78,6 +75,5 @@ export const MESSAGES = {
     ),
     createdAt: new Date(NOW - 1000 * 60 * 2),
     id: "msg-pushback",
-    markedAsAnswer: false,
   },
 } as const satisfies Record<string, MockMessage>;

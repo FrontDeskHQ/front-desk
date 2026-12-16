@@ -6,3 +6,6 @@ export const reflagClient = new ReflagClient({
     show: false,
   },
 });
+
+/** Discord is off for new workspaces; this flag brings it back per workspace. */
+export const DISCORD_INTEGRATION_FLAG = "discord-integration";

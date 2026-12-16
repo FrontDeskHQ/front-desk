@@ -133,7 +133,8 @@ export type SupportEntryPointImportThreadPayload = z.infer<
 export type SupportEntryPointImportThreadOutcome =
   | "imported"
   | "exists"
-  | "exhausted";
+  | "exhausted"
+  | "too-old";
 
 /**
  * `issue-tracker` capability — invoked method contracts.
@@ -293,20 +294,6 @@ export const trackerReadOutcomeResultSchema = outcomeEntitySchema.extend({
 });
 export type TrackerReadOutcomeResult = z.infer<
   typeof trackerReadOutcomeResultSchema
->;
-
-/**
- * `issue-tracker` `setState` — push an open/closed state onto an existing issue,
- * keeping the external issue in sync with its linked thread's status. Routed by
- * the mirrored entity's owning integration; there is no provider selection.
- */
-export const issueTrackerSetStatePayloadSchema = z.object({
-  entity: capabilityEntityRefSchema,
-  state: z.enum(["open", "closed"]),
-});
-
-export type IssueTrackerSetStatePayload = z.infer<
-  typeof issueTrackerSetStatePayloadSchema
 >;
 
 /**

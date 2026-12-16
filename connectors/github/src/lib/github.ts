@@ -171,34 +171,6 @@ export const createIssue = async (
   }
 };
 
-export const setIssueState = async (
-  installationId: number,
-  owner: string,
-  repo: string,
-  issueNumber: number,
-  state: "open" | "closed"
-) => {
-  try {
-    const octokit = await getOctokit(installationId);
-    const { data } = await octokit.request(
-      "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
-      {
-        headers: {
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-        issue_number: issueNumber,
-        owner,
-        repo,
-        state,
-      }
-    );
-    return data;
-  } catch (error) {
-    console.error(`Error setting issue state:`, error);
-    throw error;
-  }
-};
-
 /**
  * Post a comment on an issue or pull request. GitHub models PR comments through
  * the issues comments endpoint, so this covers both.

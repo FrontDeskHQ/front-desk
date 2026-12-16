@@ -1,5 +1,6 @@
 // TODO refactor with new live-state mental model
 import { callerOriginSchema } from "@workspace/schemas/message-roles";
+import { threadStatusSchema } from "@workspace/schemas/signals";
 import { ulid } from "ulid";
 import z from "zod";
 
@@ -90,7 +91,7 @@ const threadCreateInputSchema = z.object({
   id: z.string().optional(),
   message: z.union([z.string(), z.any()]),
   organizationId: z.string().optional(),
-  status: z.number().int().min(0).max(4).optional(),
+  status: threadStatusSchema.optional(),
   title: z.string().min(3),
   userId: z.string().optional(),
   userName: z.string().optional(),

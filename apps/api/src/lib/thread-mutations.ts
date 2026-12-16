@@ -2,16 +2,16 @@ import type { InferLiveObject } from "@live-state/sync";
 import type { ServerDB } from "@live-state/sync/server";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
 import {
+  isThreadStatus,
   PRIORITY_LABELS,
   STATUS_DUPLICATED,
-  syncsUpstream,
   threadReadSchema,
+  threadStatusSchema,
 } from "@workspace/schemas/signals";
 import { addDays } from "date-fns";
 import { z } from "zod";
 
 import { schema } from "../live-state/schema";
-import { syncLinkedIssueState } from "./capability-dispatch";
 import {
   fanOutEntityFinished,
   isExternalEntityFinished,
@@ -27,7 +27,7 @@ export const setStatusInputSchema = z.object({
   recordActivity: z.boolean().optional(),
   replicatedStr: z.string().optional(),
   source: z.string().optional(),
-  status: z.number().int().min(0).max(4),
+  status: threadStatusSchema,
   threadId: z.string(),
   userId: z.string().optional(),
   userName: z.string().optional(),
@@ -81,7 +81,7 @@ export const unlinkPullRequestInputSchema = z.object({
 
 // Re-exported for existing importers; the taxonomy itself lives in
 // @workspace/schemas/signals alongside the membership sets (ADR 0015).
-export { STATUS_CLOSED, STATUS_DUPLICATED } from "@workspace/schemas/signals";
+export { STATUS_DUPLICATED } from "@workspace/schemas/signals";
 
 export const markDuplicateInputSchema = z.object({
   duplicateOfThreadId: z.string().min(1),
@@ -205,34 +205,22 @@ export const runSetThreadStatus = async (
     throw errors.notFound("thread");
   }
 
+  // Internal callers (agent bundles) reach this without the input schema.
+  if (!isThreadStatus(input.status)) {
+    throw errors.badRequest(
+      "INVALID_STATUS",
+      `Unknown thread status: ${input.status}`
+    );
+  }
+
   const oldStatus = thread.status ?? 0;
   if (oldStatus === input.status) {
     return { thread, unchanged: true as const };
   }
 
   await db.thread.update(input.threadId, { status: input.status });
-
-  // Finish a linked external issue alongside the thread. Routed by the linked
-  // issue's owning integration (best-effort, never blocks the status change).
-  //
-  // Set membership, not `>=` (ADR 0015): `duplicated` is finished but does NOT
-  // sync, because the customer's need moved to another thread rather than being
-  // settled — matching `runMarkDuplicate`, which reaches that status directly
-  // and syncs nothing.
-  //
-  // One-way. Un-finishing a thread never reopens the issue: a customer writing
-  // back is not evidence the engineering work regressed, and the external system
-  // is authoritative for issue state. Undo is the sole exception and reopens
-  // explicitly from the `autonomousAction.undo` handler.
-  const wasSyncing = syncsUpstream(oldStatus);
-  const isSyncing = syncsUpstream(input.status);
-  if (thread.externalIssueId && isSyncing && !wasSyncing) {
-    await syncLinkedIssueState(db, {
-      closed: true,
-      externalIssueId: thread.externalIssueId,
-      organizationId: input.organizationId,
-    });
-  }
+  // The status stays in FrontDesk: a linked GitHub or Linear issue is never
+  // closed or reopened from here. Engineering owns its own state.
 
   const shouldRecordActivity =
     actor.userId !== null || options?.recordActivity === true;

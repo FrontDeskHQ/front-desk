@@ -104,9 +104,6 @@ export function MockThreadDetailPage({
   readDraft,
   className,
 }: MockThreadDetailPageProps) {
-  const answerMessage = replies.find(
-    (slot) => slot.visible && slot.message.markedAsAnswer
-  )?.message;
   const visibleReplies = replies.filter((slot) => slot.visible);
   const showRepliesSection =
     repliesHeadingVisible || visibleReplies.length > 0 || layout === "scripted";
@@ -161,14 +158,6 @@ export function MockThreadDetailPage({
                     className="flex flex-col gap-4"
                   >
                     <Separator />
-                    {answerMessage ? (
-                      <ThreadReply
-                        message={asAppMessage(answerMessage)}
-                        canMarkAsAnswer={false}
-                        highlight={false}
-                        asCard
-                      />
-                    ) : null}
                     <h2 className="py-2 text-base">Replies</h2>
                   </Reveal>
                 ) : null}
@@ -179,11 +168,7 @@ export function MockThreadDetailPage({
                     visible={slot.visible}
                     layout={layout}
                   >
-                    <ThreadReply
-                      message={asAppMessage(slot.message)}
-                      canMarkAsAnswer={false}
-                      highlight={false}
-                    />
+                    <ThreadReply message={asAppMessage(slot.message)} />
                   </Reveal>
                 ))}
               </div>

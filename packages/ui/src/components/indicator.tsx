@@ -64,13 +64,8 @@ export const statusValues: Record<number, AngleStatus | PredefinedShapeStatus> =
     },
     2: {
       color: "dark:text-green-700 text-green-600",
-      label: "Resolved",
+      label: "Done",
       predefinedShape: "check",
-    },
-    3: {
-      color: "text-foreground-tertiary",
-      label: "Closed",
-      predefinedShape: "x",
     },
     4: {
       color: "text-foreground-tertiary",

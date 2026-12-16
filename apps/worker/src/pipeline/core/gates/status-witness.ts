@@ -1,6 +1,7 @@
 import {
   isFinishedStatus,
-  STATUS_RESOLVED,
+  isThreadStatus,
+  STATUS_DONE,
   WITNESS_JUSTIFIES,
 } from "@workspace/schemas/signals";
 import type { Action } from "@workspace/schemas/signals";
@@ -26,6 +27,10 @@ const isGroundedReply = (action: Action): boolean =>
 export const statusWitnessGate: ActionGate = async (action, ctx) => {
   if (action.kind !== "set_status") {
     return allow();
+  }
+
+  if (!isThreadStatus(action.status)) {
+    return deny(`unknown_status:${action.status}`);
   }
 
   if (!isFinishedStatus(action.status)) {
@@ -57,14 +62,14 @@ export const statusWitnessGate: ActionGate = async (action, ctx) => {
     return deny(`entity_outcome_not_delivered:${witness.outcome ?? "missing"}`);
   }
 
-  // Resolving is the one finish the customer is owed a word about: it ends a
-  // conversation they still believe is live. `abandoned` → Closed is exempt —
-  // there is nobody left to tell, and a "closing for inactivity" note is a
-  // product decision, not a gate precondition.
-  if (action.status === STATUS_RESOLVED) {
+  // Finishing as Done ends a conversation the customer still believes is
+  // live, so they are owed a word about it. `abandoned` is exempt: there is
+  // nobody left to tell, and a "closing for inactivity" note is a product
+  // decision, not a gate precondition.
+  if (action.status === STATUS_DONE && witness.class !== "abandoned") {
     const sendingReply = ctx.autoSiblings.some(isGroundedReply);
     if (!sendingReply) {
-      return deny("resolve_without_reply");
+      return deny("done_without_reply");
     }
   }
 

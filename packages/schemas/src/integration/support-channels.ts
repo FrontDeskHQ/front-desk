@@ -1,4 +1,5 @@
 import { discordIntegrationSchema } from "./discord";
+import type { ThreadImportStatus } from "./shared";
 import { slackIntegrationSchema } from "./slack";
 
 /** A support channel as "Import threads" addresses it. `id` is the key the
@@ -44,4 +45,25 @@ export const selectedSupportChannels = (
       return null;
     }
   }
+};
+
+/**
+ * Selected support channels that still need an import. A run covers its
+ * channels while it is going and once it finishes with no failures; a run
+ * that failed (even partly), or never reported a status, leaves them pending.
+ */
+export const channelsAwaitingImport = (
+  selected: SupportChannel[],
+  runs: { channels: { id: string }[]; status: ThreadImportStatus | null }[]
+): SupportChannel[] => {
+  const covered = new Set(
+    runs
+      .filter(
+        (run) =>
+          run.status !== null &&
+          (run.status.state !== "done" || run.status.failed === 0)
+      )
+      .flatMap((run) => run.channels.map((c) => c.id))
+  );
+  return selected.filter((c) => !covered.has(c.id));
 };
