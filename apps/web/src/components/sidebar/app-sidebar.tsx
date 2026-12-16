@@ -11,7 +11,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@workspace/ui/components/sidebar";
-import { Activity, MessagesSquare } from "lucide-react";
+import { Activity, Inbox, MessagesSquare } from "lucide-react";
 
 import { OrgSwitcher } from "./organization-switcher";
 import { Widget } from "./widget";
@@ -24,6 +24,12 @@ interface Item {
 }
 
 const items: Item[] = [
+  {
+    icon: Inbox,
+    route: "/app/_workspace/_main/feed/",
+    title: "Feed",
+    url: "/app/feed/",
+  },
   {
     icon: Activity,
     route: "/app/_workspace/_main/signal/",

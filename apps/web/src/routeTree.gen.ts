@@ -38,6 +38,7 @@ import { Route as AppWorkspaceSettingsUserIndexRouteImport } from "./routes/app/
 import { Route as AppWorkspaceSettingsOrganizationIndexRouteImport } from "./routes/app/_workspace/settings/organization/index"
 import { Route as AppWorkspaceMainThreadsIndexRouteImport } from "./routes/app/_workspace/_main/threads/index"
 import { Route as AppWorkspaceMainSignalIndexRouteImport } from "./routes/app/_workspace/_main/signal/index"
+import { Route as AppWorkspaceMainFeedIndexRouteImport } from "./routes/app/_workspace/_main/feed/index"
 import { Route as AppWorkspaceSettingsOrganizationTeamRouteImport } from "./routes/app/_workspace/settings/organization/team"
 import { Route as AppWorkspaceSettingsOrganizationSupportIntelligenceRouteImport } from "./routes/app/_workspace/settings/organization/support-intelligence"
 import { Route as AppWorkspaceSettingsOrganizationLabelsRouteImport } from "./routes/app/_workspace/settings/organization/labels"
@@ -210,6 +211,12 @@ const AppWorkspaceMainSignalIndexRoute =
     path: "/signal/",
     getParentRoute: () => AppWorkspaceMainRouteRoute,
   } as any)
+const AppWorkspaceMainFeedIndexRoute =
+  AppWorkspaceMainFeedIndexRouteImport.update({
+    id: "/feed/",
+    path: "/feed/",
+    getParentRoute: () => AppWorkspaceMainRouteRoute,
+  } as any)
 const AppWorkspaceSettingsOrganizationTeamRoute =
   AppWorkspaceSettingsOrganizationTeamRouteImport.update({
     id: "/team",
@@ -350,6 +357,7 @@ export interface FileRoutesByFullPath {
   "/app/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
   "/app/settings/organization/support-intelligence": typeof AppWorkspaceSettingsOrganizationSupportIntelligenceRoute
   "/app/settings/organization/team": typeof AppWorkspaceSettingsOrganizationTeamRoute
+  "/app/feed": typeof AppWorkspaceMainFeedIndexRoute
   "/app/signal": typeof AppWorkspaceMainSignalIndexRoute
   "/app/threads/": typeof AppWorkspaceMainThreadsIndexRoute
   "/app/settings/organization/": typeof AppWorkspaceSettingsOrganizationIndexRoute
@@ -389,6 +397,7 @@ export interface FileRoutesByTo {
   "/app/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
   "/app/settings/organization/support-intelligence": typeof AppWorkspaceSettingsOrganizationSupportIntelligenceRoute
   "/app/settings/organization/team": typeof AppWorkspaceSettingsOrganizationTeamRoute
+  "/app/feed": typeof AppWorkspaceMainFeedIndexRoute
   "/app/signal": typeof AppWorkspaceMainSignalIndexRoute
   "/app/threads": typeof AppWorkspaceMainThreadsIndexRoute
   "/app/settings/organization": typeof AppWorkspaceSettingsOrganizationIndexRoute
@@ -439,6 +448,7 @@ export interface FileRoutesById {
   "/app/_workspace/settings/organization/labels": typeof AppWorkspaceSettingsOrganizationLabelsRoute
   "/app/_workspace/settings/organization/support-intelligence": typeof AppWorkspaceSettingsOrganizationSupportIntelligenceRoute
   "/app/_workspace/settings/organization/team": typeof AppWorkspaceSettingsOrganizationTeamRoute
+  "/app/_workspace/_main/feed/": typeof AppWorkspaceMainFeedIndexRoute
   "/app/_workspace/_main/signal/": typeof AppWorkspaceMainSignalIndexRoute
   "/app/_workspace/_main/threads/": typeof AppWorkspaceMainThreadsIndexRoute
   "/app/_workspace/settings/organization/": typeof AppWorkspaceSettingsOrganizationIndexRoute
@@ -487,6 +497,7 @@ export interface FileRouteTypes {
     | "/app/settings/organization/labels"
     | "/app/settings/organization/support-intelligence"
     | "/app/settings/organization/team"
+    | "/app/feed"
     | "/app/signal"
     | "/app/threads/"
     | "/app/settings/organization/"
@@ -526,6 +537,7 @@ export interface FileRouteTypes {
     | "/app/settings/organization/labels"
     | "/app/settings/organization/support-intelligence"
     | "/app/settings/organization/team"
+    | "/app/feed"
     | "/app/signal"
     | "/app/threads"
     | "/app/settings/organization"
@@ -575,6 +587,7 @@ export interface FileRouteTypes {
     | "/app/_workspace/settings/organization/labels"
     | "/app/_workspace/settings/organization/support-intelligence"
     | "/app/_workspace/settings/organization/team"
+    | "/app/_workspace/_main/feed/"
     | "/app/_workspace/_main/signal/"
     | "/app/_workspace/_main/threads/"
     | "/app/_workspace/settings/organization/"
@@ -808,6 +821,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppWorkspaceMainSignalIndexRouteImport
       parentRoute: typeof AppWorkspaceMainRouteRoute
     }
+    "/app/_workspace/_main/feed/": {
+      id: "/app/_workspace/_main/feed/"
+      path: "/feed"
+      fullPath: "/app/feed"
+      preLoaderRoute: typeof AppWorkspaceMainFeedIndexRouteImport
+      parentRoute: typeof AppWorkspaceMainRouteRoute
+    }
     "/app/_workspace/settings/organization/team": {
       id: "/app/_workspace/settings/organization/team"
       path: "/team"
@@ -995,6 +1015,7 @@ const AppWorkspaceMainThreadsRouteRouteWithChildren =
 interface AppWorkspaceMainRouteRouteChildren {
   AppWorkspaceMainThreadsRouteRoute: typeof AppWorkspaceMainThreadsRouteRouteWithChildren
   AppWorkspaceMainIndexRoute: typeof AppWorkspaceMainIndexRoute
+  AppWorkspaceMainFeedIndexRoute: typeof AppWorkspaceMainFeedIndexRoute
   AppWorkspaceMainSignalIndexRoute: typeof AppWorkspaceMainSignalIndexRoute
 }
 
@@ -1002,6 +1023,7 @@ const AppWorkspaceMainRouteRouteChildren: AppWorkspaceMainRouteRouteChildren = {
   AppWorkspaceMainThreadsRouteRoute:
     AppWorkspaceMainThreadsRouteRouteWithChildren,
   AppWorkspaceMainIndexRoute: AppWorkspaceMainIndexRoute,
+  AppWorkspaceMainFeedIndexRoute: AppWorkspaceMainFeedIndexRoute,
   AppWorkspaceMainSignalIndexRoute: AppWorkspaceMainSignalIndexRoute,
 }
 

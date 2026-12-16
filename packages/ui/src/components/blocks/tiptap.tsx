@@ -153,7 +153,11 @@ export function EditorInput({
   // TODO paste markdown
   const editor = useEditor({
     autofocus: autoFocus,
-    content: context.value,
+    // A bare node array becomes a Fragment, not a doc, and Tiptap crashes on
+    // it ("reading 'schema'"). Wrap a non-empty starting value in a doc.
+    content: context.value.length
+      ? { content: context.value, type: "doc" }
+      : context.value,
     extensions: [
       ...EditorExtensions,
       Placeholder.configure({
