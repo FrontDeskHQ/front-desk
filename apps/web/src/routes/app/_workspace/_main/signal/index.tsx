@@ -67,7 +67,6 @@ function RouteComponent() {
           organizationCreatedAt={orgCreatedAt}
           userId={user.id}
           userName={user.name}
-          posthog={posthog ?? null}
         /> */}
         <ActionList
           organizationId={currentOrg.id}

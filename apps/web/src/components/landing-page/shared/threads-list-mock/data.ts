@@ -335,7 +335,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1830,
-    status: 3,
+    status: 2,
     title: "Resolved: webhook signature validation",
   },
 ];

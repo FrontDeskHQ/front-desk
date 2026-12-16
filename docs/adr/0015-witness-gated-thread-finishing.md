@@ -1,6 +1,6 @@
 # 0015 — Finishing a thread is witness-gated, and the upstream sync is one-way
 
-**Status:** Accepted **Date:** 2026-08-10 **References:** [ADR 0013](./0013-grounded-auto-reply.md), [ADR 0014](./0014-status-is-a-synthesis-action.md)
+**Status:** Accepted; status names amended by [ADR 0025](./0025-one-done-status.md) **Date:** 2026-08-10 **References:** [ADR 0013](./0013-grounded-auto-reply.md), [ADR 0014](./0014-status-is-a-synthesis-action.md)
 
 ## Context
 

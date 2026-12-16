@@ -73,12 +73,12 @@ export const ToolbarActions = ({
                 variant="outline"
                 className="bg-background-tertiary dark:bg-background-tertiary rounded-r-none! border-r-0"
                 size="lg"
-                tooltip="Resolve the thread"
+                tooltip="Mark the thread as done"
                 keybind="cmd+option+r"
                 onClick={onResolve}
               >
                 <CheckIcon />
-                Resolve
+                Done
               </ActionButton>
             </motion.div>
           )}

@@ -1,5 +1,6 @@
 // TODO refactor with new live-state mental model
 import { callerOriginSchema } from "@workspace/schemas/message-roles";
+import { STATUS_DONE } from "@workspace/schemas/signals";
 import { ulid } from "ulid";
 import z from "zod";
 
@@ -23,8 +24,6 @@ import {
 import { serializeMessageContent } from "../../lib/tiptap-content";
 import { publicRoute } from "../factories";
 import { schema } from "../schema";
-
-const STATUS_RESOLVED = 2;
 
 const messageCreateInputSchema = z.object({
   author: z
@@ -340,7 +339,7 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
           markedAsAnswer: true,
         });
         await trx.update(schema.thread, thread.id, {
-          status: STATUS_RESOLVED,
+          status: STATUS_DONE,
         });
       });
     }

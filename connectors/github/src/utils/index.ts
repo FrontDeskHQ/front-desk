@@ -1,7 +1,3 @@
-export const STATUS_OPEN = 0;
-export const STATUS_RESOLVED = 2;
-export const STATUS_CLOSED = 3;
-
 /**
  * Strip GitHub App install identity from opaque integration config, keeping
  * unrelated fields (e.g. csrfToken, selectedEvents). Shared by the connection

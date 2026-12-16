@@ -2,10 +2,12 @@ import type { InferLiveObject } from "@live-state/sync";
 import type { ServerDB } from "@live-state/sync/server";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
 import {
+  isThreadStatus,
   PRIORITY_LABELS,
   STATUS_DUPLICATED,
   syncsUpstream,
   threadReadSchema,
+  threadStatusSchema,
 } from "@workspace/schemas/signals";
 import { addDays } from "date-fns";
 import { z } from "zod";
@@ -27,7 +29,7 @@ export const setStatusInputSchema = z.object({
   recordActivity: z.boolean().optional(),
   replicatedStr: z.string().optional(),
   source: z.string().optional(),
-  status: z.number().int().min(0).max(4),
+  status: threadStatusSchema,
   threadId: z.string(),
   userId: z.string().optional(),
   userName: z.string().optional(),
@@ -81,7 +83,7 @@ export const unlinkPullRequestInputSchema = z.object({
 
 // Re-exported for existing importers; the taxonomy itself lives in
 // @workspace/schemas/signals alongside the membership sets (ADR 0015).
-export { STATUS_CLOSED, STATUS_DUPLICATED } from "@workspace/schemas/signals";
+export { STATUS_DUPLICATED } from "@workspace/schemas/signals";
 
 export const markDuplicateInputSchema = z.object({
   duplicateOfThreadId: z.string().min(1),
@@ -203,6 +205,14 @@ export const runSetThreadStatus = async (
     options?.preloadedThread ?? (await db.thread.one(input.threadId).get());
   if (!thread || thread.organizationId !== input.organizationId) {
     throw errors.notFound("thread");
+  }
+
+  // Internal callers (agent bundles) reach this without the input schema.
+  if (!isThreadStatus(input.status)) {
+    throw errors.badRequest(
+      "INVALID_STATUS",
+      `Unknown thread status: ${input.status}`
+    );
   }
 
   const oldStatus = thread.status ?? 0;

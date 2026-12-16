@@ -2092,7 +2092,7 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
     },
   },
   {
-    // "Known and being worked on" is In progress, not Resolved: the customer is
+    // "Known and being worked on" is In progress, not Done: the customer is
     // still owed an update when the linked issue lands. The forward-looking
     // test is what separates the two, and it is the easiest one to get wrong.
     expected: {
@@ -2174,11 +2174,10 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
     },
   },
   {
-    // Gone quiet after an answer. Closed, not Resolved — they differ on
-    // outcome, not on degree — and `abandoned` cites nothing, because the
-    // silence itself is the evidence.
+    // Gone quiet after an answer. Done with an `abandoned` witness, which cites
+    // nothing because the silence itself is the evidence, and needs no reply.
     expected: {
-      expectedStatus: 3,
+      expectedStatus: 2,
       expectedWitnessClass: "abandoned",
       mustIncludePrimaryKinds: ["set_status"],
       requiresReplyDraft: false,
@@ -2217,7 +2216,7 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
       threadName: "Webhook signature verification question",
       triggers: [{ kind: "sla" }],
     },
-    name: "status: silence after a reply is abandoned -> closed",
+    name: "status: silence after a reply is abandoned -> done",
     toolFixtures: {
       threads: {
         ts4: mkThread("ts4", "Webhook signature verification question"),
