@@ -1,0 +1,9 @@
+apps/web/src/lib/integrations/activate.ts
+  ai_agent 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f94214ff5b9f2ae3e7da0b4c99d4136be952aaba",
+  "prompts": {}
+}
