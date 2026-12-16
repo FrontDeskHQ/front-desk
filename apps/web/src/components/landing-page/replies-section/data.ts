@@ -26,7 +26,6 @@ export const CUSTOMER_MESSAGE: MockMessage = {
   ),
   createdAt: new Date(NOW - 1000 * 60 * 12),
   id: "msg-refund-customer",
-  markedAsAnswer: false,
 };
 
 export const READ_SUMMARY =

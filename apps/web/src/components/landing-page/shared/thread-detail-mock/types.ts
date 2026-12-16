@@ -7,7 +7,6 @@ export interface MockMessage {
   author: MockAuthor;
   content: string;
   createdAt: Date;
-  markedAsAnswer: boolean;
 }
 
 export interface MockLabel {

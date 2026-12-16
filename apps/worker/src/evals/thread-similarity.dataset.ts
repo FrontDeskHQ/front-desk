@@ -1243,7 +1243,6 @@ export const convertToThread = (data: FakeThreadData): Thread => {
       origin: null,
       isBackfill: false,
       externalMessageId: null,
-      markedAsAnswer: false,
     })),
     name: data.name,
     organizationId: TEST_ORGANIZATION_ID,

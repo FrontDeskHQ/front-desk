@@ -1,6 +1,6 @@
 /* mirror: app sidebar — apps/web/src/components/sidebar/app-sidebar.tsx
  * fork: apps/web/src/components/sidebar/app-sidebar.tsx @ 59006b69
- *   why: useMatches, Link, useFlag("in-app-search")
+ *   why: useMatches, Link
  * fork: apps/web/src/components/sidebar/organization-switcher.tsx @ 59006b69
  *   why: jotai org atom, auth logout, org switcher hook, PostHog
  * reuse: Sidebar, SidebarHeader, SidebarContent, SidebarGroup, SidebarMenu*,
