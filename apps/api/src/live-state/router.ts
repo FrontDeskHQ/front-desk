@@ -48,7 +48,6 @@ import {
   resolveIssueTrackerTarget,
 } from "../lib/issue-tracker";
 import { organizationMemberUserIds } from "../lib/organization-membership";
-import { dodopayments } from "../lib/payment";
 import { resend } from "../lib/resend";
 import { notifyWaitlistSignup } from "../lib/waitlist-discord";
 import {
@@ -370,11 +369,6 @@ export const router = createRouter({
         const userName = req.context?.user?.name ?? actor.userName ?? undefined;
         const organizationId = ulid().toLowerCase();
 
-        const dodopaymentsCustomer = await dodopayments?.customers.create({
-          email: userEmail,
-          name: userName,
-        });
-
         let organization;
         try {
           organization = await db.insert(schema.organization, {
@@ -387,8 +381,6 @@ export const router = createRouter({
             settings: {
               timezone: "UTC",
               actionAutonomy: getDefaultActionAutonomy(),
-              plan: "trial",
-              subscriptionStatus: null,
             },
           });
         } catch (error) {
@@ -401,17 +393,6 @@ export const router = createRouter({
           }
           throw error;
         }
-
-        await db.insert(schema.subscription, {
-          id: ulid().toLowerCase(),
-          organizationId,
-          customerId: dodopaymentsCustomer?.customer_id ?? null,
-          subscriptionId: null,
-          plan: "trial",
-          status: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
 
         await db.insert(schema.organizationUser, {
           id: ulid().toLowerCase(),
@@ -858,14 +839,12 @@ export const router = createRouter({
     organizationUser: privateRoute.withProcedures(({ mutation, query }) => ({
       /**
        * The caller's own org memberships (each with its organization) — SSR
-       * loaders (billing, onboarding, workspace shell). Always scoped to the
-       * session user; `withSubscriptions` includes billing state for the
-       * owner-facing billing screen.
+       * loaders (onboarding, workspace shell). Always scoped to the session
+       * user.
        */
       forUser: query(
         z.object({
           enabledOnly: z.boolean().optional(),
-          withSubscriptions: z.boolean().optional(),
         })
       ).handler(async ({ req, db }) => {
         const userId = req.context?.session?.userId;
@@ -876,16 +855,8 @@ export const router = createRouter({
           .where({
             userId,
             ...(req.input.enabledOnly ? { enabled: true } : {}),
-            // Subscriptions are owner-only: when requested, restrict to the
-            // caller's owner memberships so billing data never leaks to
-            // non-owner members.
-            ...(req.input.withSubscriptions ? { role: "owner" } : {}),
           })
-          .include({
-            organization: req.input.withSubscriptions
-              ? { include: { subscriptions: true } }
-              : true,
-          })
+          .include({ organization: true })
           .get();
       }),
       // Un-executed query returned to the client, which loads it via
@@ -918,10 +889,6 @@ export const router = createRouter({
               invites: true,
               integrations: true,
               threadImportRuns: true,
-              // `subscriptions` is intentionally NOT synced here: it carries
-              // billing identifiers and is owner-only (see subscription.forOrg).
-              // Feature-gating state lives in organization.settings (plan,
-              // subscriptionStatus), which syncs to every member.
               labels: true,
               organizationUsers: {
                 include: { user: true },
@@ -1369,26 +1336,6 @@ export const router = createRouter({
           }
 
           return { success: true };
-        }
-      ),
-    })),
-    subscription: privateRoute.withProcedures(({ query }) => ({
-      /**
-       * Subscription for an org — billing UI and the integration bots' backfill
-       * gate. Owner-only for sessions (matching the old read clause); internal
-       * bot keys read freely.
-       */
-      forOrg: query(z.object({ organizationId: z.string() })).handler(
-        async ({ db, req }) => {
-          authorize(req, {
-            organizationId: req.input.organizationId,
-            role: "owner",
-          });
-          return Object.values(
-            await db.find(schema.subscription, {
-              where: { organizationId: req.input.organizationId },
-            })
-          )[0];
         }
       ),
     })),

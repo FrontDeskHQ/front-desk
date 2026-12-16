@@ -16,11 +16,9 @@ import type { z } from "zod";
 
 import { ChannelPicker } from "~/components/channel-picker";
 import type { ChannelOption } from "~/components/channel-picker";
-import { LimitCallout } from "~/components/integration-settings/limit-callout";
 import { ThreadImportLink } from "~/components/integration-settings/thread-import";
 import { IntegrationWarningCallout } from "~/components/integration-settings/warning-callout";
 import { activeOrganizationAtom } from "~/lib/atoms";
-import { usePlanLimits } from "~/lib/hooks/query/use-plan-limits";
 import { activateSlack } from "~/lib/integrations/activate";
 import { fetchClient, mutate, query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
@@ -52,8 +50,6 @@ function RouteComponent() {
   const integration = useLiveQuery(
     query.integration.first({ organizationId: activeOrg?.id, type: "slack" })
   );
-
-  const { integrations } = usePlanLimits("slack");
 
   const parsedConfig: ReturnType<
     typeof slackIntegrationSchema.safeParse
@@ -106,10 +102,6 @@ function RouteComponent() {
   );
 
   const handleEnableSlack = async () => {
-    if (integrations.hasReachedLimit) {
-      return;
-    }
-
     if (!activeOrg?.id) {
       console.error("[Slack] No active organization selected");
       return;
@@ -143,7 +135,6 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-4">
-      {integrations.hasReachedLimit && <LimitCallout className="mb-4" />}
       {integration?.enabled &&
         (!parsedConfig?.data?.selectedChannels ||
           parsedConfig.data.selectedChannels.length === 0) && (
@@ -168,12 +159,7 @@ function RouteComponent() {
               <h3 className="text-muted-foreground">Built by</h3>
               <p>FrontDesk</p>
             </div>
-            <Button
-              onClick={handleEnableSlack}
-              disabled={integrations.hasReachedLimit}
-            >
-              Enable
-            </Button>
+            <Button onClick={handleEnableSlack}>Enable</Button>
           </div>
         )}
       </div>

@@ -133,7 +133,8 @@ export type SupportEntryPointImportThreadPayload = z.infer<
 export type SupportEntryPointImportThreadOutcome =
   | "imported"
   | "exists"
-  | "exhausted";
+  | "exhausted"
+  | "too-old";
 
 /**
  * `issue-tracker` capability — invoked method contracts.

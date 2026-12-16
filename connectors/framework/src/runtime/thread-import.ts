@@ -1,3 +1,4 @@
+import { threadImportCutoff } from "@workspace/schemas/integration/shared";
 import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
 
 import type { SupportEntryPointImportThreadPayload } from "../capabilities";
@@ -126,7 +127,11 @@ async function* newestFirst(
 /**
  * Run one import for an integration: walk the threads FrontDesk doesn't have,
  * newest first, importing each complete thread until the organization's
- * allowance is spent or history runs out. Threads that fail or have nothing
+ * allowance is spent or history runs out. Threads older than the import
+ * window are skipped, not a stop: a source's order is only roughly newest
+ * first (Discord lists archived threads by archive time), so a newer thread
+ * can still follow an old one. Sources stop listing once nothing in the window
+ * can follow. Threads that fail or have nothing
  * eligible don't spend allowance, so the run keeps going past them. The core
  * enforces the allowance on every thread; the up-front read only paces the
  * run and sizes its progress.
@@ -139,7 +144,9 @@ export const runThreadImport = async (
   context: ThreadImportContext,
   resolveSource: () => Promise<ThreadImportSource | null>
 ): Promise<void> => {
-  const startedAt = new Date().toISOString();
+  const now = new Date();
+  const startedAt = now.toISOString();
+  const cutoff = threadImportCutoff(now).getTime();
   let failed = 0;
   let imported = 0;
   let exhausted = false;
@@ -169,7 +176,10 @@ export const runThreadImport = async (
     );
 
     for await (const candidate of candidates) {
-      if (remaining !== null && imported >= remaining) {
+      if (candidate.startedAt < cutoff) {
+        continue;
+      }
+      if (imported >= remaining) {
         // An eligible-looking thread is left and the allowance is spent.
         exhausted = true;
         break;
@@ -205,6 +215,8 @@ export const runThreadImport = async (
           exhausted = true;
           break;
         }
+        // `exists` and `too-old` (the core's clock put it past the window)
+        // neither import nor fail.
       } catch (error) {
         console.error(
           `[thread-import] Failed to import ${context.provider} thread ${candidate.externalThreadId}:`,

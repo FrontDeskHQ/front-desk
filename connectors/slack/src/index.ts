@@ -19,6 +19,7 @@ import type {
 import { App } from "@slack/bolt";
 import { WebClient } from "@slack/web-api";
 import type { MessageElement } from "@slack/web-api/dist/types/response/ConversationsHistoryResponse";
+import { threadImportCutoff } from "@workspace/schemas/integration/shared";
 import {
   createLogger,
   flushSharedLogger,
@@ -433,6 +434,10 @@ const createSlackImportSource = (
     return author;
   };
 
+  // Slack filters by root timestamp server-side, so history past the import
+  // window is never paged through.
+  const oldest = String(threadImportCutoff(new Date()).getTime() / 1000);
+
   async function* listChannelThreads(channel: { id: string; name: string }) {
     let cursor: string | undefined;
     do {
@@ -440,6 +445,7 @@ const createSlackImportSource = (
         channel: channel.id,
         cursor,
         limit: 200,
+        oldest,
       });
       if (!page.ok) {
         throw new Error(

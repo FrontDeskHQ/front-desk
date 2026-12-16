@@ -17,7 +17,6 @@ import {
 import { useAtomValue } from "jotai/react";
 import {
   ArrowLeft,
-  Banknote,
   BookOpen,
   SparklesIcon,
   Cable,
@@ -81,12 +80,6 @@ const groups: {
         title: "Import threads",
         url: "/app/settings/organization/import",
         icon: Import,
-        role: "owner",
-      },
-      {
-        title: "Billing",
-        url: "/app/settings/organization/billing",
-        icon: Banknote,
         role: "owner",
       },
       {
