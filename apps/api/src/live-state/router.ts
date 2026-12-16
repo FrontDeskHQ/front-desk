@@ -386,13 +386,6 @@ export const router = createRouter({
             socials: null,
             settings: {
               timezone: "UTC",
-              digest: {
-                pendingReplyThresholdMinutes: 30,
-                time: "09:00",
-                slackChannelId: null,
-                slackChannelName: null,
-                lastDigestSentAt: null,
-              },
               actionAutonomy: getDefaultActionAutonomy(),
               plan: "trial",
               subscriptionStatus: null,
@@ -668,7 +661,7 @@ export const router = createRouter({
             // `setCapabilityPrimary`, which validates the capability and that the
             // pinned integration is enabled, configured, and provides it.
             // `.partial()` so a stripped patch can't materialize schema
-            // defaults (timezone, digest, plan) and silently reset existing
+            // defaults (timezone, plan) and silently reset existing
             // settings — only the keys actually sent are merged.
             settings: organizationSettingsSchema
               .omit({ capabilityPrimary: true, widgetIdentity: true })
