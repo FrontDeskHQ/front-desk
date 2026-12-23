@@ -4,6 +4,14 @@ export type ThreadRunOutcome = Awaited<
   ReturnType<typeof api.mutate.threadRun.start>
 >;
 
+/** The run never opened, so there is no row yet to retry or recover from. */
+export class RunNotStartedError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = "RunNotStartedError";
+  }
+}
+
 /**
  * One run of the thread pipeline: covers every message on the thread that no
  * completed run has. The caller must hold the thread's lease.
@@ -12,7 +20,11 @@ export const runThreadPipeline = async (
   threadId: string,
   { willRetry }: { willRetry: boolean }
 ): Promise<ThreadRunOutcome> => {
-  const run = await api.mutate.threadRun.start({ threadId });
+  const run = await api.mutate.threadRun
+    .start({ threadId })
+    .catch((error: unknown) => {
+      throw new RunNotStartedError(error);
+    });
   if (run.outcome === "skipped") {
     return run;
   }

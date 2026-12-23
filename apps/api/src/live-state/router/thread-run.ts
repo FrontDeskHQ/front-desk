@@ -14,20 +14,20 @@ import { publicRoute } from "../factories";
 
 /** Run records of the thread pipeline. Written by apps/loop-engine only. */
 export default publicRoute.withProcedures(({ mutation }) => ({
-  complete: mutation(completeThreadRunInputSchema).handler(({ db, req }) => {
+  complete: mutation(completeThreadRunInputSchema).handler(({ req }) => {
     requireInternalApiKey(req.context);
-    return runCompleteThreadRun(db, req.input);
+    return runCompleteThreadRun(req.input);
   }),
-  fail: mutation(failThreadRunInputSchema).handler(({ db, req }) => {
+  fail: mutation(failThreadRunInputSchema).handler(({ req }) => {
     requireInternalApiKey(req.context);
-    return runFailThreadRun(db, req.input);
+    return runFailThreadRun(req.input);
   }),
   recover: mutation(z.object({})).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
     return runRecoverThreadRuns(db);
   }),
-  start: mutation(startThreadRunInputSchema).handler(({ db, req }) => {
+  start: mutation(startThreadRunInputSchema).handler(({ req }) => {
     requireInternalApiKey(req.context);
-    return runStartThreadRun(db, req.input);
+    return runStartThreadRun(req.input);
   }),
 }));

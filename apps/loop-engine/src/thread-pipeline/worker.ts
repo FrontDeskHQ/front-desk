@@ -9,10 +9,11 @@ import type { Job } from "bullmq";
 import type Redis from "ioredis";
 
 import { withLease } from "../lib/lease";
-import { runThreadPipeline } from "./run";
+import { RunNotStartedError, runThreadPipeline } from "./run";
 
 const CONCURRENCY = 3;
 const BUSY_RETRY_MS = 2000;
+const NOT_STARTED_RETRY_MS = 15_000;
 
 const handleJob = async (
   redis: Redis,
@@ -47,6 +48,12 @@ const handleJob = async (
       requestLog.error(error instanceof Error ? error : String(error), {
         willRetry,
       });
+    }
+    // Until a run is open, this job is the only record of these messages. It
+    // waits for the API instead of using up its attempts.
+    if (error instanceof RunNotStartedError) {
+      await job.moveToDelayed(Date.now() + NOT_STARTED_RETRY_MS, token);
+      throw new DelayedError();
     }
     throw error;
   } finally {
