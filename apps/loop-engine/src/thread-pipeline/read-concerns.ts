@@ -71,7 +71,8 @@ A concern is one thing the customer needs settled: a question, a bug report, a r
 - Two things are separate concerns when one could be settled while the other stays open. A bug and a feature request are separate, even about the same screen. Two unrelated questions in one message are separate.
 - Several symptoms, details, examples or consequences of the same problem are one concern. So are a problem and the wish to have it fixed, a problem and the question of why it happens or when it will be fixed, and a goal and the steps the customer tried to reach it.
 - Asking for a workaround, an update, a refund for the problem or more urgency on a concern belongs to that concern.
-- Before you add a new concern, check the known ones. More details, a correction, an answer to the team's question or a complaint about waiting belongs to the known concern. Never list a known concern again as new.
+- Before you add a new concern, check the known ones. More details, a correction, an answer to the team's question, a complaint about waiting, or trouble with the answer the team gave (it didn't work, it fails with another error) belongs to the known concern. Never list a known concern again as new.
+- Something the customer mentions as already solved, or says they need no help with, is not a concern.
 - A withdrawn concern is over. If the customer needs that thing again, it is a new concern.
 
 # State
@@ -116,7 +117,7 @@ const toPrompt = (thread: ThreadSnapshot): string => {
     })
   );
   return `# Thread title
-${JSON.stringify(thread.threadTitle ?? "")}
+${JSON.stringify(thread.threadTitle)}
 
 # Known concerns
 ${concerns.join("\n") || "None"}

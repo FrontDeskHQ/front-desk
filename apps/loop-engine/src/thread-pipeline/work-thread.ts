@@ -1,7 +1,7 @@
 import type { ConcernChange, ConcernPlacement } from "@workspace/schemas/loops";
 
 import type { IndexedConcern } from "../lib/concern-index";
-import { embedTexts } from "../lib/embedding";
+import { embedTexts } from "../lib/model";
 import { placeConcern } from "./place-concern";
 import type { LoopCandidate } from "./place-concern";
 import { readConcerns } from "./read-concerns";

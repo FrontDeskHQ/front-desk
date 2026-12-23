@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { QdrantClient } from "@qdrant/js-client-rest";
 import { z } from "zod";
 
-import { EMBEDDING_DIMENSIONS } from "./embedding";
+import { EMBEDDING_DIMENSIONS } from "./model";
 
 /**
  * The gists of every concern, searchable by meaning. It only finds concerns:
