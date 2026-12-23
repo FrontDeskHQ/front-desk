@@ -61,7 +61,9 @@ export const addThreadRunJob = async (
   // With clock skew or a slow Redis the previous job can start while its key is
   // still there. BullMQ then drops this add and returns that job, which may
   // already have read the thread. An extra job finds nothing new and is free.
-  if (!(await job.isDelayed())) {
+  // "unknown" means a message sent at the same moment replaced this job.
+  const state = await job.getState();
+  if (state !== "delayed" && state !== "unknown") {
     await queue.add(THREAD_RUN_QUEUE, { threadId }, options);
   }
 };
