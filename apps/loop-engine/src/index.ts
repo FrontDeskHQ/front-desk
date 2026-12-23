@@ -35,7 +35,9 @@ const shutdown = async () => {
   await threadRunWorker.close();
   await threadRunQueue.close();
   await redis.quit();
-  await flushSharedLogger();
+  await flushSharedLogger().catch((error: unknown) => {
+    process.stderr.write(`Log flush failed on shutdown: ${String(error)}\n`);
+  });
   process.exit(0);
 };
 

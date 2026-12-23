@@ -392,7 +392,15 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           organizationId,
           priority: "low",
         });
-        await enqueueThreadRun(result.threadId, "import");
+        // The import is already stored, so a queue failure must not fail it.
+        try {
+          await enqueueThreadRun(result.threadId, "import");
+        } catch (error) {
+          console.error(
+            `Failed to queue a run for imported thread ${result.threadId}`,
+            error
+          );
+        }
       }
 
       return { outcome: result.outcome };

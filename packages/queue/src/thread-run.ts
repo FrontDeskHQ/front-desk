@@ -37,15 +37,18 @@ export const addThreadRunJob = async (
   priority: ThreadRunPriority
 ): Promise<void> => {
   const options = { delay: START_DELAY_MS, priority: PRIORITIES[priority] };
+  // An import joins a waiting job instead of replacing it, so it never takes
+  // away a live job's priority.
+  const replacesWaitingJob = priority === "live";
   const job = await queue.add(
     THREAD_RUN_QUEUE,
     { threadId },
     {
       ...options,
       deduplication: {
-        extend: true,
+        extend: replacesWaitingJob,
         id: threadId,
-        replace: true,
+        replace: replacesWaitingJob,
         ttl: QUIET_PERIOD_MS,
       },
     }

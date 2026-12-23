@@ -292,7 +292,7 @@ const loop = object("loop", {
   id: id(),
   organizationId: reference("organization.id").index(),
   /** Closed loop this one may be a regression of. */
-  regressionOfLoopId: string().nullable(),
+  regressionOfLoopId: reference("loop.id").nullable(),
   /** `LoopResolution`. Whether the loop is open is derived, never stored. */
   resolution: string().default("unresolved"),
   title: string(),
@@ -329,7 +329,7 @@ const threadRun = object("threadRun", {
   organizationId: reference("organization.id").index(),
   startedAt: timestamp().index(),
   /** `ThreadRunStatus` */
-  status: string(),
+  status: string().index(),
   threadId: reference("thread.id").index(),
   updatedAt: timestamp().index(),
 });

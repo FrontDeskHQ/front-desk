@@ -73,7 +73,7 @@ export default defineRailway(() => {
   });
   const loopEngine = service("loop-engine", {
     source: frontDesk,
-    build: { buildCommand: "bun run build -F loop-engine...", builder: "RAILPACK", watchPatterns: ["apps/api/**", "apps/loop-engine/**", "packages/queue/**", "packages/schemas/**", "packages/utils/**"] },
+    build: { buildCommand: "bun run build -F loop-engine...", builder: "RAILPACK", watchPatterns: ["bun.lock", "package.json", "apps/api/**", "apps/loop-engine/**", "packages/queue/**", "packages/schemas/**", "packages/utils/**"] },
     start: "cd apps/loop-engine && bun run start",
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     replicas: { "us-east4-eqdc4a": 1 },

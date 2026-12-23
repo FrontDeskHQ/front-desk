@@ -45,18 +45,28 @@ const MAX_ATTEMPTS = 15;
  * winner's write before it decides anything.
  */
 const withLockedRuns = <T>(
-  by: { id: string } | { threadId: string },
+  by: { runId: string } | { threadId: string },
   handler: (db: Db) => Promise<T>
 ): Promise<T> =>
   storage.transaction(async ({ trx }) => {
-    const [column, value] =
-      "id" in by ? ["id", by.id] : ["threadId", by.threadId];
+    const { internalDB } = trx as unknown as {
+      internalDB: SQLStorage["internalDB"];
+    };
+    if ("threadId" in by) {
+      // The thread's first run has no row to lock yet, so lock the thread too.
+      await internalDB
+        .selectFrom("thread")
+        .select("id")
+        .where("id", "=", by.threadId)
+        .forNoKeyUpdate()
+        .execute();
+    }
+    const runs = internalDB.selectFrom("threadRun").select("id");
     await (
-      trx as unknown as { internalDB: SQLStorage["internalDB"] }
-    ).internalDB
-      .selectFrom("threadRun")
-      .select("id")
-      .where(column, "=", value)
+      "threadId" in by
+        ? runs.where("threadId", "=", by.threadId)
+        : runs.where("id", "=", by.runId)
+    )
       .forUpdate()
       .execute();
     return handler(createServerDB(trx, schema));
@@ -159,7 +169,7 @@ export const runCompleteThreadRun = ({
   attempt,
   runId,
 }: z.infer<typeof completeThreadRunInputSchema>) =>
-  withLockedRuns({ id: runId }, async (db) => {
+  withLockedRuns({ runId }, async (db) => {
     const run = await requireRun(db, runId);
     if (run.status !== RUNNING || run.attempts !== attempt) {
       throw errors.conflict(
@@ -183,7 +193,7 @@ export const runFailThreadRun = ({
   runId,
   willRetry,
 }: z.infer<typeof failThreadRunInputSchema>) =>
-  withLockedRuns({ id: runId }, async (db) => {
+  withLockedRuns({ runId }, async (db) => {
     const run = await requireRun(db, runId);
     // Either the run finished and only the reply to `complete` was lost, or a
     // later attempt has taken over. Both ways this error no longer matters.

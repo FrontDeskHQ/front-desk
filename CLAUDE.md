@@ -151,6 +151,8 @@ Copy `apps/api/.env.local.example` to `apps/api/.env.local` and configure:
 - `GOOGLE_GENERATIVE_AI_API_KEY` - Gemini API for embeddings
 - Auth provider credentials (Google OAuth, etc.)
 
+The loop engine has its own file: copy `apps/loop-engine/.env.local.example` to `apps/loop-engine/.env.local` and set `DISCORD_BOT_KEY` to the same value as in the API.
+
 ## Agent skills
 
 ### Issue tracker

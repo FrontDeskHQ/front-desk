@@ -14,23 +14,24 @@ import { RunNotStartedError, runThreadPipeline } from "./run";
 const CONCURRENCY = 3;
 const BUSY_RETRY_MS = 2000;
 const NOT_STARTED_RETRY_MS = 15_000;
+const NOT_STARTED_GIVE_UP_MS = 24 * 3_600_000;
 
 const handleJob = async (
   redis: Redis,
   job: Job<ThreadRunJobData>,
   token?: string
 ): Promise<void> => {
-  const { threadId } = threadRunJobSchema.parse(job.data);
   const attempt = job.attemptsMade + 1;
   const willRetry = attempt < (job.opts.attempts ?? 1);
   const requestLog = createLogger({
     action: "loop_engine.thread_run",
     job: { attempt, id: job.id },
-    threadId,
   });
   let status = 200;
 
   try {
+    const { threadId } = threadRunJobSchema.parse(job.data);
+    requestLog.set({ threadId });
     const result = await withLease(
       redis,
       `frontdesk:thread-run:${threadId}`,
@@ -50,8 +51,11 @@ const handleJob = async (
       });
     }
     // Until a run is open, this job is the only record of these messages. It
-    // waits for the API instead of using up its attempts.
-    if (error instanceof RunNotStartedError) {
+    // waits out an outage or a bad deploy instead of using up its attempts.
+    if (
+      error instanceof RunNotStartedError &&
+      Date.now() - job.timestamp < NOT_STARTED_GIVE_UP_MS
+    ) {
       await job.moveToDelayed(Date.now() + NOT_STARTED_RETRY_MS, token);
       throw new DelayedError();
     }

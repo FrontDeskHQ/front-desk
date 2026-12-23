@@ -23,9 +23,19 @@ const recover = async (queue: ThreadRunQueue): Promise<void> => {
   }
 };
 
-/** Queues runs that lost their job again, now and every minute. */
+/** Queues runs that lost their job again: now, then a minute after each scan. */
 export const startRecovery = (queue: ThreadRunQueue): (() => void) => {
-  void recover(queue);
-  const timer = setInterval(() => void recover(queue), INTERVAL_MS);
-  return () => clearInterval(timer);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const scan = async () => {
+    await recover(queue);
+    if (!stopped) {
+      timer = setTimeout(scan, INTERVAL_MS);
+    }
+  };
+  void scan();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
 };
