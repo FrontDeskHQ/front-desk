@@ -109,15 +109,23 @@
     "apps/loop-engine": {
       "name": "loop-engine",
       "dependencies": {
+        "@ai-sdk/google": "^4.0.42",
+        "@ai-sdk/openai": "^4.0.42",
         "@live-state/sync": "catalog:",
+        "@qdrant/js-client-rest": "^1.16.2",
         "@workspace/queue": "workspace:*",
+        "@workspace/schemas": "workspace:*",
         "@workspace/utils": "workspace:*",
+        "ai": "^7.0.62",
         "api": "workspace:*",
         "bullmq": "^5.0.0",
         "ioredis": "^5.3.2",
+        "ulid": "^3.0.0",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@types/bun": "latest",
+        "dotenv": "^16.6.1",
       },
       "peerDependencies": {
         "typescript": "catalog:",

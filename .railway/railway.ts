@@ -77,7 +77,7 @@ export default defineRailway(() => {
     start: "cd apps/loop-engine && bun run start",
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     replicas: { "us-east4-eqdc4a": 1 },
-    env: { AXIOM_DATASET: preserve(), AXIOM_TOKEN: preserve(), DISCORD_BOT_KEY: preserve(), LIVE_STATE_API_URL: preserve(), REDIS_URL: preserve() },
+    env: { AXIOM_DATASET: preserve(), AXIOM_TOKEN: preserve(), DISCORD_BOT_KEY: preserve(), GOOGLE_GENERATIVE_AI_API_KEY: preserve(), LIVE_STATE_API_URL: preserve(), QDRANT_URL: preserve(), REDIS_URL: preserve(), RESPAN_API_KEY: preserve() },
   });
   const worker = service("worker", {
     source: frontDesk,

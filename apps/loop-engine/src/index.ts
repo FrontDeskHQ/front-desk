@@ -6,6 +6,7 @@ import {
   log,
 } from "@workspace/utils/logging";
 
+import { ensureConcernIndex } from "./lib/concern-index";
 import { startSweep } from "./thread-pipeline/sweep";
 import { createThreadRunWorker } from "./thread-pipeline/worker";
 
@@ -18,6 +19,8 @@ const redis = createQueueRedisConnection();
 if (!redis) {
   throw new Error("Redis is not configured for the loop engine");
 }
+
+await ensureConcernIndex();
 
 const threadRunQueue = createThreadRunQueue(redis);
 const threadRunWorker = createThreadRunWorker(redis, threadRunQueue);

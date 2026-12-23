@@ -66,6 +66,7 @@ import externalEntityRoute from "./router/external-entity";
 import { ingestRoute } from "./router/ingest";
 import integrationRoute from "./router/integration";
 import labelsRoute from "./router/labels";
+import loopRoute from "./router/loop";
 import messageRoute from "./router/message";
 import onboardingRoute from "./router/onboarding";
 import { pipelineRoutes } from "./router/pipeline";
@@ -1347,6 +1348,7 @@ export const router = createRouter({
     // Emitting-side (`support-entry-point`) ingest — connector → core.
     ingest: ingestRoute,
     thread: threadsRoute,
+    loop: loopRoute,
     threadRun: threadRunRoute,
     update: updateRoute,
     message: messageRoute,
