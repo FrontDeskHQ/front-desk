@@ -318,6 +318,7 @@ const concern = object("concern", {
  * organization relation exposes these rows to Live-State clients.
  */
 const threadRun = object("threadRun", {
+  /** Number of the latest attempt. Only that attempt may finish the run. */
   attempts: number().default(1),
   completedAt: timestamp().nullable(),
   /** Last attempt's error. Kept when a later attempt completes the run. */
@@ -330,6 +331,7 @@ const threadRun = object("threadRun", {
   /** `ThreadRunStatus` */
   status: string(),
   threadId: reference("thread.id").index(),
+  updatedAt: timestamp().index(),
 });
 
 const organizationRelations = createRelations(organization, ({ many }) => ({

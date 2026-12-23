@@ -17,15 +17,20 @@ export const runThreadPipeline = async (
     return run;
   }
 
+  const { attempt, runId } = run;
   try {
-    await api.mutate.threadRun.complete({ runId: run.runId });
+    await api.mutate.threadRun.complete({ attempt, runId });
     return run;
   } catch (error) {
-    await api.mutate.threadRun.fail({
-      error: error instanceof Error ? error.message : String(error),
-      runId: run.runId,
-      willRetry,
-    });
+    // If this can't be recorded either, recovery picks the run up later.
+    await api.mutate.threadRun
+      .fail({
+        attempt,
+        error: error instanceof Error ? error.message : String(error),
+        runId,
+        willRetry,
+      })
+      .catch(() => {});
     throw error;
   }
 };

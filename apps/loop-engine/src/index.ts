@@ -1,10 +1,12 @@
 import { createQueueRedisConnection } from "@workspace/queue/connection";
+import { createThreadRunQueue } from "@workspace/queue/thread-run";
 import {
   flushSharedLogger,
   initSharedLogger,
   log,
 } from "@workspace/utils/logging";
 
+import { startRecovery } from "./thread-pipeline/recovery";
 import { createThreadRunWorker } from "./thread-pipeline/worker";
 
 initSharedLogger({
@@ -17,7 +19,9 @@ if (!redis) {
   throw new Error("Redis is not configured for the loop engine");
 }
 
+const threadRunQueue = createThreadRunQueue(redis);
 const threadRunWorker = createThreadRunWorker(redis);
+const stopRecovery = startRecovery(threadRunQueue);
 log.info({ action: "loop_engine.started" });
 
 let stopping = false;
@@ -26,8 +30,10 @@ const shutdown = async () => {
     return;
   }
   stopping = true;
+  stopRecovery();
   // Waits for the runs in progress.
   await threadRunWorker.close();
+  await threadRunQueue.close();
   await redis.quit();
   await flushSharedLogger();
   process.exit(0);

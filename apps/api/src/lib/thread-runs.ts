@@ -8,17 +8,22 @@ import { errors } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
 
 export const startThreadRunInputSchema = z.object({ threadId: z.string() });
-export const completeThreadRunInputSchema = z.object({ runId: z.string() });
-export const failThreadRunInputSchema = z.object({
+const attemptSchema = z.object({ attempt: z.number(), runId: z.string() });
+export const completeThreadRunInputSchema = attemptSchema;
+export const failThreadRunInputSchema = attemptSchema.extend({
   error: z.string(),
-  runId: z.string(),
   willRetry: z.boolean(),
 });
 
 type Db = ServerDB<typeof schema>;
 
 export type StartThreadRunResult =
-  | { messageIds: string[]; outcome: "started"; runId: string }
+  | {
+      attempt: number;
+      messageIds: string[];
+      outcome: "started";
+      runId: string;
+    }
   | {
       outcome: "skipped";
       reason: "nothing_new" | "thread_not_found" | "workspace_disabled";
@@ -27,6 +32,11 @@ export type StartThreadRunResult =
 const RUNNING: ThreadRunStatus = "running";
 const COMPLETED: ThreadRunStatus = "completed";
 const FAILED: ThreadRunStatus = "failed";
+
+/** Longer than any run or retry backoff, so an older run has lost its job. */
+const ABANDONED_AFTER_MS = 10 * 60_000;
+/** A run that keeps getting cut short is taken to be the cause. */
+const MAX_ATTEMPTS = 15;
 
 /**
  * Opens a run over every message no completed run has covered yet.
@@ -64,13 +74,21 @@ export const runStartThreadRun = (
       return { outcome: "skipped", reason: "nothing_new" };
     }
 
+    const now = new Date();
     const interrupted = runs.find((run) => run.status === RUNNING);
     if (interrupted) {
+      const attempt = interrupted.attempts + 1;
       await trx.threadRun.update(interrupted.id, {
-        attempts: interrupted.attempts + 1,
+        attempts: attempt,
         messageIds,
+        updatedAt: now,
       });
-      return { messageIds, outcome: "started", runId: interrupted.id };
+      return {
+        attempt,
+        messageIds,
+        outcome: "started",
+        runId: interrupted.id,
+      };
     }
 
     const runId = ulid().toLowerCase();
@@ -81,11 +99,12 @@ export const runStartThreadRun = (
       id: runId,
       messageIds,
       organizationId: thread.organizationId,
-      startedAt: new Date(),
+      startedAt: now,
       status: RUNNING,
       threadId,
+      updatedAt: now,
     });
-    return { messageIds, outcome: "started", runId };
+    return { attempt: 1, messageIds, outcome: "started", runId };
   });
 
 const requireRun = async (db: Db, runId: string) => {
@@ -98,12 +117,20 @@ const requireRun = async (db: Db, runId: string) => {
 
 export const runCompleteThreadRun = async (
   db: Db,
-  { runId }: z.infer<typeof completeThreadRunInputSchema>
+  { attempt, runId }: z.infer<typeof completeThreadRunInputSchema>
 ) => {
-  await requireRun(db, runId);
+  const run = await requireRun(db, runId);
+  if (run.status !== RUNNING || run.attempts !== attempt) {
+    throw errors.conflict(
+      "THREAD_RUN_ATTEMPT_SUPERSEDED",
+      "A later attempt has taken over this run"
+    );
+  }
+  const now = new Date();
   await db.threadRun.update(runId, {
-    completedAt: new Date(),
+    completedAt: now,
     status: COMPLETED,
+    updatedAt: now,
   });
   return { runId };
 };
@@ -111,16 +138,47 @@ export const runCompleteThreadRun = async (
 /** Records the attempt's error; the run only ends once no retry is coming. */
 export const runFailThreadRun = async (
   db: Db,
-  { error, runId, willRetry }: z.infer<typeof failThreadRunInputSchema>
+  { attempt, error, runId, willRetry }: z.infer<typeof failThreadRunInputSchema>
 ) => {
   const run = await requireRun(db, runId);
-  // The run finished and only the reply to `complete` was lost.
-  if (run.status === COMPLETED) {
+  // Either the run finished and only the reply to `complete` was lost, or a
+  // later attempt has taken over. Both ways this error no longer matters.
+  if (run.status !== RUNNING || run.attempts !== attempt) {
     return { runId };
   }
+  const now = new Date();
   await db.threadRun.update(runId, {
     error,
-    ...(willRetry ? {} : { completedAt: new Date(), status: FAILED }),
+    updatedAt: now,
+    ...(willRetry ? {} : { completedAt: now, status: FAILED }),
   });
   return { runId };
+};
+
+/**
+ * Threads whose run was cut short with no job left to retry it: the API was
+ * down for every attempt, or the engine died repeatedly. The caller queues them
+ * again. Runs already interrupted too often are failed here instead.
+ */
+export const runRecoverThreadRuns = async (db: Db) => {
+  const now = new Date();
+  const running = await db.threadRun.where({ status: RUNNING }).get();
+  const abandoned = running.filter(
+    (run) => run.updatedAt.getTime() < now.getTime() - ABANDONED_AFTER_MS
+  );
+
+  const threadIds: string[] = [];
+  for (const run of abandoned) {
+    if (run.attempts < MAX_ATTEMPTS) {
+      threadIds.push(run.threadId);
+      continue;
+    }
+    await db.threadRun.update(run.id, {
+      completedAt: now,
+      error: run.error ?? "Interrupted too many times",
+      status: FAILED,
+      updatedAt: now,
+    });
+  }
+  return { threadIds };
 };

@@ -17,11 +17,7 @@ const PRIORITIES = { import: 10, live: 1 } as const;
 export type ThreadRunPriority = keyof typeof PRIORITIES;
 
 const QUIET_PERIOD_MS = 2000;
-/**
- * Slightly longer than the quiet period, so the deduplication key is gone
- * before the job can start. A message that arrives after the start then always
- * gets a job of its own.
- */
+/** Longer than the quiet period, so the deduplication key expires first. */
 const START_DELAY_MS = QUIET_PERIOD_MS + 500;
 
 export const createThreadRunQueue = (connection: Redis): ThreadRunQueue =>
@@ -40,18 +36,24 @@ export const addThreadRunJob = async (
   threadId: string,
   priority: ThreadRunPriority
 ): Promise<void> => {
-  await queue.add(
+  const options = { delay: START_DELAY_MS, priority: PRIORITIES[priority] };
+  const job = await queue.add(
     THREAD_RUN_QUEUE,
     { threadId },
     {
+      ...options,
       deduplication: {
         extend: true,
         id: threadId,
         replace: true,
         ttl: QUIET_PERIOD_MS,
       },
-      delay: START_DELAY_MS,
-      priority: PRIORITIES[priority],
     }
   );
+  // With clock skew or a slow Redis the previous job can start while its key is
+  // still there. BullMQ then drops this add and returns that job, which may
+  // already have read the thread. An extra job finds nothing new and is free.
+  if (!(await job.isDelayed())) {
+    await queue.add(THREAD_RUN_QUEUE, { threadId }, options);
+  }
 };

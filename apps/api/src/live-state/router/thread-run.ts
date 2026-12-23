@@ -1,9 +1,12 @@
+import { z } from "zod";
+
 import { requireInternalApiKey } from "../../lib/authorize";
 import {
   completeThreadRunInputSchema,
   failThreadRunInputSchema,
   runCompleteThreadRun,
   runFailThreadRun,
+  runRecoverThreadRuns,
   runStartThreadRun,
   startThreadRunInputSchema,
 } from "../../lib/thread-runs";
@@ -18,6 +21,10 @@ export default publicRoute.withProcedures(({ mutation }) => ({
   fail: mutation(failThreadRunInputSchema).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
     return runFailThreadRun(db, req.input);
+  }),
+  recover: mutation(z.object({})).handler(({ db, req }) => {
+    requireInternalApiKey(req.context);
+    return runRecoverThreadRuns(db);
   }),
   start: mutation(startThreadRunInputSchema).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
