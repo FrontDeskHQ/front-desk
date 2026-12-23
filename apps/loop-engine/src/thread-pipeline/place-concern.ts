@@ -80,7 +80,7 @@ export const placeConcern = async (
     return openLoop(
       concern.accountSpecific
         ? "Specific to this customer's account, so it is never shared."
-        : "No other loop is close to it.",
+        : "There is no other loop it could join.",
       null
     );
   }

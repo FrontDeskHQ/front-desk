@@ -4,16 +4,11 @@ import type { LoopCandidate } from "./place-concern";
 import type { ThreadSnapshot } from "./read-concerns";
 
 /** Several concerns can be in one loop, so look at more of them than loops. */
-const SIMILAR_CONCERNS = 40;
+export const SIMILAR_CONCERNS = 100;
 export const MAX_CANDIDATES = 8;
 const GISTS_PER_LOOP = 4;
 
-interface FoundLoop {
-  concerns: { gist: string; id: string }[];
-  id: string;
-  isOpen: boolean;
-  title: string;
-}
+type FoundLoop = Awaited<ReturnType<typeof api.query.loop.ofConcerns>>[number];
 
 /**
  * The closest loops this thread is not already in, best match first. A loop the

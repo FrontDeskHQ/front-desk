@@ -4,6 +4,7 @@ import {
   concernPlacementSchema,
   concernStateSchema,
   isLoopOpen,
+  isLoopShareable,
 } from "@workspace/schemas/loops";
 import { decodeTime, encodeTime, isValid } from "ulid";
 import { z } from "zod";
@@ -130,7 +131,7 @@ const requireLoop = async (
     isOpen,
     organizationId,
   }: { id: string; isOpen: boolean; organizationId: string }
-): Promise<void> => {
+): Promise<{ isShareable: boolean }> => {
   const loop = await db.loop.one(id).include({ concerns: true }).get();
   if (loop?.organizationId !== organizationId) {
     throw errors.notFound("loop", { id });
@@ -142,6 +143,7 @@ const requireLoop = async (
       `This loop ${isOpen ? "closed" : "opened again"} during the run`
     );
   }
+  return { isShareable: isLoopShareable(loop.concerns) };
 };
 
 /**
@@ -176,12 +178,18 @@ export const runSaveThreadRun = async (
         threadId,
       });
 
-      for (const { concernId, gist, state } of concernChanges) {
+      for (const change of concernChanges) {
+        const { accountSpecific, concernId, gist, state } = change;
         const concern = await trx.concern.one(concernId).get();
         if (concern?.threadId !== threadId) {
           throw errors.notFound("concern", { id: concernId });
         }
-        await trx.concern.update(concernId, { gist, state, updatedAt: now });
+        await trx.concern.update(concernId, {
+          accountSpecific,
+          gist,
+          state,
+          updatedAt: now,
+        });
       }
 
       for (const placement of placements) {
@@ -204,7 +212,17 @@ export const runSaveThreadRun = async (
             updatedAt: now,
           });
         } else {
-          await requireLoop(trx, { id: loop.id, isOpen: true, organizationId });
+          const { isShareable } = await requireLoop(trx, {
+            id: loop.id,
+            isOpen: true,
+            organizationId,
+          });
+          if (accountSpecific || !isShareable) {
+            throw errors.conflict(
+              "LOOP_NOT_SHAREABLE",
+              "One customer's own request never shares a loop"
+            );
+          }
         }
         await trx.concern.insert({
           accountSpecific,

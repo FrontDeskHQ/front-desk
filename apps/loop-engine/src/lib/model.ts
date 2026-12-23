@@ -6,7 +6,7 @@ import { z } from "zod";
 /** Respan gateway: one key covers every model, embeddings included. */
 const RESPAN_BASE_URL = "https://api.respan.ai/api";
 
-/** Reading a thread is the easy half; placing a concern has the costly error. */
+/** Apart, so the evals can settle on a different model for each. */
 export const READING_MODEL = "deepseek/deepseek-v4-flash";
 export const PLACEMENT_MODEL = "deepseek/deepseek-v4-flash";
 
@@ -75,15 +75,23 @@ export const generateObject = async <T>({
   throw new Error(`${model} gave no usable answer: ${problem}`);
 };
 
-/** One unit vector per text, in order. */
-export const embedTexts = async (texts: string[]): Promise<number[][]> => {
-  if (texts.length === 0) {
+/** The same items, each with a unit vector of its gist. */
+export const embedGists = async <T extends { gist: string }>(
+  items: T[]
+): Promise<(T & { vector: number[] })[]> => {
+  if (items.length === 0) {
     return [];
   }
   const { embeddings } = await embedMany({
     abortSignal: AbortSignal.timeout(TIMEOUT_MS),
     model: respan().embedding(EMBEDDING_MODEL),
-    values: texts,
+    values: items.map(({ gist }) => gist),
   });
-  return embeddings;
+  return items.map((item, index) => {
+    const vector = embeddings[index];
+    if (!vector) {
+      throw new Error(`${EMBEDDING_MODEL} left out a vector`);
+    }
+    return { ...item, vector };
+  });
 };

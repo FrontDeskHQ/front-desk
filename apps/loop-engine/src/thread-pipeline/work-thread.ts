@@ -1,7 +1,7 @@
 import type { ConcernChange, ConcernPlacement } from "@workspace/schemas/loops";
 
 import type { IndexedConcern } from "../lib/concern-index";
-import { embedTexts } from "../lib/model";
+import { embedGists } from "../lib/model";
 import { placeConcern } from "./place-concern";
 import type { LoopCandidate } from "./place-concern";
 import { readConcerns } from "./read-concerns";
@@ -11,7 +11,7 @@ export interface ThreadWork {
   concernChanges: ConcernChange[];
   placements: ConcernPlacement[];
   rejected: ConcernReading["rejected"];
-  /** Concerns others may share a loop with, whose gist is new or changed. */
+  /** Concerns whose gist is new or changed. */
   toIndex: IndexedConcern[];
 }
 
@@ -27,49 +27,46 @@ export const workThread = async (
   ) => Promise<LoopCandidate[]>
 ): Promise<ThreadWork> => {
   const { changes, newConcerns, rejected } = await readConcerns(thread);
+  const changeOf = new Map(changes.map((change) => [change.concernId, change]));
+  const threadNow = {
+    ...thread,
+    concerns: thread.concerns.map((concern) => ({
+      ...concern,
+      ...changeOf.get(concern.id),
+    })),
+  };
 
-  // Derived from the run, so doing a run again overwrites its own vectors.
-  const added = newConcerns.map((concern, index) => ({
-    ...concern,
-    concernId: `${thread.threadId}:${thread.number}-${index + 1}`,
-  }));
-  const known = new Map(
-    thread.concerns.map((concern) => [concern.id, concern])
+  // Ids come from the run, so doing a run again gives the same ones.
+  const added = await embedGists(
+    newConcerns.map((concern, index) => ({
+      ...concern,
+      concernId: `${thread.threadId}:${thread.number}-${index + 1}`,
+    }))
   );
-  const rewritten = changes.filter(({ concernId, gist }) => {
-    const concern = known.get(concernId);
-    return concern && !concern.accountSpecific && concern.gist !== gist;
-  });
-  // An account-specific concern looks for no loop, and is left out of the index
-  // so that no other concern finds its loop.
-  const shareable = added.filter((concern) => !concern.accountSpecific);
-  const embedded = [...shareable, ...rewritten];
-  const vectors = await embedTexts(embedded.map(({ gist }) => gist));
-  const toIndex = embedded.flatMap(({ concernId }, index) => {
-    const vector = vectors[index];
-    return vector
-      ? [
-          {
-            concernId,
-            organizationId: thread.organizationId,
-            vector,
-          },
-        ]
-      : [];
-  });
+  const gistBefore = new Map(thread.concerns.map(({ gist, id }) => [id, gist]));
+  const rewritten = await embedGists(
+    changes.filter(({ concernId, gist }) => gistBefore.get(concernId) !== gist)
+  );
 
   const placements = await Promise.all(
-    added.map(async (concern) => {
-      const vector = vectors[shareable.indexOf(concern)];
-      const candidates = vector ? await findLoops(vector, thread) : [];
-      return {
-        ...(await placeConcern(concern, candidates)),
-        accountSpecific: concern.accountSpecific,
-        concernId: concern.concernId,
-        gist: concern.gist,
-        state: concern.state,
-      };
+    added.map(async ({ vector, ...concern }) => {
+      const { accountSpecific, concernId, gist, state } = concern;
+      const candidates = accountSpecific
+        ? []
+        : await findLoops(vector, threadNow);
+      const placement = await placeConcern(concern, candidates);
+      return { ...placement, accountSpecific, concernId, gist, state };
     })
   );
-  return { concernChanges: changes, placements, rejected, toIndex };
+  return {
+    concernChanges: changes,
+    placements,
+    rejected,
+    toIndex: [...added, ...rewritten].map(({ concernId, gist, vector }) => ({
+      concernId,
+      gist,
+      organizationId: thread.organizationId,
+      vector,
+    })),
+  };
 };

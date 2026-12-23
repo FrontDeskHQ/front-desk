@@ -1,5 +1,5 @@
 import type { ServerDB } from "@live-state/sync/server";
-import { isLoopOpen } from "@workspace/schemas/loops";
+import { isLoopOpen, isLoopShareable } from "@workspace/schemas/loops";
 import { z } from "zod";
 
 import type { schema } from "../live-state/schema";
@@ -12,7 +12,7 @@ export const loopsOfConcernsInputSchema = z.object({
 type Db = ServerDB<typeof schema>;
 
 /**
- * The loops these concerns are in, with the given concerns' current gists.
+ * The loops these concerns are in that a new concern could join, with the given concerns' current gists.
  * Unknown ids are left out: the vector index can name a concern whose run was
  * never saved.
  */
@@ -35,15 +35,17 @@ export const runLoopsOfConcerns = async (
     .include({ concerns: true })
     .get();
 
-  return loops.map((loop) => ({
-    concerns: matched
-      .filter((concern) => concern.loopId === loop.id)
-      .map(({ gist, id }) => ({ gist, id })),
-    id: loop.id,
-    isOpen: isLoopOpen(
-      loop.resolution,
-      loop.concerns.map((concern) => concern.state)
-    ),
-    title: loop.title,
-  }));
+  return loops
+    .filter((loop) => isLoopShareable(loop.concerns))
+    .map((loop) => ({
+      concerns: matched
+        .filter((concern) => concern.loopId === loop.id)
+        .map(({ gist, id }) => ({ gist, id })),
+      id: loop.id,
+      isOpen: isLoopOpen(
+        loop.resolution,
+        loop.concerns.map((concern) => concern.state)
+      ),
+      title: loop.title,
+    }));
 };

@@ -13,6 +13,8 @@ export interface ConcernCase {
   expected: {
     /** State each known concern ends in, in order. */
     known?: ConcernState[];
+    /** Known concerns that turn out to be about this one account, by position. */
+    knownAccountSpecific?: number[];
     new: ExpectedConcern[];
     /** Known concerns whose gist has to pick up this text, by position. */
     rewritten?: Record<number, string[]>;
@@ -646,5 +648,16 @@ export const concernCases: ConcernCase[] = [
       "c: To be clear, I don't need help with the 429s, we sorted those out ourselves last month.",
     ],
     name: "mentions something already solved",
+  },
+  {
+    expected: { known: ["owed"], knownAccountSpecific: [0], new: [] },
+    known: [{ gist: "The export button is missing.", state: "owed" }],
+    messages: [
+      "c: The export button is gone.",
+      "t: We switched exports off for your workspace by hand because your last invoice is unpaid.",
+      "c: It's paid since this morning, please switch exports back on for us.",
+    ],
+    name: "turns out to be about one account",
+    newCount: 2,
   },
 ];

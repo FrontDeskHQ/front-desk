@@ -369,6 +369,37 @@ export const pipelineCases: PipelineCase[] = [
     ],
     threads: { a: { search: "owed" }, b: { search: "owed" } },
   },
+  {
+    loops: { search: "Search ignores words with a hyphen" },
+    name: "withdrawn and needed again within one run",
+    steps: [
+      step("a", "c: Search finds nothing when the word has a hyphen in it."),
+      step("b", "c: searching for hyphenated words gives zero results"),
+      step(
+        "b",
+        "c: never mind, ignore that, we renamed our items",
+        "c: Sorry, we do need it after all. Searching hyphenated words still gives nothing, can you fix it?"
+      ),
+    ],
+    threads: { a: { search: "owed" }, b: { search: "owed" } },
+  },
+  {
+    loops: {
+      restore: "Switch exports back on for a workspace after a paid invoice",
+      missing: "The export button is missing",
+    },
+    name: "a bug that turns out to be about one account",
+    steps: [
+      step("a", "c: The export button is missing."),
+      step(
+        "a",
+        "t: We switched exports off for your workspace by hand because your last invoice is unpaid.",
+        "c: It's paid since this morning, please switch exports back on for us."
+      ),
+      step("b", "c: The export button is missing."),
+    ],
+    threads: { a: { restore: "owed" }, b: { missing: "owed" } },
+  },
 ];
 
 /** Loops that were closed and come back. */

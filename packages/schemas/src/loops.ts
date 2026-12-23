@@ -22,8 +22,17 @@ export const isLoopOpen = (
   concernStates: readonly string[]
 ): boolean => resolution === "unresolved" || concernStates.includes("owed");
 
+/**
+ * Whether other concerns may join a loop. One that is only about a single
+ * customer's account settles nothing for anyone else.
+ */
+export const isLoopShareable = (
+  concerns: readonly { accountSpecific: boolean }[]
+): boolean => concerns.some((concern) => !concern.accountSpecific);
+
 /** What one run of the thread pipeline changed about a concern it knew. */
 export const concernChangeSchema = z.object({
+  accountSpecific: z.boolean(),
   concernId: z.string(),
   gist: z.string().min(1),
   reason: z.string(),

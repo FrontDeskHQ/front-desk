@@ -1,6 +1,6 @@
 import { createScorer, evalite } from "evalite";
 
-import { embedTexts } from "../../lib/model";
+import { embedGists } from "../../lib/model";
 import { MAX_CANDIDATES } from "../find-loops";
 import type { LoopCandidate } from "../place-concern";
 import { MemoryWorkspace } from "./memory-workspace";
@@ -10,9 +10,10 @@ type Case = (typeof searchCases)[number];
 
 const loadWorkspace = async () => {
   const workspace = new MemoryWorkspace();
-  const entries = Object.entries(searchCorpus);
-  const vectors = await embedTexts(entries.map(([, gist]) => gist));
-  for (const [index, [key, gist]] of entries.entries()) {
+  const concerns = await embedGists(
+    Object.entries(searchCorpus).map(([key, gist]) => ({ gist, key }))
+  );
+  for (const { gist, key, vector } of concerns) {
     workspace.save(key, {
       concernChanges: [],
       placements: [
@@ -35,8 +36,9 @@ const loadWorkspace = async () => {
       toIndex: [
         {
           concernId: key,
+          gist,
           organizationId: "eval",
-          vector: vectors[index] ?? [],
+          vector,
         },
       ],
     });
@@ -72,7 +74,10 @@ evalite<Case, LoopCandidate[]>("2. Search", {
   task: async ({ query }) => {
     loaded ??= loadWorkspace();
     const workspace = await loaded;
-    const [vector = []] = await embedTexts([query]);
-    return await workspace.findLoops(vector, workspace.receive("query", []));
+    const [embedded] = await embedGists([{ gist: query }]);
+    return await workspace.findLoops(
+      embedded?.vector ?? [],
+      workspace.receive("query", [])
+    );
   },
 });

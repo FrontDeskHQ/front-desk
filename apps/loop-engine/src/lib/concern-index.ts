@@ -16,6 +16,7 @@ const payloadSchema = z.object({ concernId: z.string() });
 
 export interface IndexedConcern {
   concernId: string;
+  gist: string;
   organizationId: string;
   vector: number[];
 }
@@ -25,9 +26,14 @@ const client = new QdrantClient({
   url: process.env.QDRANT_URL ?? "http://localhost:6333",
 });
 
-/** Qdrant ids must be UUIDs. The same concern always lands on the same point. */
-const pointId = (concernId: string): string => {
-  const hex = createHash("sha256").update(concernId).digest("hex");
+/**
+ * Qdrant ids must be UUIDs. The gist is part of it, so that a run whose save is
+ * refused can't overwrite the vector of the one that was saved.
+ */
+const pointId = ({ concernId, gist }: IndexedConcern): string => {
+  const hex = createHash("sha256")
+    .update(`${concernId}\n${gist}`)
+    .digest("hex");
   return [
     hex.slice(0, 8),
     hex.slice(8, 12),
@@ -71,10 +77,13 @@ export const indexConcerns = async (
     return;
   }
   await client.upsert(COLLECTION, {
-    points: concerns.map(({ vector, ...payload }) => ({
-      id: pointId(payload.concernId),
-      payload,
-      vector,
+    points: concerns.map((concern) => ({
+      id: pointId(concern),
+      payload: {
+        concernId: concern.concernId,
+        organizationId: concern.organizationId,
+      },
+      vector: concern.vector,
     })),
     wait: true,
   });
@@ -93,5 +102,10 @@ export const findSimilarConcerns = async (
     query: vector,
     with_payload: true,
   });
-  return points.map((point) => payloadSchema.parse(point.payload).concernId);
+  // A concern has a point for every gist it has had.
+  return [
+    ...new Set(
+      points.map((point) => payloadSchema.parse(point.payload).concernId)
+    ),
+  ];
 };

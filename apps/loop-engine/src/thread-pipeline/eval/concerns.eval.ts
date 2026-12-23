@@ -131,13 +131,22 @@ for (const [name, cases] of Object.entries(suites)) {
       scorer(
         "Account specific",
         "Requests about one account are told apart, since they skip matching.",
-        ({ expected }, { matches, newConcerns }) =>
-          share(
-            expected.new.flatMap(({ accountSpecific = false }, index) => {
+        ({ expected, known = [] }, { changes, matches, newConcerns }) =>
+          share([
+            ...known.map((_, index) => {
+              const change = changes.find(
+                ({ concernId }) => concernId === `known-${index}`
+              );
+              return (
+                (change?.accountSpecific ?? false) ===
+                (expected.knownAccountSpecific ?? []).includes(index)
+              );
+            }),
+            ...expected.new.flatMap(({ accountSpecific = false }, index) => {
               const found = newConcerns[matches[index] ?? -1];
               return found ? [found.accountSpecific === accountSpecific] : [];
-            })
-          )
+            }),
+          ])
       ),
     ],
     task: evaluate,

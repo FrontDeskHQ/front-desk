@@ -1,7 +1,7 @@
-import { isLoopOpen } from "@workspace/schemas/loops";
+import { isLoopOpen, isLoopShareable } from "@workspace/schemas/loops";
 import type { ConcernState, LoopResolution } from "@workspace/schemas/loops";
 
-import { rankLoops } from "../find-loops";
+import { rankLoops, SIMILAR_CONCERNS } from "../find-loops";
 import type { LoopCandidate } from "../place-concern";
 import type { ThreadSnapshot } from "../read-concerns";
 import type { ThreadWork } from "../work-thread";
@@ -73,23 +73,30 @@ export class MemoryWorkspace {
     thread: ThreadSnapshot
   ): Promise<LoopCandidate[]> => {
     const similar = [...this.concerns.values()]
-      .filter((concern) => this.#vectors.has(concern.id))
       .toSorted((a, b) => this.#score(vector, b) - this.#score(vector, a))
-      .slice(0, 40);
-    const loops = [...this.loops].map(([id, loop]) => ({
-      concerns: similar.filter((concern) => concern.loopId === id),
-      id,
-      isOpen: isLoopOpen(
-        loop.resolution,
-        [...this.concerns.values()]
-          .filter((concern) => concern.loopId === id)
-          .map((concern) => concern.state)
-      ),
-      title: loop.title,
-    }));
+      .slice(0, SIMILAR_CONCERNS);
+    const loops = [...this.loops].flatMap(([id, { resolution, title }]) => {
+      const inLoop = [...this.concerns.values()].filter(
+        (concern) => concern.loopId === id
+      );
+      const matched = similar.filter((concern) => concern.loopId === id);
+      return matched.length > 0 && isLoopShareable(inLoop)
+        ? [
+            {
+              concerns: matched,
+              id,
+              isOpen: isLoopOpen(
+                resolution,
+                inLoop.map((concern) => concern.state)
+              ),
+              title,
+            },
+          ]
+        : [];
+    });
     return Promise.resolve(
       rankLoops(
-        loops.filter((loop) => loop.concerns.length > 0),
+        loops,
         similar.map((concern) => concern.id),
         thread
       )
@@ -100,10 +107,16 @@ export class MemoryWorkspace {
     for (const { concernId, vector } of work.toIndex) {
       this.#vectors.set(concernId, vector);
     }
-    for (const { concernId, gist, state } of work.concernChanges) {
+    for (const change of work.concernChanges) {
+      const { accountSpecific, concernId, gist, state } = change;
       const concern = this.concerns.get(concernId);
       if (concern) {
-        this.concerns.set(concernId, { ...concern, gist, state });
+        this.concerns.set(concernId, {
+          ...concern,
+          accountSpecific,
+          gist,
+          state,
+        });
       }
     }
     for (const placement of work.placements) {

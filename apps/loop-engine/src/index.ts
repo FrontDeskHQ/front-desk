@@ -20,6 +20,10 @@ if (!redis) {
   throw new Error("Redis is not configured for the loop engine");
 }
 
+if (!process.env.RESPAN_API_KEY) {
+  throw new Error("RESPAN_API_KEY is required");
+}
+
 await ensureConcernIndex();
 
 const threadRunQueue = createThreadRunQueue(redis);
