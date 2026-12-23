@@ -178,20 +178,9 @@ export const runSaveThreadRun = async (
         threadId,
       });
 
-      for (const change of concernChanges) {
-        const { accountSpecific, concernId, gist, state } = change;
-        const concern = await trx.concern.one(concernId).get();
-        if (concern?.threadId !== threadId) {
-          throw errors.notFound("concern", { id: concernId });
-        }
-        await trx.concern.update(concernId, {
-          accountSpecific,
-          gist,
-          state,
-          updatedAt: now,
-        });
-      }
-
+      // Before the changes, so loops are checked as the run saw them. A change
+      // can close the loop a new concern joins, when the customer withdraws and
+      // asks again in one run, and every retry would be refused the same way.
       for (const placement of placements) {
         const { accountSpecific, concernId, gist, loop, state } = placement;
         if (loop.kind === "opened") {
@@ -233,6 +222,20 @@ export const runSaveThreadRun = async (
           organizationId,
           state,
           threadId,
+          updatedAt: now,
+        });
+      }
+
+      for (const change of concernChanges) {
+        const { accountSpecific, concernId, gist, state } = change;
+        const concern = await trx.concern.one(concernId).get();
+        if (concern?.threadId !== threadId) {
+          throw errors.notFound("concern", { id: concernId });
+        }
+        await trx.concern.update(concernId, {
+          accountSpecific,
+          gist,
+          state,
           updatedAt: now,
         });
       }

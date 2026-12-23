@@ -48,12 +48,15 @@ for (const [name, cases] of Object.entries(suites)) {
             : 0,
       }),
       createScorer<PlacementCase, Output>({
-        description: "A closed loop is linked, never joined.",
+        description:
+          "A closed loop is linked, never joined. An open one is joined.",
         name: "Closed loops stay closed",
         scorer: ({ input, output }) =>
-          output.loop.kind === "joined" && input.loops[output.loop.id]?.closed
-            ? 0
-            : 1,
+          matchedLoop(output) === null ||
+          (output.loop.kind === "opened") ===
+            (input.loops[matchedLoop(output) ?? ""]?.closed ?? false)
+            ? 1
+            : 0,
       }),
     ],
     task: ({ concern, loops }) =>

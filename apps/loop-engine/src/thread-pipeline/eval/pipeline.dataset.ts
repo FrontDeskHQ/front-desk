@@ -4,6 +4,11 @@ export interface PipelineCase {
   name: string;
   /** What each loop is about, so a judge can tell a thread's concerns apart. */
   loops: Record<string, string>;
+  /**
+   * Threads that withdraw a concern and raise it again. Only on these is a
+   * withdrawn concern left out of the scores.
+   */
+  raisedAgainOn?: string[];
   /** Loops that have to be linked to the closed loop they bring back. */
   regressions?: Record<string, string>;
   /**
@@ -358,6 +363,7 @@ export const pipelineCases: PipelineCase[] = [
   {
     loops: { search: "Search ignores words with a hyphen" },
     name: "withdrawn, then needed again while others still wait",
+    raisedAgainOn: ["b"],
     steps: [
       step("a", "c: Search finds nothing when the word has a hyphen in it."),
       step("b", "c: searching for hyphenated words gives zero results"),
@@ -372,6 +378,7 @@ export const pipelineCases: PipelineCase[] = [
   {
     loops: { search: "Search ignores words with a hyphen" },
     name: "withdrawn and needed again within one run",
+    raisedAgainOn: ["b"],
     steps: [
       step("a", "c: Search finds nothing when the word has a hyphen in it."),
       step("b", "c: searching for hyphenated words gives zero results"),

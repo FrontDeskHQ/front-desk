@@ -1,4 +1,4 @@
-import { isLoopOpen, isLoopShareable } from "@workspace/schemas/loops";
+import { isLoopOpen } from "@workspace/schemas/loops";
 import type { ConcernState, LoopResolution } from "@workspace/schemas/loops";
 
 import { rankLoops, SIMILAR_CONCERNS } from "../find-loops";
@@ -37,7 +37,8 @@ export class MemoryWorkspace {
   >();
   readonly #messages = new Map<string, ThreadSnapshot["messages"]>();
   readonly #runs = new Map<string, number>();
-  readonly #vectors = new Map<string, number[]>();
+  /** Like the index, keeps a vector for every gist a concern has had. */
+  readonly #vectors = new Map<string, number[][]>();
 
   /** Adds messages to a thread and returns what its next run would be given. */
   receive(threadId: string, lines: string[]): ThreadSnapshot {
@@ -79,8 +80,10 @@ export class MemoryWorkspace {
       const inLoop = [...this.concerns.values()].filter(
         (concern) => concern.loopId === id
       );
-      const matched = similar.filter((concern) => concern.loopId === id);
-      return matched.length > 0 && isLoopShareable(inLoop)
+      const matched = similar.filter(
+        (concern) => concern.loopId === id && !concern.accountSpecific
+      );
+      return matched.length > 0
         ? [
             {
               concerns: matched,
@@ -105,7 +108,10 @@ export class MemoryWorkspace {
 
   save(threadId: string, work: ThreadWork): void {
     for (const { concernId, vector } of work.toIndex) {
-      this.#vectors.set(concernId, vector);
+      this.#vectors.set(concernId, [
+        ...(this.#vectors.get(concernId) ?? []),
+        vector,
+      ]);
     }
     for (const change of work.concernChanges) {
       const { accountSpecific, concernId, gist, state } = change;
@@ -155,6 +161,7 @@ export class MemoryWorkspace {
   }
 
   #score(vector: number[], concern: StoredConcern): number {
-    return similarity(vector, this.#vectors.get(concern.id) ?? []);
+    const vectors = this.#vectors.get(concern.id) ?? [];
+    return Math.max(...vectors.map((other) => similarity(vector, other)));
   }
 }

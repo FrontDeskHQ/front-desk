@@ -18,6 +18,7 @@ interface PlacedConcern {
 
 const play = async ({
   loops,
+  raisedAgainOn = [],
   steps,
   threads,
 }: PipelineCase): Promise<PlacedConcern[]> => {
@@ -37,11 +38,12 @@ const play = async ({
   const placed = await Promise.all(
     Object.entries(threads).map(async ([thread, expected]) => {
       const names = Object.keys(expected);
-      // A withdrawn concern the case doesn't name was raised again since.
-      const expectsWithdrawn = Object.values(expected).includes("withdrawn");
       const concerns = workspace
         .concernsOf(thread)
-        .filter(({ state }) => expectsWithdrawn || state !== "withdrawn");
+        .filter(
+          ({ state }) =>
+            state !== "withdrawn" || !raisedAgainOn.includes(thread)
+        );
       const matches = await matchConcerns(
         names.map((name) => loops[name] ?? name),
         concerns.map(({ gist }) => gist)
