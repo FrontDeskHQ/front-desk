@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./thread-read": "./src/thread-read.ts"
+    "./connection": "./src/connection.ts",
+    "./thread-read": "./src/thread-read.ts",
+    "./thread-run": "./src/thread-run.ts"
   },
   "scripts": {
     "test": "vitest run",

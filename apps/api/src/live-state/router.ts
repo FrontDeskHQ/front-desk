@@ -69,6 +69,7 @@ import labelsRoute from "./router/labels";
 import messageRoute from "./router/message";
 import onboardingRoute from "./router/onboarding";
 import { pipelineRoutes } from "./router/pipeline";
+import threadRunRoute from "./router/thread-run";
 import threadsRoute from "./router/threads";
 import updateRoute from "./router/update";
 import { schema } from "./schema";
@@ -1346,6 +1347,7 @@ export const router = createRouter({
     // Emitting-side (`support-entry-point`) ingest — connector → core.
     ingest: ingestRoute,
     thread: threadsRoute,
+    threadRun: threadRunRoute,
     update: updateRoute,
     message: messageRoute,
     autonomousAction: autonomousActionRoute,

@@ -17,7 +17,7 @@ import { requireInternalApiKey } from "../../lib/authorize";
 import { errors } from "../../lib/errors";
 import { ensureExternalAuthor } from "../../lib/external-author";
 import { firstOrganizationAssigneeId } from "../../lib/organization-membership";
-import { enqueueThreadRead } from "../../lib/queue";
+import { enqueueThreadRead, enqueueThreadRun } from "../../lib/queue";
 import { nextThreadShortId } from "../../lib/thread-short-id";
 import { serializeMessageContent } from "../../lib/tiptap-content";
 import { publicRoute } from "../factories";
@@ -392,6 +392,7 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           organizationId,
           priority: "low",
         });
+        await enqueueThreadRun(result.threadId, "import");
       }
 
       return { outcome: result.outcome };

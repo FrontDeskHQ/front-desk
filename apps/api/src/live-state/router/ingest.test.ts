@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 const queueMocks = vi.hoisted(() => ({
   enqueueThreadRead: vi.fn<(...args: unknown[]) => Promise<void>>(),
+  enqueueThreadRun: vi.fn<(...args: unknown[]) => Promise<void>>(),
 }));
 
 vi.mock(import("../../lib/queue"), () => ({
   enqueueThreadRead: queueMocks.enqueueThreadRead,
+  enqueueThreadRun: queueMocks.enqueueThreadRun,
 }));
 vi.mock(import("../../lib/external-author"), () => ({
   ensureExternalAuthor: vi
