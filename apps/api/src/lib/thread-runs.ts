@@ -125,7 +125,9 @@ export const runListUncoveredThreads = async (
   const until = now - SWEEP_AFTER_MS;
   // Live-State applies one range operator per condition, and types ranges on
   // dates and numbers only, though its queries support them on ids.
-  interface IdFilter { $eq?: string }
+  interface IdFilter {
+    $eq?: string;
+  }
   const recent = await db.message
     .where({
       $or: [
@@ -135,7 +137,12 @@ export const runListUncoveredThreads = async (
             { id: { $lt: messageIdAt(until) } as IdFilter },
           ],
         },
-        { createdAt: { $gte: new Date(from) } },
+        {
+          $and: [
+            { createdAt: { $gte: new Date(from) } },
+            { createdAt: { $lt: new Date(until) } },
+          ],
+        },
       ],
     })
     .get();
