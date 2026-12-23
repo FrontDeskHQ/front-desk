@@ -1,5 +1,5 @@
 import type { ServerDB } from "@live-state/sync/server";
-import { encodeTime } from "ulid";
+import { decodeTime, encodeTime, isValid } from "ulid";
 import { z } from "zod";
 
 import type { schema } from "../live-state/schema";
@@ -27,9 +27,19 @@ export type NextThreadRun =
 const SWEEP_AFTER_MS = 5 * 60_000;
 const SWEEP_WINDOW_MS = 24 * 3_600_000;
 
-/** Message ids are ULIDs, so they sort by when the row was written. */
+/** The smallest message id written at `time`: ours are ULIDs, sorted by time. */
 const messageIdAt = (time: number): string =>
   encodeTime(time).toLowerCase().padEnd(26, "0");
+
+/**
+ * When a message was stored. `createdAt` is when it was sent, which for an
+ * import can be years ago, so it only stands in when an API caller chose an id
+ * that isn't a ULID. ("7z…" is the last ULID with a readable time.)
+ */
+const storedAt = (message: { createdAt: Date; id: string }): number =>
+  isValid(message.id) && message.id < "8"
+    ? decodeTime(message.id)
+    : message.createdAt.getTime();
 
 /**
  * What the thread's next run has to cover: every message no saved run has.
@@ -111,14 +121,28 @@ export const runListUncoveredThreads = async (
   db: Db
 ): Promise<{ threadIds: string[] }> => {
   const now = Date.now();
-  // Live-State applies one range operator per field, and types ranges on dates
-  // and numbers only, though its queries support them on ids.
-  const since = { $gte: messageIdAt(now - SWEEP_WINDOW_MS) } as {
-    $eq?: string;
-  };
-  const sweepBefore = messageIdAt(now - SWEEP_AFTER_MS);
-  const recent = await db.message.where({ id: since }).get();
-  const messages = recent.filter((message) => message.id < sweepBefore);
+  const from = now - SWEEP_WINDOW_MS;
+  const until = now - SWEEP_AFTER_MS;
+  // Live-State applies one range operator per condition, and types ranges on
+  // dates and numbers only, though its queries support them on ids.
+  interface IdFilter { $eq?: string }
+  const recent = await db.message
+    .where({
+      $or: [
+        {
+          $and: [
+            { id: { $gte: messageIdAt(from) } as IdFilter },
+            { id: { $lt: messageIdAt(until) } as IdFilter },
+          ],
+        },
+        { createdAt: { $gte: new Date(from) } },
+      ],
+    })
+    .get();
+  const messages = recent.filter((message) => {
+    const time = storedAt(message);
+    return time >= from && time < until;
+  });
   const candidates = [...new Set(messages.map((message) => message.threadId))];
   if (candidates.length === 0) {
     return { threadIds: [] };
