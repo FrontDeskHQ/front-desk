@@ -273,7 +273,12 @@ export const runListUncoveredThreads = async (
             { id: { $lt: messageIdAt(until) } as IdFilter },
           ],
         },
-        { createdAt: { $gte: new Date(from) } },
+        {
+          $and: [
+            { createdAt: { $gte: new Date(from) } },
+            { createdAt: { $lt: new Date(until) } },
+          ],
+        },
       ],
     })
     .get();
