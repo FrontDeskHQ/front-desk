@@ -30,6 +30,8 @@ const respan = (): OpenAIProvider => {
 };
 
 const ATTEMPTS = 3;
+/** Calls take seconds. A hung one would hold its thread and a worker slot. */
+const TIMEOUT_MS = 90_000;
 
 /**
  * Asks a model for an object of this shape. DeepSeek has JSON mode but rejects
@@ -52,6 +54,7 @@ export const generateObject = async <T>({
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     try {
       const { output } = await generateText({
+        abortSignal: AbortSignal.timeout(TIMEOUT_MS),
         model: respan().chat(model),
         output: Output.json(),
         prompt: `${prompt}\n\n${format}`,
@@ -78,6 +81,7 @@ export const embedTexts = async (texts: string[]): Promise<number[][]> => {
     return [];
   }
   const { embeddings } = await embedMany({
+    abortSignal: AbortSignal.timeout(TIMEOUT_MS),
     model: respan().embedding(EMBEDDING_MODEL),
     values: texts,
   });

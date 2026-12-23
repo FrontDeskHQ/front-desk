@@ -8,6 +8,7 @@ import type { ThreadWork } from "../work-thread";
 import { toMessages } from "./conversation";
 
 interface StoredConcern {
+  accountSpecific: boolean;
   gist: string;
   id: string;
   loopId: string;
@@ -28,7 +29,11 @@ export class MemoryWorkspace {
   readonly concerns = new Map<string, StoredConcern>();
   readonly loops = new Map<
     string,
-    { resolution: LoopResolution; title: string }
+    {
+      regressionOfLoopId: string | null;
+      resolution: LoopResolution;
+      title: string;
+    }
   >();
   readonly #messages = new Map<string, ThreadSnapshot["messages"]>();
   readonly #runs = new Map<string, number>();
@@ -68,7 +73,7 @@ export class MemoryWorkspace {
     thread: ThreadSnapshot
   ): Promise<LoopCandidate[]> => {
     const similar = [...this.concerns.values()]
-      .filter((concern) => concern.threadId !== thread.threadId)
+      .filter((concern) => this.#vectors.has(concern.id))
       .toSorted((a, b) => this.#score(vector, b) - this.#score(vector, a))
       .slice(0, 40);
     const loops = [...this.loops].map(([id, loop]) => ({
@@ -101,20 +106,38 @@ export class MemoryWorkspace {
         this.concerns.set(concernId, { ...concern, gist, state });
       }
     }
-    for (const { concernId, gist, loop, state } of work.placements) {
+    for (const placement of work.placements) {
+      const { accountSpecific, concernId, gist, loop, state } = placement;
       if (loop.kind === "opened") {
         this.loops.set(loop.id, {
+          regressionOfLoopId: loop.regressionOfLoopId,
           resolution: "unresolved",
           title: loop.title,
         });
       }
       this.concerns.set(concernId, {
+        accountSpecific,
         gist,
         id: concernId,
         loopId: loop.id,
         state,
         threadId,
       });
+    }
+  }
+
+  /** Delivers every loop the thread is in, and tells everyone in them. */
+  resolveLoopsOf(threadId: string): void {
+    for (const { loopId } of this.concernsOf(threadId)) {
+      const loop = this.loops.get(loopId);
+      if (loop) {
+        this.loops.set(loopId, { ...loop, resolution: "delivered" });
+      }
+      for (const concern of this.concerns.values()) {
+        if (concern.loopId === loopId && concern.state === "owed") {
+          this.concerns.set(concern.id, { ...concern, state: "current" });
+        }
+      }
     }
   }
 

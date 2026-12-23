@@ -2,8 +2,18 @@ import type { ConcernState } from "@workspace/schemas/loops";
 
 export interface PipelineCase {
   name: string;
-  /** Each step is one run: a thread and the messages that arrived on it. */
-  steps: { messages: string[]; thread: string }[];
+  /** What each loop is about, so a judge can tell a thread's concerns apart. */
+  loops: Record<string, string>;
+  /** Loops that have to be linked to the closed loop they bring back. */
+  regressions?: Record<string, string>;
+  /**
+   * Each step is one run: a thread and the messages that arrived on it. Or the
+   * company delivers every loop that thread is in.
+   */
+  steps: (
+    | { messages: string[]; thread: string }
+    | { resolveLoopsOf: string }
+  )[];
   /** The loops each thread has to end up in, with its concern's state. */
   threads: Record<string, Record<string, ConcernState>>;
 }
@@ -12,6 +22,11 @@ const step = (thread: string, ...messages: string[]) => ({ messages, thread });
 
 export const pipelineCases: PipelineCase[] = [
   {
+    loops: {
+      admin: "How to give a colleague admin rights",
+      csvOrder: "CSV export has the columns in the wrong order",
+      csvTimeout: "CSV export of large reports times out",
+    },
     name: "one bug, five customers",
     steps: [
       step(
@@ -57,6 +72,11 @@ export const pipelineCases: PipelineCase[] = [
     },
   },
   {
+    loops: {
+      eventsLimit: "Rate limit on /v1/events, 429 during a backfill",
+      outage: "The API answers 503 to every request",
+      slow: "API requests are slow but succeed",
+    },
     name: "an outage and the noise around it",
     steps: [
       step("a", "c: Is the API down? Every call returns 503 since 9:10."),
@@ -90,6 +110,13 @@ export const pipelineCases: PipelineCase[] = [
     },
   },
   {
+    loops: {
+      audience: "Okta SAML login fails with an audience mismatch",
+      azure: "Azure AD login fails with AADSTS50011, reply URL mismatch",
+      reset: "Password reset link is expired right away",
+      scim: "SCIM provisioning with Okta",
+      vague: "Login does not work, no details",
+    },
     name: "three SSO threads that only look alike",
     steps: [
       step(
@@ -122,6 +149,12 @@ export const pipelineCases: PipelineCase[] = [
     },
   },
   {
+    loops: {
+      dark: "Dark mode",
+      schedule: "Scheduled exports",
+      slackLate: "Slack messages arrive 10 minutes late",
+      slackTwice: "Slack messages or notifications are posted twice",
+    },
     name: "threads with two concerns that cross",
     steps: [
       step(
@@ -143,6 +176,14 @@ export const pipelineCases: PipelineCase[] = [
     },
   },
   {
+    loops: {
+      deleteA: "Delete the workspace",
+      deleteB: "Delete the workspace and its data",
+      emailE: "Change the billing email to a given address",
+      emailHowTo: "How to change the billing email",
+      refundC: "Refund a double charge in November",
+      refundD: "Refund a double charge this month",
+    },
     name: "account requests never share a loop",
     steps: [
       step("a", "c: Please delete our workspace, we no longer use it."),
@@ -169,6 +210,15 @@ export const pipelineCases: PipelineCase[] = [
     },
   },
   {
+    loops: {
+      goSdk: "A Go SDK",
+      goSignature: "How to verify webhook signatures in Go",
+      nodeBatch: "Node SDK uploadBatch times out",
+      nodeTypes:
+        "metadata is required in the TypeScript types but optional in the docs",
+      py313: "Python SDK import fails on Python 3.13",
+      pyBatch: "Python SDK upload_batch times out",
+    },
     name: "SDK bugs that share words",
     steps: [
       step(
@@ -209,6 +259,11 @@ export const pipelineCases: PipelineCase[] = [
     },
   },
   {
+    loops: {
+      folders: "Uploading whole folders",
+      limit: "Uploads above 100 MB fail with 413",
+      slowUpload: "Uploads are slow",
+    },
     name: "imported history, whole conversations at once",
     steps: [
       step(
@@ -250,6 +305,11 @@ export const pipelineCases: PipelineCase[] = [
     },
   },
   {
+    loops: {
+      french: "Widget in French",
+      position: "Widget covers the cookie banner on mobile",
+      widgetSpa: "Widget is missing or disappears on the site",
+    },
     name: "a concern that gets clearer over time",
     steps: [
       step("a", "c: The widget doesn't show up on our site."),
@@ -279,5 +339,78 @@ export const pipelineCases: PipelineCase[] = [
       c: { french: "owed" },
       d: { position: "owed" },
     },
+  },
+  {
+    loops: {
+      double: "Customers are charged twice, or were charged twice",
+      refundA: "Refund one of two November payments",
+    },
+    name: "a bug report that resembles somebody's refund",
+    steps: [
+      step("a", "c: We were charged twice in November, please refund one."),
+      step(
+        "b",
+        "c: Your billing seems to charge people twice, I see two November payments on my card"
+      ),
+    ],
+    threads: { a: { refundA: "owed" }, b: { double: "owed" } },
+  },
+  {
+    loops: { search: "Search ignores words with a hyphen" },
+    name: "withdrawn, then needed again while others still wait",
+    steps: [
+      step("a", "c: Search finds nothing when the word has a hyphen in it."),
+      step("b", "c: searching for hyphenated words gives zero results"),
+      step("b", "c: never mind, ignore that, we renamed our items"),
+      step(
+        "b",
+        "c: Hi again, we do need it after all. Searching hyphenated words still gives nothing, can you fix it?"
+      ),
+    ],
+    threads: { a: { search: "owed" }, b: { search: "owed" } },
+  },
+];
+
+/** Loops that were closed and come back. */
+export const regressionCases: PipelineCase[] = [
+  {
+    loops: {
+      again: "Avatar upload fails, reported by the second customer",
+      crop: "Crop an avatar after uploading it",
+      first: "Avatar upload fails, reported by the first customer",
+    },
+    name: "a delivered fix breaks again",
+    regressions: { again: "first" },
+    steps: [
+      step("a", "c: Uploading an avatar fails with 'unsupported media type'."),
+      { resolveLoopsOf: "a" },
+      step(
+        "b",
+        "c: I can't upload a profile picture, it says unsupported media type"
+      ),
+      step("c", "c: Could you let us crop the avatar after uploading it?"),
+      step("d", "c: Avatar upload: 'unsupported media type', any image I try"),
+    ],
+    threads: {
+      a: { first: "current" },
+      b: { again: "owed" },
+      c: { crop: "owed" },
+      d: { again: "owed" },
+    },
+  },
+  {
+    loops: {
+      again: "Weekly digest email is empty, after it was fixed",
+      first: "Weekly digest email is empty, the first time",
+    },
+    name: "the same customer has it again in a new thread",
+    regressions: { again: "first" },
+    steps: [
+      step("a", "c: The weekly digest email arrives without any content."),
+      step("a", "t: Fixed, the next one will be complete."),
+      { resolveLoopsOf: "a" },
+      step("b", "c: This week's digest email is empty again."),
+    ],
+    threads: { a: { first: "current" }, b: { again: "owed" } },
   },
 ];

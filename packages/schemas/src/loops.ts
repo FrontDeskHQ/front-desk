@@ -33,6 +33,8 @@ export type ConcernChange = z.infer<typeof concernChangeSchema>;
 
 /** Where one run put a new concern, and what it compared it with. */
 export const concernPlacementSchema = z.object({
+  /** Only settles for this customer, so its loop is never shared. */
+  accountSpecific: z.boolean(),
   /** The loops the Agent chose from, best match first. */
   candidates: z.array(
     z.object({ isOpen: z.boolean(), loopId: z.string(), title: z.string() })

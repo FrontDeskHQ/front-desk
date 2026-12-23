@@ -11,7 +11,7 @@ export interface ThreadWork {
   concernChanges: ConcernChange[];
   placements: ConcernPlacement[];
   rejected: ConcernReading["rejected"];
-  /** Concerns whose gist is new or changed. */
+  /** Concerns others may share a loop with, whose gist is new or changed. */
   toIndex: IndexedConcern[];
 }
 
@@ -33,11 +33,17 @@ export const workThread = async (
     ...concern,
     concernId: `${thread.threadId}:${thread.number}-${index + 1}`,
   }));
-  const gistBefore = new Map(thread.concerns.map(({ gist, id }) => [id, gist]));
-  const rewritten = changes.filter(
-    ({ concernId, gist }) => gistBefore.get(concernId) !== gist
+  const known = new Map(
+    thread.concerns.map((concern) => [concern.id, concern])
   );
-  const embedded = [...added, ...rewritten];
+  const rewritten = changes.filter(({ concernId, gist }) => {
+    const concern = known.get(concernId);
+    return concern && !concern.accountSpecific && concern.gist !== gist;
+  });
+  // An account-specific concern looks for no loop, and is left out of the index
+  // so that no other concern finds its loop.
+  const shareable = added.filter((concern) => !concern.accountSpecific);
+  const embedded = [...shareable, ...rewritten];
   const vectors = await embedTexts(embedded.map(({ gist }) => gist));
   const toIndex = embedded.flatMap(({ concernId }, index) => {
     const vector = vectors[index];
@@ -46,7 +52,6 @@ export const workThread = async (
           {
             concernId,
             organizationId: thread.organizationId,
-            threadId: thread.threadId,
             vector,
           },
         ]
@@ -54,14 +59,12 @@ export const workThread = async (
   });
 
   const placements = await Promise.all(
-    added.map(async (concern, index) => {
-      const vector = vectors[index];
-      const candidates =
-        concern.accountSpecific || !vector
-          ? []
-          : await findLoops(vector, thread);
+    added.map(async (concern) => {
+      const vector = vectors[shareable.indexOf(concern)];
+      const candidates = vector ? await findLoops(vector, thread) : [];
       return {
         ...(await placeConcern(concern, candidates)),
+        accountSpecific: concern.accountSpecific,
         concernId: concern.concernId,
         gist: concern.gist,
         state: concern.state,

@@ -15,7 +15,10 @@ interface FoundLoop {
   title: string;
 }
 
-/** The closest loops this thread is not already in, best match first. */
+/**
+ * The closest loops this thread is not already in, best match first. A loop the
+ * customer withdrew from counts: they may have come back to it.
+ */
 export const rankLoops = (
   loops: FoundLoop[],
   concernIds: string[],
@@ -23,7 +26,11 @@ export const rankLoops = (
 ): LoopCandidate[] => {
   const rank = new Map(concernIds.map((id, index) => [id, index]));
   const position = (id: string) => rank.get(id) ?? Number.POSITIVE_INFINITY;
-  const alreadyIn = new Set(thread.concerns.map((concern) => concern.loopId));
+  const alreadyIn = new Set(
+    thread.concerns
+      .filter((concern) => concern.state !== "withdrawn")
+      .map((concern) => concern.loopId)
+  );
 
   return loops
     .filter((loop) => !alreadyIn.has(loop.id))
@@ -50,11 +57,10 @@ export const findLoops = async (
   vector: number[],
   thread: ThreadSnapshot
 ): Promise<LoopCandidate[]> => {
-  const { organizationId, threadId } = thread;
+  const { organizationId } = thread;
   const concernIds = await findSimilarConcerns(vector, {
     limit: SIMILAR_CONCERNS,
     organizationId,
-    threadId,
   });
   const loops = await api.query.loop.ofConcerns({ concernIds, organizationId });
   return rankLoops(loops, concernIds, thread);

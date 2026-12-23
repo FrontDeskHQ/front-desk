@@ -302,6 +302,8 @@ const loop = object("loop", {
 
 /** One thing a customer raised in a thread. See Concern in CONTEXT.md. */
 const concern = object("concern", {
+  /** Only settles for this customer, so no other concern may join its loop. */
+  accountSpecific: boolean().default(false),
   createdAt: timestamp(),
   /** What was raised and what the customer has added since. */
   gist: string(),

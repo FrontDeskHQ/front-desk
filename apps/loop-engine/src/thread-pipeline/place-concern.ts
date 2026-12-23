@@ -35,14 +35,15 @@ Each loop is one thing a company has to resolve, with the concerns of every cust
 # When it matches
 One resolution would settle both: the same bug fixed, the same feature shipped, the same question answered with the same answer. Different wording, detail, language or urgency does not matter.
 - Asking whether a feature exists, asking when it comes and asking for it are all the same request.
-- Customers name the same place loosely: "the dashboard", "the interface", "the app". That is wording, not a different scope, unless they clearly mean another product.
+- Customers name the same place loosely: "the app", "the site", "the calendar page". That is wording, not a different scope, unless they clearly mean another product.
 
 # When it does not match
-- Same feature or area, different problem. "CSV export times out" and "CSV export has the wrong column order" are different.
+- Same feature or area, different problem. "The calendar loads slowly" and "The calendar shows the wrong week" are different.
 - Same symptom, but the facts point to different causes: another error code, endpoint, platform, plan, provider or trigger.
 - A bug and a feature request, or a bug and a how-to question, about the same feature.
-- One is too vague to tell. "Login is broken" does not match a loop about one specific login failure, and the other way round. The only thing two vague concerns share is the vagueness.
-- They would be built or answered separately, though they are related. "Support SSO" and "Support SCIM provisioning" are different features.
+- One is too vague to tell. "The calendar is broken" does not match a loop about one specific calendar problem, and the other way round. The only thing two vague concerns share is the vagueness.
+- They would be built or answered separately, though they are related. "Custom email templates" and "A custom email domain" are different features.
+- The loop is work on one customer's own account or data, such as correcting their invoice. Nobody else is settled by it.
 
 A fact that only one side mentions is not a contradiction by itself. Ask whether it makes a different cause or a different answer likely.
 

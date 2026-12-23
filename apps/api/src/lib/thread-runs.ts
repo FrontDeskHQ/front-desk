@@ -93,7 +93,8 @@ export const runNextThreadRun = async (
   return {
     concerns: concerns
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .map(({ gist, id, loopId, state }) => ({
+      .map(({ accountSpecific, gist, id, loopId, state }) => ({
+        accountSpecific,
         gist,
         id,
         loopId,
@@ -118,18 +119,28 @@ export const runNextThreadRun = async (
   } as const;
 };
 
-/** The loop can close while the run is deciding; a retry then places it anew. */
-const requireOpenLoop = async (
+/**
+ * A loop can close or open again while the run is deciding. The save is then
+ * refused, and the retry decides with the loop as it is now.
+ */
+const requireLoop = async (
   db: Db,
-  { id, organizationId }: { id: string; organizationId: string }
+  {
+    id,
+    isOpen,
+    organizationId,
+  }: { id: string; isOpen: boolean; organizationId: string }
 ): Promise<void> => {
   const loop = await db.loop.one(id).include({ concerns: true }).get();
   if (loop?.organizationId !== organizationId) {
     throw errors.notFound("loop", { id });
   }
   const states = loop.concerns.map((concern) => concern.state);
-  if (!isLoopOpen(loop.resolution, states)) {
-    throw errors.conflict("LOOP_CLOSED", "This loop closed during the run");
+  if (isLoopOpen(loop.resolution, states) !== isOpen) {
+    throw errors.conflict(
+      "LOOP_CHANGED",
+      `This loop ${isOpen ? "closed" : "opened again"} during the run`
+    );
   }
 };
 
@@ -173,8 +184,16 @@ export const runSaveThreadRun = async (
         await trx.concern.update(concernId, { gist, state, updatedAt: now });
       }
 
-      for (const { concernId, gist, loop, state } of placements) {
+      for (const placement of placements) {
+        const { accountSpecific, concernId, gist, loop, state } = placement;
         if (loop.kind === "opened") {
+          if (loop.regressionOfLoopId) {
+            await requireLoop(trx, {
+              id: loop.regressionOfLoopId,
+              isOpen: false,
+              organizationId,
+            });
+          }
           await trx.loop.insert({
             createdAt: now,
             id: loop.id,
@@ -185,9 +204,10 @@ export const runSaveThreadRun = async (
             updatedAt: now,
           });
         } else {
-          await requireOpenLoop(trx, { id: loop.id, organizationId });
+          await requireLoop(trx, { id: loop.id, isOpen: true, organizationId });
         }
         await trx.concern.insert({
+          accountSpecific,
           createdAt: now,
           gist,
           id: concernId,

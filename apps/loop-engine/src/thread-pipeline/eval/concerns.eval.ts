@@ -11,6 +11,7 @@ const run = async ({ known = [], messages: lines, newCount }: ConcernCase) => {
   return await readConcerns({
     concerns: known.map((concern, index) => ({
       ...concern,
+      accountSpecific: false,
       id: `known-${index}`,
       loopId: `loop-${index}`,
     })),

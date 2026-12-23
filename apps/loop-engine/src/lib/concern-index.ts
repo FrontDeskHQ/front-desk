@@ -17,7 +17,6 @@ const payloadSchema = z.object({ concernId: z.string() });
 export interface IndexedConcern {
   concernId: string;
   organizationId: string;
-  threadId: string;
   vector: number[];
 }
 
@@ -58,13 +57,11 @@ export const ensureConcernIndex = async (): Promise<void> => {
       }
     }
   }
-  for (const field of ["organizationId", "threadId"]) {
-    await client.createPayloadIndex(COLLECTION, {
-      field_name: field,
-      field_schema: "keyword",
-      wait: true,
-    });
-  }
+  await client.createPayloadIndex(COLLECTION, {
+    field_name: "organizationId",
+    field_schema: "keyword",
+    wait: true,
+  });
 };
 
 export const indexConcerns = async (
@@ -83,19 +80,14 @@ export const indexConcerns = async (
   });
 };
 
-/** Concerns on the workspace's other threads, closest first. */
+/** The workspace's concerns, closest first. */
 export const findSimilarConcerns = async (
   vector: number[],
-  {
-    limit,
-    organizationId,
-    threadId,
-  }: { limit: number; organizationId: string; threadId: string }
+  { limit, organizationId }: { limit: number; organizationId: string }
 ): Promise<string[]> => {
   const { points } = await client.query(COLLECTION, {
     filter: {
       must: [{ key: "organizationId", match: { value: organizationId } }],
-      must_not: [{ key: "threadId", match: { value: threadId } }],
     },
     limit,
     query: vector,

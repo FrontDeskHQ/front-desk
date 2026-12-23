@@ -17,6 +17,7 @@ const loadWorkspace = async () => {
       concernChanges: [],
       placements: [
         {
+          accountSpecific: false,
           candidates: [],
           concernId: key,
           gist,
@@ -35,7 +36,6 @@ const loadWorkspace = async () => {
         {
           concernId: key,
           organizationId: "eval",
-          threadId: key,
           vector: vectors[index] ?? [],
         },
       ],
