@@ -6,7 +6,7 @@ import {
   log,
 } from "@workspace/utils/logging";
 
-import { startRecovery } from "./thread-pipeline/recovery";
+import { startSweep } from "./thread-pipeline/sweep";
 import { createThreadRunWorker } from "./thread-pipeline/worker";
 
 initSharedLogger({
@@ -20,8 +20,8 @@ if (!redis) {
 }
 
 const threadRunQueue = createThreadRunQueue(redis);
-const threadRunWorker = createThreadRunWorker(redis);
-const stopRecovery = startRecovery(threadRunQueue);
+const threadRunWorker = createThreadRunWorker(redis, threadRunQueue);
+const stopSweep = startSweep(threadRunQueue);
 log.info({ action: "loop_engine.started" });
 
 let stopping = false;
@@ -30,7 +30,7 @@ const shutdown = async () => {
     return;
   }
   stopping = true;
-  stopRecovery();
+  stopSweep();
   // Waits for the runs in progress.
   await threadRunWorker.close();
   await threadRunQueue.close();

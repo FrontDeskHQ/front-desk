@@ -12,8 +12,8 @@ export const threadRunJobSchema = z.object({ threadId: z.string().min(1) });
 export type ThreadRunJobData = z.infer<typeof threadRunJobSchema>;
 export type ThreadRunQueue = Queue<ThreadRunJobData>;
 
-/** BullMQ priorities: lower runs first, so an import never delays live threads. */
-const PRIORITIES = { import: 10, live: 1 } as const;
+/** BullMQ priorities: lower runs first, so live threads are never held up. */
+const PRIORITIES = { import: 10, live: 1, sweep: 20 } as const;
 export type ThreadRunPriority = keyof typeof PRIORITIES;
 
 const QUIET_PERIOD_MS = 2000;
@@ -36,9 +36,14 @@ export const addThreadRunJob = async (
   threadId: string,
   priority: ThreadRunPriority
 ): Promise<void> => {
-  const options = { delay: START_DELAY_MS, priority: PRIORITIES[priority] };
-  // An import joins a waiting job instead of replacing it, so it never takes
-  // away a live job's priority.
+  const options = {
+    delay: START_DELAY_MS,
+    priority: PRIORITIES[priority],
+    // The next sweep is the retry.
+    ...(priority === "sweep" ? { attempts: 1 } : {}),
+  };
+  // Only a live job replaces a waiting one; the others join it, so they never
+  // take away its priority.
   const replacesWaitingJob = priority === "live";
   const job = await queue.add(
     THREAD_RUN_QUEUE,

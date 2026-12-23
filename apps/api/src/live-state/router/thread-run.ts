@@ -2,32 +2,26 @@ import { z } from "zod";
 
 import { requireInternalApiKey } from "../../lib/authorize";
 import {
-  completeThreadRunInputSchema,
-  failThreadRunInputSchema,
-  runCompleteThreadRun,
-  runFailThreadRun,
-  runRecoverThreadRuns,
-  runStartThreadRun,
-  startThreadRunInputSchema,
+  nextThreadRunInputSchema,
+  runListUncoveredThreads,
+  runNextThreadRun,
+  runSaveThreadRun,
+  saveThreadRunInputSchema,
 } from "../../lib/thread-runs";
 import { publicRoute } from "../factories";
 
-/** Run records of the thread pipeline. Written by apps/loop-engine only. */
-export default publicRoute.withProcedures(({ mutation }) => ({
-  complete: mutation(completeThreadRunInputSchema).handler(({ req }) => {
+/** Run records of the thread pipeline. Used by apps/loop-engine only. */
+export default publicRoute.withProcedures(({ mutation, query }) => ({
+  next: query(nextThreadRunInputSchema).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
-    return runCompleteThreadRun(req.input);
+    return runNextThreadRun(db, req.input);
   }),
-  fail: mutation(failThreadRunInputSchema).handler(({ req }) => {
+  save: mutation(saveThreadRunInputSchema).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
-    return runFailThreadRun(req.input);
+    return runSaveThreadRun(db, req.input);
   }),
-  recover: mutation(z.object({})).handler(({ db, req }) => {
+  uncoveredThreads: query(z.object({})).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
-    return runRecoverThreadRuns(db);
-  }),
-  start: mutation(startThreadRunInputSchema).handler(({ req }) => {
-    requireInternalApiKey(req.context);
-    return runStartThreadRun(req.input);
+    return runListUncoveredThreads(db);
   }),
 }));

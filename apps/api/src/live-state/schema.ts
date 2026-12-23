@@ -314,24 +314,20 @@ const concern = object("concern", {
 });
 
 /**
- * Run record of the thread pipeline: one readable row per run. Server-only; no
- * organization relation exposes these rows to Live-State clients.
+ * Run record of the thread pipeline: one readable row per finished run, written
+ * once and never changed. Failures are in the loop engine's logs. Server-only;
+ * no organization relation exposes these rows to Live-State clients.
  */
 const threadRun = object("threadRun", {
-  /** Number of the latest attempt. Only that attempt may finish the run. */
-  attempts: number().default(1),
-  completedAt: timestamp().nullable(),
-  /** Last attempt's error. Kept when a later attempt completes the run. */
-  error: string().nullable(),
+  completedAt: timestamp(),
+  /** `<threadId>:<number>`, so a run can only be saved once. */
   id: id(),
-  /** The messages that triggered the run: those no completed run covers. */
+  /** The messages that triggered the run: those no earlier run covers. */
   messageIds: json<string[]>(),
+  number: number(),
   organizationId: reference("organization.id").index(),
   startedAt: timestamp().index(),
-  /** `ThreadRunStatus` */
-  status: string().index(),
   threadId: reference("thread.id").index(),
-  updatedAt: timestamp().index(),
 });
 
 const organizationRelations = createRelations(organization, ({ many }) => ({
