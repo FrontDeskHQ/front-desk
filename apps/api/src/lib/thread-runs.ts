@@ -131,7 +131,7 @@ const requireLoop = async (
     isOpen,
     organizationId,
   }: { id: string; isOpen: boolean; organizationId: string }
-): Promise<{ isShareable: boolean }> => {
+): Promise<{ concerns: { accountSpecific: boolean; id: string }[] }> => {
   const loop = await db.loop.one(id).include({ concerns: true }).get();
   if (loop?.organizationId !== organizationId) {
     throw errors.notFound("loop", { id });
@@ -143,7 +143,7 @@ const requireLoop = async (
       `This loop ${isOpen ? "closed" : "opened again"} during the run`
     );
   }
-  return { isShareable: isLoopShareable(loop.concerns) };
+  return { concerns: loop.concerns };
 };
 
 /**
@@ -181,6 +181,10 @@ export const runSaveThreadRun = async (
       // Before the changes, so loops are checked as the run saw them. A change
       // can close the loop a new concern joins, when the customer withdraws and
       // asks again in one run, and every retry would be refused the same way.
+      // Whether a concern is account-specific does count as this run judged it.
+      const judged = new Map(
+        concernChanges.map((change) => [change.concernId, change])
+      );
       for (const placement of placements) {
         const { accountSpecific, concernId, gist, loop, state } = placement;
         if (loop.kind === "opened") {
@@ -201,11 +205,14 @@ export const runSaveThreadRun = async (
             updatedAt: now,
           });
         } else {
-          const { isShareable } = await requireLoop(trx, {
+          const { concerns } = await requireLoop(trx, {
             id: loop.id,
             isOpen: true,
             organizationId,
           });
+          const isShareable = isLoopShareable(
+            concerns.map((concern) => judged.get(concern.id) ?? concern)
+          );
           if (accountSpecific || !isShareable) {
             throw errors.conflict(
               "LOOP_NOT_SHAREABLE",

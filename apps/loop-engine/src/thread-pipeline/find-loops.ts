@@ -12,7 +12,8 @@ type FoundLoop = Awaited<ReturnType<typeof api.query.loop.ofConcerns>>[number];
 
 /**
  * The closest loops this thread is not already in, best match first. A loop the
- * customer withdrew from counts: they may have come back to it.
+ * customer withdrew from counts: they may have come back to it. Not through a
+ * concern this run just judged account-specific, which the API can't know yet.
  */
 export const rankLoops = (
   loops: FoundLoop[],
@@ -26,15 +27,21 @@ export const rankLoops = (
       .filter((concern) => concern.state !== "withdrawn")
       .map((concern) => concern.loopId)
   );
+  const accountSpecific = new Set(
+    thread.concerns
+      .filter((concern) => concern.accountSpecific)
+      .map((concern) => concern.id)
+  );
 
   return loops
     .filter((loop) => !alreadyIn.has(loop.id))
     .map((loop) => ({
       ...loop,
-      concerns: loop.concerns.toSorted(
-        (a, b) => position(a.id) - position(b.id)
-      ),
+      concerns: loop.concerns
+        .filter((concern) => !accountSpecific.has(concern.id))
+        .toSorted((a, b) => position(a.id) - position(b.id)),
     }))
+    .filter((loop) => loop.concerns.length > 0)
     .toSorted(
       (a, b) =>
         position(a.concerns[0]?.id ?? "") - position(b.concerns[0]?.id ?? "")

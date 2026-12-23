@@ -5,8 +5,8 @@ export interface PipelineCase {
   /** What each loop is about, so a judge can tell a thread's concerns apart. */
   loops: Record<string, string>;
   /**
-   * Threads that withdraw a concern and raise it again. Only on these is a
-   * withdrawn concern left out of the scores.
+   * Threads that withdraw a concern and raise it again. One withdrawn concern on
+   * each is left out of the scores; any other still counts.
    */
   raisedAgainOn?: string[];
   /** Loops that have to be linked to the closed loop they bring back. */

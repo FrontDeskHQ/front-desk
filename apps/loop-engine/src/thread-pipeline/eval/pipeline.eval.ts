@@ -38,12 +38,11 @@ const play = async ({
   const placed = await Promise.all(
     Object.entries(threads).map(async ([thread, expected]) => {
       const names = Object.keys(expected);
-      const concerns = workspace
-        .concernsOf(thread)
-        .filter(
-          ({ state }) =>
-            state !== "withdrawn" || !raisedAgainOn.includes(thread)
-        );
+      const all = workspace.concernsOf(thread);
+      const superseded = raisedAgainOn.includes(thread)
+        ? all.find(({ state }) => state === "withdrawn")
+        : undefined;
+      const concerns = all.filter((concern) => concern !== superseded);
       const matches = await matchConcerns(
         names.map((name) => loops[name] ?? name),
         concerns.map(({ gist }) => gist)

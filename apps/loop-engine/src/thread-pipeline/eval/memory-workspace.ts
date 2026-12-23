@@ -73,9 +73,17 @@ export class MemoryWorkspace {
     vector: number[],
     thread: ThreadSnapshot
   ): Promise<LoopCandidate[]> => {
-    const similar = [...this.concerns.values()]
-      .toSorted((a, b) => this.#score(vector, b) - this.#score(vector, a))
+    // Like the index: the limit is on vectors, and a concern can have several.
+    const points = [...this.concerns.values()]
+      .flatMap((concern) =>
+        (this.#vectors.get(concern.id) ?? []).map((other) => ({
+          concern,
+          score: similarity(vector, other),
+        }))
+      )
+      .toSorted((a, b) => b.score - a.score)
       .slice(0, SIMILAR_CONCERNS);
+    const similar = [...new Set(points.map(({ concern }) => concern))];
     const loops = [...this.loops].flatMap(([id, { resolution, title }]) => {
       const inLoop = [...this.concerns.values()].filter(
         (concern) => concern.loopId === id
@@ -158,10 +166,5 @@ export class MemoryWorkspace {
         }
       }
     }
-  }
-
-  #score(vector: number[], concern: StoredConcern): number {
-    const vectors = this.#vectors.get(concern.id) ?? [];
-    return Math.max(...vectors.map((other) => similarity(vector, other)));
   }
 }
