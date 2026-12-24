@@ -56,6 +56,10 @@ bun run --filter github dev
 ```bash
 # Run thread similarity evaluation (Worker)
 bun run --filter worker eval:similarity
+
+# Run the loop engine's evals: concerns, search, placement and the whole pipeline.
+# They call real models. Run them after changing a prompt, a model or the search.
+cd apps/loop-engine && bunx evalite run
 ```
 
 ## Architecture Overview
@@ -151,7 +155,7 @@ Copy `apps/api/.env.local.example` to `apps/api/.env.local` and configure:
 - `GOOGLE_GENERATIVE_AI_API_KEY` - Gemini API for embeddings
 - Auth provider credentials (Google OAuth, etc.)
 
-The loop engine has its own file: copy `apps/loop-engine/.env.local.example` to `apps/loop-engine/.env.local` and set `DISCORD_BOT_KEY` to the same value as in the API.
+The loop engine has its own file: copy `apps/loop-engine/.env.local.example` to `apps/loop-engine/.env.local` and set `DISCORD_BOT_KEY` to the same value as in the API and `RESPAN_API_KEY` to the same value as in the worker.
 
 ## Agent skills
 

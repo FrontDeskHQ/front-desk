@@ -1,27 +1,32 @@
 import type { ServerDB } from "@live-state/sync/server";
+import {
+  concernChangeSchema,
+  concernPlacementSchema,
+  concernStateSchema,
+  isLoopOpen,
+  isLoopShareable,
+} from "@workspace/schemas/loops";
 import { decodeTime, encodeTime, isValid } from "ulid";
 import { z } from "zod";
 
 import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
+import { organizationMemberUserIds } from "./organization-membership";
 
 export const nextThreadRunInputSchema = z.object({ threadId: z.string() });
 export const saveThreadRunInputSchema = z.object({
+  concernChanges: z.array(concernChangeSchema),
   messageIds: z.array(z.string()).min(1),
   number: z.number().int().positive(),
+  placements: z.array(concernPlacementSchema),
   startedAt: z.coerce.date(),
   threadId: z.string(),
 });
 
 type Db = ServerDB<typeof schema>;
 
-export type NextThreadRun =
-  | { messageIds: string[]; number: number; outcome: "ready" }
-  | {
-      outcome: "skipped";
-      reason: "nothing_new" | "thread_not_found" | "workspace_disabled";
-    };
+type SkipReason = "nothing_new" | "thread_not_found" | "workspace_disabled";
 
 /** Long enough for the queue's own retries to finish first. */
 const SWEEP_AFTER_MS = 5 * 60_000;
@@ -41,69 +46,207 @@ const storedAt = (message: { createdAt: Date; id: string }): number =>
     ? decodeTime(message.id)
     : message.createdAt.getTime();
 
+const skipped = (reason: SkipReason) =>
+  ({ outcome: "skipped", reason }) as const;
+
 /**
- * What the thread's next run has to cover: every message no saved run has.
- * Writes nothing; the run exists once `runSaveThreadRun` accepts it.
+ * What the thread's next run has to cover, every message no saved run has, and
+ * the thread as it stands. Writes nothing; the run exists once
+ * `runSaveThreadRun` accepts it.
  */
 export const runNextThreadRun = async (
   db: Db,
   { threadId }: z.infer<typeof nextThreadRunInputSchema>
-): Promise<NextThreadRun> => {
+) => {
   const thread = await db.thread.one(threadId).get();
   if (!thread || thread.deletedAt) {
-    return { outcome: "skipped", reason: "thread_not_found" };
+    return skipped("thread_not_found");
   }
   if (!areWorkerJobsEnabled(thread.organizationId)) {
-    return { outcome: "skipped", reason: "workspace_disabled" };
+    return skipped("workspace_disabled");
   }
 
   // Runs first: a run saved between the two reads then only makes this number
   // stale, and saving it is refused.
   const runs = await db.threadRun.where({ threadId }).get();
-  const messages = await db.message
-    .where({ threadId })
-    .orderBy("createdAt", "asc")
-    .get();
+  const [concerns, rows] = await Promise.all([
+    db.concern.where({ threadId }).get(),
+    db.message.where({ threadId }).include({ author: true }).get(),
+  ]);
+  // Imported messages can share a time, so the id settles their order.
+  const messages = rows.toSorted(
+    (a, b) =>
+      a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)
+  );
   const covered = new Set(runs.flatMap((run) => run.messageIds));
   const messageIds = messages
     .map((message) => message.id)
     .filter((id) => !covered.has(id));
   if (messageIds.length === 0) {
-    return { outcome: "skipped", reason: "nothing_new" };
+    return skipped("nothing_new");
   }
-  return { messageIds, number: runs.length + 1, outcome: "ready" };
+
+  const memberIds = await organizationMemberUserIds(
+    db,
+    thread.organizationId,
+    messages.map((message) => message.author.userId)
+  );
+  return {
+    concerns: concerns
+      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map(({ accountSpecific, gist, id, loopId, state }) => ({
+        accountSpecific,
+        gist,
+        id,
+        loopId,
+        state: concernStateSchema.parse(state),
+      })),
+    messageIds,
+    messages: messages.map(({ author, content, id }) => ({
+      authorName: author.name,
+      content,
+      // Only workspace members are known teammates (ADR 0017).
+      from:
+        author.userId && memberIds.has(author.userId)
+          ? ("team" as const)
+          : ("customer" as const),
+      id,
+    })),
+    number: runs.length + 1,
+    organizationId: thread.organizationId,
+    outcome: "ready",
+    threadId,
+    threadTitle: thread.name,
+  } as const;
 };
 
 /**
- * Saves a finished run, once. The id is the thread and the run's number, so
- * when two workers did the same run the second insert is refused, and
- * everything saved in this transaction goes with it.
+ * A loop can close or open again while the run is deciding. The save is then
+ * refused, and the retry decides with the loop as it is now.
+ */
+const requireLoop = async (
+  db: Db,
+  {
+    id,
+    isOpen,
+    organizationId,
+  }: { id: string; isOpen: boolean; organizationId: string }
+): Promise<{ concerns: { accountSpecific: boolean; id: string }[] }> => {
+  const loop = await db.loop.one(id).include({ concerns: true }).get();
+  if (loop?.organizationId !== organizationId) {
+    throw errors.notFound("loop", { id });
+  }
+  const states = loop.concerns.map((concern) => concern.state);
+  if (isLoopOpen(loop.resolution, states) !== isOpen) {
+    throw errors.conflict(
+      "LOOP_CHANGED",
+      `This loop ${isOpen ? "closed" : "opened again"} during the run`
+    );
+  }
+  return { concerns: loop.concerns };
+};
+
+/**
+ * Saves a finished run, once, with everything it found. The id is the thread
+ * and the run's number, so when two workers did the same run the second insert
+ * is refused, and everything else in the transaction goes with it.
  */
 export const runSaveThreadRun = async (
   db: Db,
-  {
-    messageIds,
-    number,
-    startedAt,
-    threadId,
-  }: z.infer<typeof saveThreadRunInputSchema>
+  run: z.infer<typeof saveThreadRunInputSchema>
 ): Promise<{ outcome: "already_saved" | "saved" }> => {
+  const { concernChanges, messageIds, number, placements, threadId } = run;
   const thread = await db.thread.one(threadId).get();
   if (!thread) {
     throw errors.notFound("thread");
   }
+  const { organizationId } = thread;
+  const now = new Date();
+
   try {
-    await db.transaction(({ trx }) =>
-      trx.threadRun.insert({
-        completedAt: new Date(),
+    await db.transaction(async ({ trx }) => {
+      // First, so a run that lost the race stops here.
+      await trx.threadRun.insert({
+        completedAt: now,
+        concernChanges,
         id: `${threadId}:${number}`,
         messageIds,
         number,
-        organizationId: thread.organizationId,
-        startedAt,
+        organizationId,
+        placements,
+        startedAt: run.startedAt,
         threadId,
-      })
-    );
+      });
+
+      // Before the changes, so loops are checked as the run saw them. A change
+      // can close the loop a new concern joins, when the customer withdraws and
+      // asks again in one run, and every retry would be refused the same way.
+      // Whether a concern is account-specific does count as this run judged it.
+      const judged = new Map(
+        concernChanges.map((change) => [change.concernId, change])
+      );
+      for (const placement of placements) {
+        const { accountSpecific, concernId, gist, loop, state } = placement;
+        if (loop.kind === "opened") {
+          if (loop.regressionOfLoopId) {
+            await requireLoop(trx, {
+              id: loop.regressionOfLoopId,
+              isOpen: false,
+              organizationId,
+            });
+          }
+          await trx.loop.insert({
+            createdAt: now,
+            id: loop.id,
+            organizationId,
+            regressionOfLoopId: loop.regressionOfLoopId,
+            resolution: "unresolved",
+            title: loop.title,
+            updatedAt: now,
+          });
+        } else {
+          const { concerns } = await requireLoop(trx, {
+            id: loop.id,
+            isOpen: true,
+            organizationId,
+          });
+          const isShareable = isLoopShareable(
+            concerns.map((concern) => judged.get(concern.id) ?? concern)
+          );
+          if (accountSpecific || !isShareable) {
+            throw errors.conflict(
+              "LOOP_NOT_SHAREABLE",
+              "One customer's own request never shares a loop"
+            );
+          }
+        }
+        await trx.concern.insert({
+          accountSpecific,
+          createdAt: now,
+          gist,
+          id: concernId,
+          loopId: loop.id,
+          organizationId,
+          state,
+          threadId,
+          updatedAt: now,
+        });
+      }
+
+      for (const change of concernChanges) {
+        const { accountSpecific, concernId, gist, state } = change;
+        const concern = await trx.concern.one(concernId).get();
+        if (concern?.threadId !== threadId) {
+          throw errors.notFound("concern", { id: concernId });
+        }
+        await trx.concern.update(concernId, {
+          accountSpecific,
+          gist,
+          state,
+          updatedAt: now,
+        });
+      }
+    });
     return { outcome: "saved" };
   } catch (error) {
     if (isUniqueViolation(error)) {

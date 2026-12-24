@@ -12,6 +12,7 @@ import {
 } from "@live-state/sync";
 import type { SupportChannel } from "@workspace/schemas/early-access";
 import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
+import type { ConcernChange, ConcernPlacement } from "@workspace/schemas/loops";
 import type { OrganizationSettings } from "@workspace/schemas/organization";
 import type {
   Hints,
@@ -301,6 +302,8 @@ const loop = object("loop", {
 
 /** One thing a customer raised in a thread. See Concern in CONTEXT.md. */
 const concern = object("concern", {
+  /** Settling it does nothing for other customers (see `isLoopShareable`). */
+  accountSpecific: boolean().default(false),
   createdAt: timestamp(),
   /** What was raised and what the customer has added since. */
   gist: string(),
@@ -320,12 +323,16 @@ const concern = object("concern", {
  */
 const threadRun = object("threadRun", {
   completedAt: timestamp(),
+  /** What it changed about concerns it knew. Null on runs from before it did. */
+  concernChanges: json<ConcernChange[]>().nullable(),
   /** `<threadId>:<number>`, so a run can only be saved once. */
   id: id(),
   /** The messages that triggered the run: those no earlier run covers. */
   messageIds: json<string[]>(),
   number: number(),
   organizationId: reference("organization.id").index(),
+  /** Where it put new concerns, and why. Null on runs from before it did. */
+  placements: json<ConcernPlacement[]>().nullable(),
   startedAt: timestamp().index(),
   threadId: reference("thread.id").index(),
 });

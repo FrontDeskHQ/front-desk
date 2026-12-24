@@ -5,18 +5,30 @@
   "scripts": {
     "dev": "bun run --watch src/index.ts",
     "start": "NODE_ENV=production bun run src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval": "evalite",
+    "eval:concerns": "evalite src/thread-pipeline/eval/concerns.eval.ts",
+    "eval:search": "evalite src/thread-pipeline/eval/search.eval.ts",
+    "eval:placement": "evalite src/thread-pipeline/eval/placement.eval.ts",
+    "eval:pipeline": "evalite src/thread-pipeline/eval/pipeline.eval.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^4.0.42",
     "@live-state/sync": "catalog:",
+    "@qdrant/js-client-rest": "^1.16.2",
     "@workspace/queue": "workspace:*",
+    "@workspace/schemas": "workspace:*",
     "@workspace/utils": "workspace:*",
+    "ai": "^7.0.62",
     "api": "workspace:*",
     "bullmq": "^5.0.0",
-    "ioredis": "^5.3.2"
+    "ioredis": "^5.3.2",
+    "ulid": "^3.0.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "dotenv": "^16.6.1"
   },
   "peerDependencies": {
     "typescript": "catalog:"

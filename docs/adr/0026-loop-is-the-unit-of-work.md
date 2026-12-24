@@ -14,7 +14,7 @@ A [loop](../../CONTEXT.md#loop) is one thing the team has to resolve for custome
 - resolution and blocker
 - each concern's owed or current state
 
-Threads and loops are many-to-many. Every thread is in at least one loop. A thread is only a conversation in one channel, with no status of its own: it is open while any of its loops is open.
+Threads and loops are many-to-many. A thread is in a loop for each concern on it, and in none while no customer has raised anything. A thread is only a conversation in one channel, with no status of its own: it is open while any of its loops is open.
 
 A loop closes only when it is resolved *and* every concern in it is current: the people in its thread have been told. This is the forward-looking test that ADR 0025 gave thread _Done_, moved to the loop.
 

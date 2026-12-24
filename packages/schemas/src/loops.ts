@@ -12,3 +12,55 @@ export type LoopResolution = z.infer<typeof loopResolutionSchema>;
 
 export const concernStateSchema = z.enum(["owed", "current", "withdrawn"]);
 export type ConcernState = z.infer<typeof concernStateSchema>;
+
+/**
+ * A loop is open while it is unresolved or anyone in it is owed. Always
+ * computed: storing it would let it drift from the facts it depends on.
+ */
+export const isLoopOpen = (
+  resolution: string,
+  concernStates: readonly string[]
+): boolean => resolution === "unresolved" || concernStates.includes("owed");
+
+/**
+ * Whether other concerns may join a loop. One that is only about a single
+ * customer's account settles nothing for anyone else.
+ */
+export const isLoopShareable = (
+  concerns: readonly { accountSpecific: boolean }[]
+): boolean => concerns.some((concern) => !concern.accountSpecific);
+
+/** What one run of the thread pipeline changed about a concern it knew. */
+export const concernChangeSchema = z.object({
+  accountSpecific: z.boolean(),
+  concernId: z.string(),
+  gist: z.string().min(1),
+  reason: z.string(),
+  state: concernStateSchema,
+});
+export type ConcernChange = z.infer<typeof concernChangeSchema>;
+
+/** Where one run put a new concern, and what it compared it with. */
+export const concernPlacementSchema = z.object({
+  /** Only settles for this customer, so its loop is never shared. */
+  accountSpecific: z.boolean(),
+  /** The loops the Agent chose from, best match first. */
+  candidates: z.array(
+    z.object({ isOpen: z.boolean(), loopId: z.string(), title: z.string() })
+  ),
+  concernId: z.string(),
+  gist: z.string().min(1),
+  loop: z.discriminatedUnion("kind", [
+    z.object({ id: z.string(), kind: z.literal("joined") }),
+    z.object({
+      id: z.string(),
+      kind: z.literal("opened"),
+      /** Closed loop about the same thing, when there is one. */
+      regressionOfLoopId: z.string().nullable(),
+      title: z.string().min(1),
+    }),
+  ]),
+  reason: z.string(),
+  state: concernStateSchema,
+});
+export type ConcernPlacement = z.infer<typeof concernPlacementSchema>;
