@@ -1,6 +1,6 @@
 # 0027 — Two pipelines, one action funnel
 
-**Status:** Accepted (design, not yet built) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
+**Status:** Accepted (thread pipeline built, loop pipeline not yet) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
 
 ## Context
 

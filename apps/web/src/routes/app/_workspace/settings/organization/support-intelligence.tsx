@@ -71,7 +71,7 @@ function RouteComponent() {
 
 const AUTONOMY_LEVELS: AutonomyLevel[] = ["off", "suggest", "auto"];
 
-type AutonomyCopy = {
+interface AutonomyCopy {
   /** Mode-neutral row title, keyed on the Action vocabulary. */
   label: string;
   /**
@@ -85,7 +85,7 @@ type AutonomyCopy = {
    * why, in the same voice as the level copy.
    */
   locked?: string;
-};
+}
 
 /**
  * The ladder, explained once above the rows. Every per-action caveat that used
@@ -99,11 +99,10 @@ const AUTONOMY_LEVEL_COPY: Record<AutonomyLevel, string> = {
     "The Agent proposes the action and waits. Nothing happens until someone on your team accepts it.",
 };
 
-// "Closing threads" folded into "Status changes" with ADR 0014 — closing was
-// always a status write, and it is one row now.
 const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
   apply_label: {
-    description: "Labels a thread by topic, once, when it arrives in the inbox.",
+    description:
+      "Labels a thread by topic, once, when it arrives in the inbox.",
     label: "Thread labeling",
   },
   create_issue: {
@@ -121,19 +120,9 @@ const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
       "Points a thread at a pull request and leaves a back-reference comment on it.",
     label: "PR linking",
   },
-  mark_duplicate: {
-    description:
-      "Marks a repeat thread as a duplicate of the thread already tracking it.",
-    label: "Duplicate threads",
-  },
   reply: {
     description: "Writes a reply to the customer in the thread's composer.",
     label: "Reply drafting",
-  },
-  set_status: {
-    description:
-      "Moves a thread between open, in progress, resolved, and closed.",
-    label: "Status changes",
   },
 };
 
@@ -145,8 +134,6 @@ const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
  */
 const AUTONOMY_ORDER: ActionKind[] = [
   "apply_label",
-  "set_status",
-  "mark_duplicate",
   "link_issue",
   "reply",
   "create_issue",
@@ -154,7 +141,7 @@ const AUTONOMY_ORDER: ActionKind[] = [
 ];
 
 /**
- * Mode-neutral autonomy settings for Support Intelligence signals.
+ * Mode-neutral autonomy settings for Support Intelligence actions.
  */
 function AutomationCard({
   organizationId,
@@ -225,10 +212,10 @@ function AutomationCard({
       <Card className="bg-[#27272A]/30">
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium">Signal autonomy</span>
+            <span className="text-sm font-medium">Action autonomy</span>
             <span className="text-sm text-muted-foreground">
-              Choose the level of autonomy Support Intelligence has when
-              handling each signal.
+              Choose the level of autonomy Support Intelligence has when taking
+              each action.
             </span>
           </div>
           <div className="grid gap-3.5 sm:grid-cols-3">

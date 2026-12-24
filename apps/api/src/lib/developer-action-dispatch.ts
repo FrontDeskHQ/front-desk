@@ -1,11 +1,9 @@
 import { invokeDeveloperAction } from "@connectors/framework";
 import type { RegistryEntry } from "@connectors/framework";
-import type { InferLiveObject } from "@live-state/sync";
 import type { ServerDB } from "@live-state/sync/server";
 import { z } from "zod";
 
 import { schema } from "../live-state/schema";
-import { buildEntityRef } from "./capability-dispatch";
 import {
   connectorRegistry,
   getConnectorInvokeSecret,
@@ -18,7 +16,7 @@ import type { ErrorCode } from "./errors";
  * from connector capabilities and is extended when a new action is shipped.
  */
 export const DEVELOPER_ACTIONS: Readonly<Record<string, readonly string[]>> = {
-  github: ["entity_finished_replay", "pr_match_replay", "repository_backfill"],
+  github: ["repository_backfill"],
 };
 
 export const isKnownDeveloperAction = (
@@ -54,10 +52,6 @@ const DEVELOPER_ACTION_ERRORS = {
   INVALID_DEVELOPER_ACTION_INPUT: [
     "BAD_REQUEST",
     "Invalid developer action input",
-  ],
-  INVALID_DEVELOPER_ACTION_TARGET: [
-    "NOT_FOUND",
-    "Developer action target not found",
   ],
   UNKNOWN_CONNECTOR_TYPE: ["BAD_REQUEST", "Unknown connector type"],
   UNKNOWN_DEVELOPER_ACTION: ["BAD_REQUEST", "Unknown developer action"],
@@ -132,14 +126,6 @@ export interface DeveloperActionTarget {
   entry: RegistryEntry;
 }
 
-type ExternalEntityRow = InferLiveObject<typeof schema.externalEntity>;
-
-const prMatchReplayInputSchema = z
-  .object({
-    entityId: z.string().min(1),
-  })
-  .strict();
-
 const repositoryBackfillInputSchema = z
   .object({
     allRepositories: z.boolean().optional(),
@@ -167,102 +153,23 @@ const repositoryBackfillInputSchema = z
     }
   });
 
-type ParsedDeveloperActionInput =
-  | { action: "entity_finished_replay"; entityId: string }
-  | { action: "pr_match_replay"; entityId: string }
-  | {
-      action: "repository_backfill";
-      allRepositories: boolean;
-      repositories: string[];
-    };
-
-const parseDeveloperActionInput = (args: {
+/** Turn browser-facing action input into the payload the connector needs. */
+export const resolveDeveloperActionPayload = (args: {
   action: string;
+  organizationId: string;
   payload: Record<string, unknown>;
-}): ParsedDeveloperActionInput => {
-  if (args.action === "entity_finished_replay") {
-    const parsed = prMatchReplayInputSchema.safeParse(args.payload);
-    if (!parsed.success) {
-      throw new DeveloperActionError("INVALID_DEVELOPER_ACTION_INPUT");
-    }
-    return { action: args.action, entityId: parsed.data.entityId };
+}): Record<string, unknown> => {
+  if (args.action !== "repository_backfill") {
+    throw new DeveloperActionError("UNKNOWN_DEVELOPER_ACTION");
   }
-
-  if (args.action === "pr_match_replay") {
-    const parsed = prMatchReplayInputSchema.safeParse(args.payload);
-    if (!parsed.success) {
-      throw new DeveloperActionError("INVALID_DEVELOPER_ACTION_INPUT");
-    }
-    return { action: args.action, entityId: parsed.data.entityId };
+  const parsed = repositoryBackfillInputSchema.safeParse(args.payload);
+  if (!parsed.success) {
+    throw new DeveloperActionError("INVALID_DEVELOPER_ACTION_INPUT");
   }
-
-  if (args.action === "repository_backfill") {
-    const parsed = repositoryBackfillInputSchema.safeParse(args.payload);
-    if (!parsed.success) {
-      throw new DeveloperActionError("INVALID_DEVELOPER_ACTION_INPUT");
-    }
-    return {
-      action: args.action,
-      allRepositories: parsed.data.allRepositories === true,
-      repositories: [...new Set(parsed.data.repositories ?? [])],
-    };
-  }
-
-  throw new DeveloperActionError("UNKNOWN_DEVELOPER_ACTION");
-};
-
-/**
- * Resolve browser-facing action input into the provider-neutral payload the
- * connector needs. Entity IDs are always scoped by organization and provider;
- * PR-match replay adds a pull-request type filter, while finished replay
- * deliberately accepts either supported entity type.
- */
-export const resolveDeveloperActionPayload = async (
-  db: Pick<ServerDB<typeof schema>, "find">,
-  args: {
-    action: string;
-    connectorType: string;
-    organizationId: string;
-    payload: Record<string, unknown>;
-  }
-): Promise<Record<string, unknown>> => {
-  const input = parseDeveloperActionInput(args);
-
-  if (
-    input.action === "pr_match_replay" ||
-    input.action === "entity_finished_replay"
-  ) {
-    const entity = Object.values(
-      await db.find(schema.externalEntity, {
-        where: {
-          deletedAt: null,
-          id: input.entityId,
-          organizationId: args.organizationId,
-          provider: args.connectorType,
-          ...(input.action === "pr_match_replay"
-            ? { type: "pull_request" as const }
-            : {}),
-        },
-      })
-    )[0] as ExternalEntityRow | undefined;
-
-    if (!entity) {
-      throw new DeveloperActionError("INVALID_DEVELOPER_ACTION_TARGET");
-    }
-
-    return {
-      organizationId: args.organizationId,
-      target: buildEntityRef(entity),
-      ...(input.action === "entity_finished_replay"
-        ? { type: entity.type }
-        : {}),
-    };
-  }
-
   return {
-    allRepositories: input.allRepositories,
+    allRepositories: parsed.data.allRepositories === true,
     organizationId: args.organizationId,
-    repositories: input.repositories,
+    repositories: [...new Set(parsed.data.repositories ?? [])],
   };
 };
 
@@ -314,7 +221,7 @@ export const dispatchDeveloperAction = async (
   let payload: Record<string, unknown>;
   try {
     target = await resolveDeveloperActionTarget(db, args);
-    payload = await resolveDeveloperActionPayload(db, args);
+    payload = resolveDeveloperActionPayload(args);
   } catch (error) {
     if (error instanceof DeveloperActionError) {
       throw error;

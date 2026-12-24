@@ -349,7 +349,6 @@ const deliverDiscordMessage = async (
 
 interface UpdateMetadata {
   userName?: string;
-  newStatusLabel?: string;
   newPriorityLabel?: string;
   newAssignedUserName?: string;
 }
@@ -364,12 +363,6 @@ const formatUpdateMessage = (update: OutboundUpdate): string => {
     }
   }
   const userName = update.user?.name ?? metadata?.userName ?? "Someone";
-
-  if (update.type === "status_changed") {
-    return `**${userName}** changed status to **${
-      metadata?.newStatusLabel ?? "unknown"
-    }**`;
-  }
 
   if (update.type === "priority_changed") {
     return `**${userName}** changed priority to **${

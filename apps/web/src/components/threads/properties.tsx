@@ -17,18 +17,22 @@ import {
   PriorityText,
   StatusIndicator,
   StatusText,
-  statusValues,
 } from "@workspace/ui/components/indicator";
 import { cn } from "@workspace/ui/lib/utils";
 import type { schema } from "api/schema";
 import { CircleUser } from "lucide-react";
 
 import { mutate } from "~/lib/live-state";
+import { getThreadStatus } from "~/utils/thread";
+import type { includeThreadStatus } from "~/utils/thread";
 
 interface PropertiesSectionProps {
   thread: InferLiveObject<
     typeof schema.thread,
-    { assignedUser: { include: { user: true } } }
+    {
+      assignedUser: { include: { user: true } };
+      concerns: typeof includeThreadStatus.concerns;
+    }
   >;
   id: string;
   user: InferLiveObject<typeof schema.user>;
@@ -49,68 +53,18 @@ export function PropertiesSection({
   organizationUsers,
   captureThreadEvent,
 }: PropertiesSectionProps) {
+  const status = getThreadStatus(thread);
+
   return (
     <div className="flex flex-col gap-2">
       <div className="text-muted-foreground text-xs">Properties</div>
       <div className="flex flex-col gap-1.5">
-        <Combobox
-          items={Object.entries(statusValues).map(([key, value]) => ({
-            label: value.label,
-            value: key,
-          }))}
-          value={thread?.status ?? 0}
-          onValueChange={(value) => {
-            const oldStatus = thread?.status ?? 0;
-            const newStatus = value ? +value : 0;
-            const oldStatusLabel = statusValues[oldStatus]?.label ?? "Unknown";
-            const newStatusLabel = statusValues[newStatus]?.label ?? "Unknown";
-
-            mutate.thread.setStatus({
-              organizationId: thread.organizationId,
-              status: newStatus,
-              threadId: id,
-              userId: user.id,
-              userName: user.name,
-            });
-
-            captureThreadEvent("thread:status_update", {
-              new_status: newStatus,
-              new_status_label: newStatusLabel,
-              old_status: oldStatus,
-              old_status_label: oldStatusLabel,
-            });
-          }}
-        >
-          <ComboboxTrigger
-            variant="unstyled"
-            render={
-              <ActionButton
-                variant="ghost"
-                size="sm"
-                className="text-sm px-1.5 max-w-40 py-1 w-full justify-start"
-                tooltip="Change status"
-                keybind="s"
-              >
-                <div className="flex items-center justify-center size-4">
-                  <StatusIndicator status={thread?.status ?? 0} />
-                </div>
-                <StatusText status={thread?.status ?? 0} />
-              </ActionButton>
-            }
-          />
-          <ComboboxContent className="w-48" side="left">
-            <ComboboxInput placeholder="Search..." />
-            <ComboboxEmpty />
-            <ComboboxList>
-              {(item: BaseItem) => (
-                <ComboboxItem key={item.value} value={item.value}>
-                  <StatusIndicator status={+item.value} />
-                  {item.label}
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
+        <div className="text-sm px-1.5 max-w-40 h-6 w-full flex items-center gap-1.5">
+          <div className="flex items-center justify-center size-4">
+            <StatusIndicator status={status} />
+          </div>
+          <StatusText status={status} />
+        </div>
         <Combobox
           items={[
             {

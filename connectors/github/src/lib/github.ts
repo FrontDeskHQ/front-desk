@@ -2,8 +2,6 @@ import { App } from "octokit";
 import { z } from "zod";
 
 import { getGitHubConfig } from "../utils";
-import type { GitHubPullRequestLike } from "./external-entity";
-import type { GitHubIssueLike } from "./external-entity";
 import type {
   GitHubIssueOutcomeNode,
   GitHubPullRequestOutcomeNode,
@@ -11,64 +9,21 @@ import type {
 
 const config = getGitHubConfig();
 
-const githubUserSchema = z.object({ login: z.string().optional() }).nullable();
-const githubLabelSchema = z.union([
-  z.string(),
-  z.object({ name: z.string().optional() }).nullable(),
-]);
-
-export const githubIssueLikeSchema = z.object({
-  assignees: z.array(githubUserSchema).nullish(),
-  body: z.string().nullable().optional(),
-  closed_at: z.string().nullable().optional(),
-  created_at: z.string(),
-  html_url: z.string(),
-  id: z.number(),
-  labels: z.array(githubLabelSchema).nullish(),
-  number: z.number(),
-  pull_request: z.unknown().optional(),
-  state: z.string().nullable().optional(),
-  title: z.string(),
-  updated_at: z.string(),
-  user: githubUserSchema.optional(),
-});
-
-export const githubPullRequestLikeSchema = z.object({
-  assignees: z.array(githubUserSchema).nullish(),
-  base: z.object({ ref: z.string() }),
-  body: z.string().nullable().optional(),
-  closed_at: z.string().nullable().optional(),
-  created_at: z.string(),
-  draft: z.boolean().nullable().optional(),
-  head: z.object({ ref: z.string() }),
-  html_url: z.string(),
-  id: z.number(),
-  labels: z
-    .array(z.object({ name: z.string().optional() }).nullable())
-    .nullish(),
-  merged: z.boolean().nullable().optional(),
-  merged_at: z.string().nullable().optional(),
-  number: z.number(),
-  state: z.string(),
-  title: z.string(),
-  updated_at: z.string(),
-  user: githubUserSchema.optional(),
-});
-
-export const issueOutcomeNodeSchema: z.ZodType<GitHubIssueOutcomeNode> = z.lazy(() =>
-  z.object({
-    body: z.string().nullable(),
-    databaseId: z.number().nullable(),
-    duplicateOf: issueOutcomeNodeSchema.nullish(),
-    number: z.number(),
-    repository: z.object({ nameWithOwner: z.string() }),
-    state: z.enum(["OPEN", "CLOSED"]),
-    stateReason: z
-      .enum(["COMPLETED", "NOT_PLANNED", "DUPLICATE", "REOPENED"])
-      .nullable(),
-    title: z.string(),
-    url: z.string(),
-  })
+export const issueOutcomeNodeSchema: z.ZodType<GitHubIssueOutcomeNode> = z.lazy(
+  () =>
+    z.object({
+      body: z.string().nullable(),
+      databaseId: z.number().nullable(),
+      duplicateOf: issueOutcomeNodeSchema.nullish(),
+      number: z.number(),
+      repository: z.object({ nameWithOwner: z.string() }),
+      state: z.enum(["OPEN", "CLOSED"]),
+      stateReason: z
+        .enum(["COMPLETED", "NOT_PLANNED", "DUPLICATE", "REOPENED"])
+        .nullable(),
+      title: z.string(),
+      url: z.string(),
+    })
 );
 
 export const pullRequestOutcomeNodeSchema: z.ZodType<GitHubPullRequestOutcomeNode> =
@@ -118,29 +73,6 @@ export const fetchIssues = async (
     console.error(`Error fetching issues:`, error);
     throw error;
   }
-};
-
-/** Fetch one authoritative issue for a developer-action replay. */
-export const fetchIssue = async (
-  installationId: number,
-  owner: string,
-  repo: string,
-  issueNumber: number
-): Promise<GitHubIssueLike> => {
-  const octokit = await getOctokit(installationId);
-  const { data } = await octokit.request(
-    "GET /repos/{owner}/{repo}/issues/{issue_number}",
-    {
-      headers: { "X-GitHub-Api-Version": "2022-11-28" },
-      issue_number: issueNumber,
-      owner,
-      repo,
-    }
-  );
-  if (data.pull_request) {
-    throw new Error("TARGET_IS_PULL_REQUEST");
-  }
-  return githubIssueLikeSchema.parse(data);
 };
 
 export const createIssue = async (
@@ -223,33 +155,6 @@ export const fetchPullRequests = async (
     return data;
   } catch (error) {
     console.error(`Error fetching pull requests:`, error);
-    throw error;
-  }
-};
-
-/** Fetch one authoritative pull request for a developer-action replay. */
-export const fetchPullRequest = async (
-  installationId: number,
-  owner: string,
-  repo: string,
-  pullNumber: number
-): Promise<GitHubPullRequestLike> => {
-  try {
-    const octokit = await getOctokit(installationId);
-    const { data } = await octokit.request(
-      "GET /repos/{owner}/{repo}/pulls/{pull_number}",
-      {
-        headers: {
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-        owner,
-        pull_number: pullNumber,
-        repo,
-      }
-    );
-    return githubPullRequestLikeSchema.parse(data);
-  } catch (error) {
-    console.error("Error fetching pull request:", error);
     throw error;
   }
 };

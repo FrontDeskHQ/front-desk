@@ -17,7 +17,7 @@ import { requireInternalApiKey } from "../../lib/authorize";
 import { errors } from "../../lib/errors";
 import { ensureExternalAuthor } from "../../lib/external-author";
 import { firstOrganizationAssigneeId } from "../../lib/organization-membership";
-import { enqueueThreadRead, enqueueThreadRun } from "../../lib/queue";
+import { enqueueThreadRun } from "../../lib/queue";
 import { nextThreadShortId } from "../../lib/thread-short-id";
 import { serializeMessageContent } from "../../lib/tiptap-content";
 import { publicRoute } from "../factories";
@@ -38,11 +38,9 @@ import { schema } from "../schema";
  *   `provider:` prefixing convention, refreshing `name` when the provider
  *   sent a new one (a Slack/Discord rename is the same author).
  *
- * Inbound status changes stay a separate generic mutation.
- *
  * The `*ThreadImport*` / `importThread` procedures serve "Import threads": the
  * connector finds and loads provider history, the core owns the allowance,
- * dedup and the single thread read per imported thread.
+ * dedup and the single thread run per imported thread.
  *
  * See `docs/adr/0009-emitting-side-connector-retrofit.md`.
  */
@@ -178,7 +176,6 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           organizationId,
           priority: 0,
           shortId,
-          status: 0,
         });
 
         await trx.message.insert({
@@ -251,9 +248,9 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
 
   /**
    * Store one complete historical thread. The thread and all its messages
-   * land in one transaction, so it only becomes visible whole. It starts Open
-   * and unassigned, keeps provider timestamps, and gets exactly one
-   * low-priority thread read once committed, so live traffic reads first.
+   * land in one transaction, so it only becomes visible whole. It starts
+   * unassigned, keeps provider timestamps, and gets exactly one low-priority
+   * thread run once committed, so live traffic runs first.
    *
    * An external thread FrontDesk already has is left alone (`exists`), a
    * thread that started before the import window is refused (`too-old`), and
@@ -359,7 +356,6 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           organizationId,
           priority: 0,
           shortId: await nextThreadShortId(trx, organizationId),
-          status: 0,
         });
 
         const seen = new Set<string>();
@@ -387,11 +383,6 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
       });
 
       if (result.outcome === "imported") {
-        await enqueueThreadRead(result.threadId, {
-          kind: "message",
-          organizationId,
-          priority: "low",
-        });
         // The import is already stored, so a queue failure must not fail it.
         try {
           await enqueueThreadRun(result.threadId, "import");

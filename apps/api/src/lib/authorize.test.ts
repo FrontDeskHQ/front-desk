@@ -68,7 +68,7 @@ describe("internal developer email checks", () => {
 describe("developer-action authorization gate", () => {
   it("allows a verified internal member without an owner role", () => {
     const actor = authorizeDeveloperAction(workspaceRequest(), organizationId, {
-      action: "github.pr_replay",
+      action: "example.action",
       environment: "production",
     });
 
@@ -102,11 +102,11 @@ describe("developer-action authorization gate", () => {
           emailVerified: false,
         },
       }),
-      { action: "github.pr_replay", environment: "production" }
+      { action: "example.action", environment: "production" }
     );
 
     expect(event).toMatchObject({
-      action: "github.pr_replay",
+      action: "example.action",
       actorUserId: "user-a",
       event: "developer_action.authorization_denied",
       organizationId,
@@ -140,7 +140,7 @@ describe("developer-action authorization gate", () => {
             emailVerified: true,
           },
         }),
-        { action: "github.pr_replay" }
+        { action: "example.action" }
       );
 
       expect(event.reason).toBe("non_internal_email");

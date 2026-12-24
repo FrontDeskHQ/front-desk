@@ -5,14 +5,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { githubIntegrationSchema } from "@workspace/schemas/integration/github";
 import {
   Archive,
-  Bug,
-  Clipboard,
   EyeOff,
   Flag,
-  GitPullRequest,
-  GitMerge,
   Github,
-  History,
   ListRestart,
   RefreshCw,
   ScanSearch,
@@ -26,22 +21,15 @@ import { useCommand, useCommandPage } from "~/lib/commands/hooks";
 import type { Command, CommandPage } from "~/lib/commands/types";
 import {
   buildRepositoryBackfillPayload,
-  getEligibleDeveloperPullRequests,
   toggleRepositorySelection,
 } from "~/lib/developer-tools/github-selection";
 import { reflagClient } from "~/lib/feature-flag";
 import { fetchClient, query } from "~/lib/live-state";
 import { buildThreadParam } from "~/utils/thread";
 
-import {
-  COPY_AGENT_RUN_PAGE_ID,
-  useCopyAgentRunPage,
-} from "./devtools-menu/copy-agent-run-page";
-import { copyLatestAgentRunDataFromParam } from "./devtools-menu/copy-latest-agent-run-command";
 import { CreateThreadDialog } from "./devtools-menu/create-thread-dialog";
 import { duplicateThreadFromParam } from "./devtools-menu/duplicate-thread-command";
 import type { DuplicatedThread } from "./devtools-menu/duplicate-thread-command";
-import { retriggerThreadReadFromParam } from "./devtools-menu/retrigger-thread-read-command";
 import { useThreadRouteRawParam } from "./devtools-menu/thread-route-for-devtools";
 import { useReactScanEnabled } from "./react-scan";
 
@@ -55,10 +43,7 @@ const DEVELOPER_PAGE_SEARCH = {
 export const DEVELOPER_TOOLS_PAGE_ID = "developer-tools";
 const DEVELOPER_THREADS_PAGE_ID = "developer-tools.threads";
 const DEVELOPER_GITHUB_PAGE_ID = "developer-tools.github";
-const DEVELOPER_GITHUB_PR_PAGE_ID = "developer-tools.github.prs";
-const DEVELOPER_GITHUB_FINISHED_PAGE_ID = "developer-tools.github.finished";
 const DEVELOPER_GITHUB_BACKFILL_PAGE_ID = "developer-tools.github.backfill";
-const DEVELOPER_SIGNALS_PAGE_ID = "developer-tools.signals";
 const DEVELOPER_FLAGS_PAGE_ID = "developer-tools.flags";
 
 interface DeveloperToolsCommandsProps {
@@ -101,43 +86,6 @@ export const DeveloperToolsCommands = ({
     })
   );
 
-  const mirroredPullRequests = useLiveQuery(
-    query.externalEntity.where({
-      deletedAt: null,
-      organizationId,
-      provider: "github",
-      type: "pull_request",
-    })
-  );
-  const finishedIssues = useLiveQuery(
-    query.externalEntity.where({
-      deletedAt: null,
-      organizationId,
-      provider: "github",
-      state: "closed",
-      type: "issue",
-    })
-  );
-  const mergedPullRequests = useLiveQuery(
-    query.externalEntity.where({
-      deletedAt: null,
-      merged: true,
-      organizationId,
-      provider: "github",
-      type: "pull_request",
-    })
-  );
-  const finishedExternalEntities = useMemo(
-    () =>
-      [...(finishedIssues ?? []), ...(mergedPullRequests ?? [])]
-        .toSorted((a, b) =>
-          `${a.repoFullName}#${a.number}`.localeCompare(
-            `${b.repoFullName}#${b.number}`
-          )
-        ),
-    [finishedIssues, mergedPullRequests]
-  );
-
   const githubRepos = useMemo<GithubRepo[]>(() => {
     if (!githubIntegration?.configStr) {
       return [];
@@ -158,11 +106,6 @@ export const DeveloperToolsCommands = ({
       return [];
     }
   }, [githubIntegration?.configStr]);
-
-  const eligiblePullRequests = useMemo(
-    () => getEligibleDeveloperPullRequests(mirroredPullRequests ?? []),
-    [mirroredPullRequests]
-  );
 
   const selectedRepositorySet = useMemo(
     () => new Set(selectedRepositories),
@@ -220,10 +163,7 @@ export const DeveloperToolsCommands = ({
       payload,
       successMessage,
     }: {
-      action:
-        | "entity_finished_replay"
-        | "pr_match_replay"
-        | "repository_backfill";
+      action: "repository_backfill";
       payload: Record<string, unknown>;
       successMessage: string;
     }) => {
@@ -268,22 +208,6 @@ export const DeveloperToolsCommands = ({
     });
   }, [navigate, organizationId, rawThreadParam]);
 
-  const handleRetriggerThreadRead = useCallback(() => {
-    void retriggerThreadReadFromParam({
-      activeOrganizationId: organizationId,
-      rawParam: rawThreadParam,
-    });
-  }, [organizationId, rawThreadParam]);
-
-  const handleCopyLatestAgentRunData = useCallback(() => {
-    void copyLatestAgentRunDataFromParam({
-      activeOrganizationId: organizationId,
-      rawParam: rawThreadParam,
-    });
-  }, [organizationId, rawThreadParam]);
-
-  useCopyAgentRunPage({ organizationId, rawThreadParam });
-
   const threadsPage: CommandPage = {
     commands: [
       {
@@ -301,108 +225,11 @@ export const DeveloperToolsCommands = ({
         label: "Duplicate current thread",
         onSelect: handleDuplicateThread,
       },
-      {
-        disabled: !rawThreadParam,
-        icon: <RefreshCw />,
-        id: "developer-tools.retrigger-thread-read",
-        keywords: ["pipeline", "ingest"],
-        label: "Retrigger current thread read",
-        onSelect: handleRetriggerThreadRead,
-      },
-      {
-        disabled: !rawThreadParam,
-        icon: <Clipboard />,
-        id: "developer-tools.copy-latest-agent-run",
-        keywords: ["clipboard", "agent"],
-        label: "Copy latest agent run data",
-        onSelect: handleCopyLatestAgentRunData,
-      },
-      {
-        disabled: !rawThreadParam,
-        icon: <History />,
-        id: "developer-tools.copy-agent-run",
-        keywords: ["agent", "history"],
-        label: "Copy Agent run...",
-        pageId: COPY_AGENT_RUN_PAGE_ID,
-      },
     ],
     icon: <Terminal />,
     id: DEVELOPER_THREADS_PAGE_ID,
     label: "Threads",
     ...DEVELOPER_PAGE_SEARCH,
-  };
-
-  const githubPrPage: CommandPage = {
-    commands:
-      eligiblePullRequests.length > 0
-        ? eligiblePullRequests.map((pullRequest) => ({
-            group: pullRequest.repoFullName,
-            icon: <GitPullRequest />,
-            id: `developer-tools.github.replay.${pullRequest.id}`,
-            keywords: [
-              "github",
-              "replay",
-              pullRequest.repoFullName,
-              `#${pullRequest.number}`,
-            ],
-            label: `#${pullRequest.number} ${pullRequest.title || "Untitled pull request"}`,
-            onSelect: () => {
-              void invokeGithubAction({
-                action: "pr_match_replay",
-                payload: { entityId: pullRequest.id },
-                successMessage: `Accepted replay for ${pullRequest.repoFullName}#${pullRequest.number}`,
-              });
-            },
-          }))
-        : [
-            {
-              disabled: true,
-              icon: <GitPullRequest />,
-              id: "developer-tools.github.replay.empty",
-              label: "No eligible open, non-draft mirrored pull requests",
-              onSelect: () => undefined,
-            },
-          ],
-    icon: <GitPullRequest />,
-    id: DEVELOPER_GITHUB_PR_PAGE_ID,
-    label: "Replay GitHub PR match",
-  };
-
-  const githubFinishedPage: CommandPage = {
-    commands:
-      finishedExternalEntities.length > 0
-        ? finishedExternalEntities.map((entity) => ({
-            group: entity.repoFullName,
-            icon: <GitMerge />,
-            id: `developer-tools.github.finished.${entity.id}`,
-            keywords: [
-              "github",
-              "finished",
-              "close loop",
-              entity.repoFullName,
-              `#${entity.number}`,
-            ],
-            label: `#${entity.number} ${entity.title || "Untitled entity"}`,
-            onSelect: () => {
-              void invokeGithubAction({
-                action: "entity_finished_replay",
-                payload: { entityId: entity.id },
-                successMessage: `Accepted close-loop replay for ${entity.repoFullName}#${entity.number}`,
-              });
-            },
-          }))
-        : [
-            {
-              disabled: true,
-              icon: <GitMerge />,
-              id: "developer-tools.github.finished.empty",
-              label: "No finished mirrored issues or pull requests",
-              onSelect: () => undefined,
-            },
-          ],
-    icon: <GitMerge />,
-    id: DEVELOPER_GITHUB_FINISHED_PAGE_ID,
-    label: "Replay finished entity",
   };
 
   const githubBackfillPage: CommandPage = {
@@ -474,20 +301,6 @@ export const DeveloperToolsCommands = ({
   const githubPage: CommandPage = {
     commands: [
       {
-        icon: <GitMerge />,
-        id: "developer-tools.github.finished",
-        keywords: ["issue", "pull request", "close loop"],
-        label: "Replay finished external entity...",
-        pageId: DEVELOPER_GITHUB_FINISHED_PAGE_ID,
-      },
-      {
-        icon: <GitPullRequest />,
-        id: "developer-tools.github.replay",
-        keywords: ["pull request", "pr match"],
-        label: "Replay GitHub PR match...",
-        pageId: DEVELOPER_GITHUB_PR_PAGE_ID,
-      },
-      {
         icon: <RefreshCw />,
         id: "developer-tools.github.backfill",
         keywords: ["repository", "sync"],
@@ -498,54 +311,6 @@ export const DeveloperToolsCommands = ({
     icon: <Github />,
     id: DEVELOPER_GITHUB_PAGE_ID,
     label: "GitHub",
-    ...DEVELOPER_PAGE_SEARCH,
-  };
-
-  const signalsPage: CommandPage = {
-    commands: import.meta.env.DEV
-      ? [
-          {
-            icon: <Bug />,
-            id: "developer-tools.signals.seed",
-            keywords: ["fake", "autonomous"],
-            label: "Seed leverage actions",
-            onSelect: async () => {
-              try {
-                const result =
-                  await fetchClient.mutate.autonomousAction.seedFake({
-                    count: 8,
-                    organizationId,
-                  });
-                toast.success(`Seeded ${result.inserted} autonomous actions`);
-              } catch (error) {
-                console.error("Failed to seed autonomous actions:", error);
-                toast.error("Failed to seed autonomous actions");
-              }
-            },
-          },
-          {
-            icon: <Bug />,
-            id: "developer-tools.signals.clear",
-            keywords: ["autonomous"],
-            label: "Clear leverage actions",
-            onSelect: async () => {
-              try {
-                const result =
-                  await fetchClient.mutate.autonomousAction.clearFake({
-                    organizationId,
-                  });
-                toast.success(`Cleared ${result.cleared} autonomous actions`);
-              } catch (error) {
-                console.error("Failed to clear autonomous actions:", error);
-                toast.error("Failed to clear autonomous actions");
-              }
-            },
-          },
-        ]
-      : [],
-    icon: <Bug />,
-    id: DEVELOPER_SIGNALS_PAGE_ID,
-    label: "Signals (local only)",
     ...DEVELOPER_PAGE_SEARCH,
   };
 
@@ -620,13 +385,6 @@ export const DeveloperToolsCommands = ({
       ...(import.meta.env.DEV
         ? [
             {
-              icon: <Bug />,
-              id: "developer-tools.signals",
-              keywords: ["leverage"],
-              label: "Signals...",
-              pageId: DEVELOPER_SIGNALS_PAGE_ID,
-            } satisfies Command,
-            {
               icon: <Flag />,
               id: "developer-tools.flags",
               keywords: ["reflag", "flag"],
@@ -672,23 +430,7 @@ export const DeveloperToolsCommands = ({
     ...DEVELOPER_PAGE_SEARCH,
   };
 
-  useCommandPage(
-    () => threadsPage,
-    [
-      handleCopyLatestAgentRunData,
-      handleDuplicateThread,
-      handleRetriggerThreadRead,
-      rawThreadParam,
-    ]
-  );
-  useCommandPage(
-    () => githubPrPage,
-    [eligiblePullRequests, invokeGithubAction]
-  );
-  useCommandPage(
-    () => githubFinishedPage,
-    [finishedExternalEntities, invokeGithubAction]
-  );
+  useCommandPage(() => threadsPage, [handleDuplicateThread, rawThreadParam]);
   useCommandPage(
     () => githubBackfillPage,
     [
@@ -699,7 +441,6 @@ export const DeveloperToolsCommands = ({
     ]
   );
   useCommandPage(() => githubPage, []);
-  useCommandPage(() => signalsPage, [organizationId]);
   useCommandPage(() => flagsPage, [flags, flagsLoading, loadFlags]);
   useCommandPage(
     () => developerToolsPage,

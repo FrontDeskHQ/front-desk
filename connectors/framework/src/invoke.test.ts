@@ -8,7 +8,7 @@ import {
 } from "./invoke";
 
 const envelope = {
-  action: "pr_match_replay",
+  action: "repository_backfill",
   config: "opaque-config",
   payload: { organizationId: "org-a", target: "owner/repo#1" },
 };
@@ -120,9 +120,11 @@ describe("credential-bearing connector transport", () => {
   });
 
   it("rejects redirects when a capability request carries a secret", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ ok: true }), { status: 200 })
-    );
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ ok: true }), { status: 200 })
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     await invokeCapability(

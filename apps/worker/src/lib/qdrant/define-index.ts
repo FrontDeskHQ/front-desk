@@ -16,7 +16,7 @@ import { qdrantClient } from "./client";
  *
  * **Error contract.** Everything here throws on a backend failure. An empty
  * result means "nothing matched" and never "the backend is unreachable", so a
- * caller persisting a hint can tell the two apart and never clears a valid lead
+ * caller storing a match can tell the two apart and never clears a valid lead
  * on a failed search. {@link VectorIndex.ensure} is the one exception — boot
  * wants to decide for itself whether to continue, so it returns a boolean.
  *
@@ -287,8 +287,8 @@ export const defineIndex = <
 
   /**
    * Qdrant types the payload as nullable. A point with a missing payload is
-   * unusable as evidence, and surfacing it as a TypeError would read to a hint
-   * processor as "search failed" and trigger a retry — so drop it instead.
+   * unusable as evidence, and surfacing it as a TypeError would read to the
+   * caller as "search failed" and trigger a retry — so drop it instead.
    */
   const decodeHits = (
     points: { id: string | number; score: number; payload?: unknown }[],
@@ -629,7 +629,10 @@ export const defineIndex = <
           with_payload: true,
         });
         return decodeHits(
-          results.points.map((point) => ({ ...point, score: point.score ?? 0 })),
+          results.points.map((point) => ({
+            ...point,
+            score: point.score ?? 0,
+          })),
           "hybrid"
         );
       } catch (error) {

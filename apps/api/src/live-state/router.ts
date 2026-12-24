@@ -47,7 +47,6 @@ import {
   resolveEffectiveDefaultIssueTarget,
   resolveIssueTrackerTarget,
 } from "../lib/issue-tracker";
-import { organizationMemberUserIds } from "../lib/organization-membership";
 import { resend } from "../lib/resend";
 import { notifyWaitlistSignup } from "../lib/waitlist-discord";
 import {
@@ -58,8 +57,6 @@ import {
 } from "../lib/widget-identity";
 import { sendWelcomeEmail } from "../trigger/send-welcome-email";
 import { privateRoute, publicRoute } from "./factories";
-import { agentRunRoutes } from "./router/agent-run";
-import autonomousActionRoute from "./router/autonomous-action";
 import developerActionRoute from "./router/developer-action";
 import documentationSourcesRoute from "./router/documentation-sources";
 import externalEntityRoute from "./router/external-entity";
@@ -69,7 +66,6 @@ import labelsRoute from "./router/labels";
 import loopRoute from "./router/loop";
 import messageRoute from "./router/message";
 import onboardingRoute from "./router/onboarding";
-import { pipelineRoutes } from "./router/pipeline";
 import threadRunRoute from "./router/thread-run";
 import threadsRoute from "./router/threads";
 import updateRoute from "./router/update";
@@ -283,23 +279,22 @@ export const router = createRouter({
       }),
       /**
        * [Action availability](../../CONTEXT.md) for the org: what it is *able*
-       * to do, as opposed to what it has permitted the Agent to do. The worker
-       * resolves this before synthesis runs so the prompt and output schema
-       * never offer a move that cannot execute.
+       * to do, as opposed to what it has permitted the Agent to do. It is
+       * resolved before the Agent runs so the prompt and output schema never
+       * offer a move that cannot execute.
        *
        * Only `create_issue` needs a rule — every other action self-gates on
        * evidence. It is available exactly when the org has a usable default
        * issue target (explicit, or the first target on the primary tracker)
        * *and* a usable issue-tracker integration to send it to; the
-       * connector-registry check lives here rather than in the worker so
-       * capability knowledge stays on the API side.
+       * connector-registry check lives here so capability knowledge stays on
+       * the API side.
        */
       actionAvailability: query(
         z.object({ organizationId: z.string() })
       ).handler(async ({ db, req }) => {
         // Reading this exposes whether the org has a configured issue tracker
-        // and target, so it is scoped to the org — the worker reaches it with
-        // the internal key, org members with their session.
+        // and target, so it is scoped to the org.
         authorize(req, { organizationId: req.input.organizationId });
 
         const org = await db.organization.one(req.input.organizationId).get();
@@ -496,7 +491,7 @@ export const router = createRouter({
        * Set (or clear, with `target: null`) the org's [default issue
        * target](../../CONTEXT.md) — where Agent-initiated issue creation lands.
        * Distinct from `setCapabilityPrimary`, which pins *which* external
-       * system; this pins where inside it. While unset, synthesis falls back
+       * system; this pins where inside it. While unset, filing falls back
        * to the first available target on the primary tracker.
        */
       setDefaultIssueTarget: mutation(
@@ -898,8 +893,9 @@ export const router = createRouter({
               authors: true,
               onboardings: true,
               documentationSources: true,
-              autonomousActions: true,
               externalEntities: true,
+              loops: true,
+              concerns: true,
             },
           },
         });
@@ -1099,45 +1095,6 @@ export const router = createRouter({
           ...(email === undefined ? {} : { email }),
           ...(image === undefined ? {} : { image }),
         });
-      }),
-    })),
-    author: publicRoute.withProcedures(({ query }) => ({
-      /**
-       * Authors by id (batch) — worker message-role resolution. Each row
-       * carries `isOrganizationMember`, resolved here because that, not
-       * `userId`, is what makes an author one of ours (ADR 0017). Historical
-       * customer authors may still reference rows in the shared `user` table.
-       */
-      byIds: query(
-        z.object({ ids: z.array(z.string()), organizationId: z.string() })
-      ).handler(async ({ db, req }) => {
-        // Membership is a relationship worth guarding: unauthorized, this
-        // answers "is this person one of yours?" for any pair of ids.
-        authorize(req, { organizationId: req.input.organizationId });
-
-        if (req.input.ids.length === 0) {
-          return [];
-        }
-        const authors = Object.values(
-          await db.find(schema.author, {
-            where: {
-              id: { $in: req.input.ids },
-              organizationId: req.input.organizationId,
-            },
-          })
-        );
-        const memberUserIds = await organizationMemberUserIds(
-          db,
-          req.input.organizationId,
-          authors.map((author) => author.userId)
-        );
-
-        return authors.map((author) => ({
-          ...author,
-          isOrganizationMember: Boolean(
-            author.userId && memberUserIds.has(author.userId)
-          ),
-        }));
       }),
     })),
     invite: privateRoute.withProcedures(({ mutation, query }) => ({
@@ -1352,12 +1309,9 @@ export const router = createRouter({
     threadRun: threadRunRoute,
     update: updateRoute,
     message: messageRoute,
-    autonomousAction: autonomousActionRoute,
     onboarding: onboardingRoute,
     documentationSource: documentationSourcesRoute,
-    ...agentRunRoutes,
     ...labelsRoute,
-    ...pipelineRoutes,
   },
 });
 

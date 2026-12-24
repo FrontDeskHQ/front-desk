@@ -29,8 +29,8 @@ export const runAttachLabelToThread = async (
     preloadedLabel?: LabelRow;
     /**
      * Re-read the label inside the attach transaction and reject it when it is
-     * disabled. Callers acting on a client-side snapshot (inline suggestions)
-     * need this: the label can be disabled between render and the click.
+     * disabled. Callers acting on an earlier snapshot (a proposed
+     * label) need this: the label can be disabled before the action runs.
      */
     requireEnabledLabel?: boolean;
   }

@@ -7,15 +7,6 @@ import {
 import type { ThreadImportJobData } from "@connectors/framework";
 import { createQueueRedisConnection } from "@workspace/queue/connection";
 import {
-  configureThreadReadQueue,
-  enqueueThreadRead as enqueueDurableThreadRead,
-} from "@workspace/queue/thread-read";
-import type {
-  EnqueueThreadReadOptions,
-  ThreadReadEnqueueResult,
-  ThreadReadJobPriority,
-} from "@workspace/queue/thread-read";
-import {
   addThreadRunJob,
   createThreadRunQueue,
 } from "@workspace/queue/thread-run";
@@ -25,10 +16,7 @@ import type {
 } from "@workspace/queue/thread-run";
 import type {
   IssueIndexJobData,
-  EntityFinishedCandidate,
   PrIndexJobData,
-  PrMatchCandidate,
-  ThreadReadKind,
 } from "@workspace/schemas/signals";
 import { Queue } from "bullmq";
 import type Redis from "ioredis";
@@ -42,69 +30,9 @@ const PR_INDEX_JOB_NAME = "index-pr";
 const ISSUE_INDEX_QUEUE = "issue-index";
 const ISSUE_INDEX_JOB_NAME = "index-issue";
 
-export type {
-  EnqueueThreadReadOptions,
-  ThreadReadEnqueueResult,
-  ThreadReadJobPriority,
-};
-
 let connection: Redis | null = null;
-let threadReadQueueConfigured = false;
 const createApiRedisConnection = (): Redis | null =>
   createQueueRedisConnection({ allowLocalhostFallback: false });
-
-export const enqueueThreadRead = async (
-  threadId: string,
-  opts: {
-    kind: ThreadReadKind;
-    /** Used to evaluate `support-intelligence-pipeline`. Optional so a live-state visibility race can still enqueue. */
-    organizationId?: string;
-    /** Candidate PR for a `pr_matched` trigger (ADR 0006 trigger channel). */
-    prMatched?: PrMatchCandidate;
-    /** Linked entity that crossed from unfinished to finished. */
-    entityFinished?: EntityFinishedCandidate;
-  } & EnqueueThreadReadOptions
-): Promise<ThreadReadEnqueueResult> => {
-  // A missing tenant cannot evaluate the flag at enqueue time. Still enqueue
-  // so a live-state visibility race does not drop the trigger; the worker
-  // re-checks `areWorkerJobsEnabled` after it hydrates the thread.
-  if (
-    opts.organizationId !== undefined &&
-    !areWorkerJobsEnabled(opts.organizationId)
-  ) {
-    return {
-      disposition: "skipped",
-      jobId: null,
-      reason: "worker_disabled",
-    };
-  }
-
-  if (!threadReadQueueConfigured) {
-    connection ??= createApiRedisConnection();
-    if (!connection) {
-      return {
-        disposition: "skipped",
-        jobId: null,
-        reason: "queue_unavailable",
-      };
-    }
-    configureThreadReadQueue({ connection });
-    threadReadQueueConfigured = true;
-  }
-
-  // TODO(issue-09): manual kind should bypass dedup (unique jobId + delay 0)
-  // and invalidate synthesis-track idempotency keys before enqueueing. For now
-  // it falls through to the normal-dedup path so the surface compiles.
-  return enqueueDurableThreadRead(
-    threadId,
-    {
-      kind: opts.kind,
-      ...(opts.entityFinished ? { entityFinished: opts.entityFinished } : {}),
-      ...(opts.prMatched ? { prMatched: opts.prMatched } : {}),
-    },
-    { delayMs: opts.delayMs, priority: opts.priority }
-  );
-};
 
 // Thread run queue (thread pipeline, apps/loop-engine)
 
@@ -186,8 +114,7 @@ export const enqueueCrawlDocumentation = async (
 //
 // The worker owns the PR vector index (embedding + Qdrant live only there); the
 // API is the single mirror choke point (`externalEntity.upsert`), so it enqueues
-// an index job after every PR mirror write. Index-only: this never fans out
-// `pr_matched` thread reads. One pending job per PR (`pr-index:{externalKey}`)
+// an index job after every PR mirror write. One pending job per PR (`pr-index:{externalKey}`)
 // coalesces a burst of mirror events into a single re-embed.
 
 let prIndexQueue: Queue<PrIndexJobData> | null = null;

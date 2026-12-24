@@ -2,63 +2,12 @@
 title: Support Intelligence
 ---
 
-Support Intelligence is FrontDesk's AI system that automatically analyzes your support threads. It runs in the background as threads are created and updated — summarizing content, finding similar conversations, and generating actionable suggestions.
+Support Intelligence is FrontDesk's AI system that reads your support threads as messages arrive.
 
 ## What it does
 
-Support Intelligence powers two main surfaces in FrontDesk:
+- **Finds what customers are asking for** — It works out each question, bug report or request raised in a thread. One thread can carry more than one.
+- **Groups the same thing together** — When several customers raise the same thing, their threads are tied to one shared piece of work. Requests about one customer's own account, such as a refund, stay separate.
+- **Keeps thread status up to date** — A thread is **Open** while something raised in it is unresolved or a customer who raised it is owed an update, and **Closed** otherwise. See [Threads](/basics/threads).
 
-- **Inside a thread** — An inline panel with per-thread suggestions (labels, status, duplicates).
-- **Signals** — A dedicated feed of AI-generated suggestions (resolve, duplicate) that help you take quick action across your threads without reviewing each one individually.
-
-## Inside a thread
-
-### Suggestions
-
-The **Support Intelligence** panel appears above the message input area when there are pending suggestions for the current thread. It can suggest:
-
-- **Labels** — Labels that are likely relevant to the thread based on its content. Each suggested label appears as a dashed chip that you can click to apply immediately.
-- **Status changes** — A recommended status (e.g. marking a thread as Done) when the conversation appears to have reached a conclusion.
-- **Duplicates** — When the thread looks like a duplicate of an existing conversation, the panel shows the original thread with a link to review it.
-
-Each suggestion shows a hover card with the reasoning behind it when you hover over it. You can accept or dismiss suggestions individually, or use **Accept all** / **Ignore all** to handle them in bulk. The panel collapses automatically when all suggestions have been acted on, and can be manually collapsed with the chevron button.
-
-## Signals
-
-Signals is a feed of quick actions and insights powered by Support Intelligence. Instead of reviewing every thread individually, Signals surfaces the most important recommendations so your team can act on them in one place.
-
-You can access Signals from the sidebar navigation.
-
-### Types of suggestions
-
-Signals currently surfaces two types of suggestions:
-
-#### Resolve suggestions
-
-When Support Intelligence detects that a thread's conversation has likely reached a resolution, it suggests marking the thread as **Done**. Each suggestion card shows the affected threads with links to review them before taking action.
-
-#### Duplicate suggestions
-
-When Support Intelligence identifies threads that are likely duplicates of an existing thread, it groups them together and presents them as a duplicate suggestion card. Each card shows:
-
-- The **target thread** — the original thread that duplicates are compared against
-- The **duplicate threads** — threads that are likely duplicates, with confidence levels
-
-### Acting on suggestions
-
-For each suggestion, you can:
-
-- **Apply** — Performs the suggested action (resolve or mark as duplicate) and records the change in the thread's activity log
-- **Dismiss** — Removes the suggestion without changing the thread
-
-You can also use **Apply all** or **Dismiss all** to handle an entire group of suggestions at once.
-
-### Applied suggestions
-
-Once you apply or dismiss suggestions, they move below an "Applied suggestions" separator. This gives you a clear view of what's been handled versus what still needs attention. After a page refresh, applied suggestions appear in a separate section so you can review past decisions.
-
-## Tips
-
-- **Review before applying** — Click on any thread link in a suggestion card to open and review it before deciding
-- **Use batch actions for routine cleanup** — When you trust the suggestions, use "Apply all" to quickly resolve or deduplicate groups of threads
-- **Intelligence improves over time** — The more threads your organization processes, the better the similarity and duplicate detection becomes
+Messages sent by your team are read too, so FrontDesk knows when a customer has been answered.

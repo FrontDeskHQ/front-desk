@@ -18,7 +18,7 @@ import {
 } from "@workspace/ui/components/card";
 import { cn } from "@workspace/ui/lib/utils";
 
-import { Greeting } from "~/components/signals/greeting";
+import { Greeting } from "~/components/feed/greeting";
 
 import { MockSignalCard } from "./mock-signal-card";
 import type { MockSignalCardData, MockThreadReference } from "./types";
@@ -50,7 +50,10 @@ export function MockSignalsPage({
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
           <Greeting userName={viewerName} />
           <div
-            className={cn("px-1 text-lg text-foreground-primary", revealed && "fade-up")}
+            className={cn(
+              "px-1 text-lg text-foreground-primary",
+              revealed && "fade-up"
+            )}
             style={delay}
           >
             {count === 1

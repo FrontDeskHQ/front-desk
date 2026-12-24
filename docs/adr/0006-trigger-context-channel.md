@@ -1,6 +1,6 @@
 # 0006 — Triggers carry context on a channel separate from hints
 
-**Status:** Accepted (amended 2026-08-04) **Date:** 2026-05-28 **References:** [ADR 0005](./0005-hints-as-evidence-agentic-synthesis.md)
+**Status:** Superseded by [ADR 0027](./0027-two-pipelines-one-action-funnel.md) **Date:** 2026-05-28 **References:** [ADR 0005](./0005-hints-as-evidence-agentic-synthesis.md)
 
 ## Context
 

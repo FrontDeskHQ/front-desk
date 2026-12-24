@@ -11,7 +11,6 @@ export type SignalExecutionDb = Pick<
   | "author"
   | "threadLabel"
   | "label"
-  | "autonomousAction"
   | "user"
   | "insert"
   | "transaction"

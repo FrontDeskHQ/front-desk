@@ -1,5 +1,4 @@
 import { defineIndex, uuidFromParts } from "./define-index";
-import type { SearchHit } from "./define-index";
 
 export const DOCUMENTATION_COLLECTION = "documentation-v1";
 
@@ -12,8 +11,6 @@ export interface DocumentationChunkPayload {
   chunkText: string;
   headingHierarchy: string[];
 }
-
-export type DocumentationHit = SearchHit<DocumentationChunkPayload>;
 
 /**
  * Hybrid index over crawled documentation chunks. Searched with

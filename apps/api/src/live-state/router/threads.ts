@@ -1,14 +1,11 @@
 // TODO refactor with new live-state mental model
 import { callerOriginSchema } from "@workspace/schemas/message-roles";
-import { threadStatusSchema } from "@workspace/schemas/signals";
 import { ulid } from "ulid";
 import z from "zod";
 
 import {
   accessDenied,
-  assertInternalKeyForIntegrationFields,
   authorize,
-  authorizeDeveloperAction,
   authorizeThreadCreate,
   authorizeWidgetCustomer,
   getAuthorizedOrganizationIds,
@@ -23,44 +20,21 @@ import {
 } from "../../lib/external-author";
 import { runCreateIssue } from "../../lib/issue-tracker";
 import { firstOrganizationAssigneeId } from "../../lib/organization-membership";
-import { enqueueThreadRead } from "../../lib/queue";
-import {
-  acceptInlineSuggestionInputSchema,
-  acceptReadInputSchema,
-  dismissInlineSuggestionInputSchema,
-  dismissReadInputSchema,
-  executeAutonomousBundleInputSchema,
-  runAcceptInlineSuggestion,
-  runAcceptRead,
-  runDismissInlineSuggestion,
-  runDismissRead,
-  runExecuteAutonomousBundle,
-  runUpsertInlineSuggestion,
-  runWriteHintSlot,
-  upsertInlineSuggestionInputSchema,
-  writeHintSlotInputSchema,
-} from "../../lib/signals/thread-procedures.js";
 import {
   archiveThreadInputSchema,
   assignUserInputSchema,
   linkIssueInputSchema,
   linkPullRequestInputSchema,
-  markDuplicateInputSchema,
   restoreThreadInputSchema,
   runArchiveThread,
   runAssignThreadUser,
   runLinkIssue,
   runLinkPullRequest,
-  runMarkDuplicate,
   runRestoreThread,
-  runSetAgentRead,
   runSetThreadPriority,
-  runSetThreadStatus,
   runUnlinkIssue,
   runUnlinkPullRequest,
-  setAgentReadInputSchema,
   setPriorityInputSchema,
-  setStatusInputSchema,
   unlinkIssueInputSchema,
   unlinkPullRequestInputSchema,
 } from "../../lib/thread-mutations";
@@ -91,7 +65,6 @@ const threadCreateInputSchema = z.object({
   id: z.string().optional(),
   message: z.union([z.string(), z.any()]),
   organizationId: z.string().optional(),
-  status: threadStatusSchema.optional(),
   title: z.string().min(3),
   userId: z.string().optional(),
   userName: z.string().optional(),
@@ -194,7 +167,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
     const hasIntegrationOnlyFields =
       req.input.id !== undefined ||
       req.input.createdAt !== undefined ||
-      req.input.status !== undefined ||
       req.input.externalId !== undefined ||
       req.input.externalOrigin !== undefined ||
       req.input.externalMetadataStr !== undefined ||
@@ -270,7 +242,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
         organizationId,
         priority: 0,
         shortId,
-        status: req.input.status ?? 0,
       });
 
       // Create first message
@@ -437,27 +408,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
   }),
 
   /**
-   * Threads by id (with messages + labels) — worker pipeline reads. Accepts a
-   * batch so callers can hydrate many threads in one round-trip.
-   */
-  byIds: query(z.object({ ids: z.array(z.string()) })).handler(
-    async ({ req, db }) => {
-      requireInternalApiKey(req.context);
-
-      if (req.input.ids.length === 0) {
-        return [];
-      }
-      return db.thread
-        .where({ deletedAt: null, id: { $in: req.input.ids } })
-        .include({
-          labels: { include: { label: true } },
-          messages: true,
-        })
-        .get();
-    }
-  ),
-
-  /**
    * @deprecated The web client now reads issues reactively from the
    * org-scoped `externalEntity` mirror (synced via Live-State). This on-demand
    * fetch is retired and stubbed to an empty result; the procedure surface is
@@ -517,8 +467,7 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
     }
 
     // Client-orchestrated: this returns the created entity and the browser then
-    // calls `thread.linkIssue`. The Agent cannot do that — it has no browser on
-    // either the `auto` (worker) or accept (API) path — so its `create_issue`
+    // calls `thread.linkIssue`. The Agent has no browser, so its `create_issue`
     // handler creates *and* links in one server-side step instead.
     const entity = await runCreateIssue(db, {
       actorUserId: actor?.userId ?? null,
@@ -537,68 +486,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
     return {
       issue: entity,
     };
-  }),
-  executeAutonomousBundle: mutation(executeAutonomousBundleInputSchema).handler(
-    async ({ req, db }) => {
-      requireInternalApiKey(req.context);
-
-      return runExecuteAutonomousBundle(db, req.input);
-    }
-  ),
-  acceptRead: mutation(acceptReadInputSchema).handler(async ({ req, db }) =>
-    runAcceptRead(req, db, req.input)
-  ),
-  dismissRead: mutation(dismissReadInputSchema).handler(async ({ req, db }) =>
-    runDismissRead(req, db, req.input)
-  ),
-  acceptInlineSuggestion: mutation(acceptInlineSuggestionInputSchema).handler(
-    async ({ req, db }) => runAcceptInlineSuggestion(req, db, req.input)
-  ),
-  dismissInlineSuggestion: mutation(dismissInlineSuggestionInputSchema).handler(
-    async ({ req, db }) => runDismissInlineSuggestion(req, db, req.input)
-  ),
-  upsertInlineSuggestion: mutation(upsertInlineSuggestionInputSchema).handler(
-    async ({ req, db }) => {
-      requireInternalApiKey(req.context);
-      return runUpsertInlineSuggestion(db, req.input);
-    }
-  ),
-  writeHintSlot: mutation(writeHintSlotInputSchema).handler(
-    async ({ req, db }) => {
-      requireInternalApiKey(req.context);
-      return runWriteHintSlot(db, req.input);
-    }
-  ),
-  setStatus: mutation(setStatusInputSchema).handler(async ({ req, db }) => {
-    if (req.context?.internalApiKey) {
-      return runSetThreadStatus(
-        db,
-        req.input,
-        {
-          userId: null,
-          userName: req.input.userName ?? null,
-        },
-        { recordActivity: req.input.recordActivity ?? false }
-      );
-    }
-
-    assertInternalKeyForIntegrationFields(req, {
-      activityMetadata: req.input.activityMetadata,
-      recordActivity: req.input.recordActivity,
-      replicatedStr: req.input.replicatedStr,
-    });
-
-    authorize(req, {
-      allowInternalApiKey: false,
-      organizationId: req.input.organizationId,
-    });
-
-    const actor = getWorkspaceActor(req);
-
-    return runSetThreadStatus(db, req.input, {
-      userId: actor.userId,
-      userName: actor.userName,
-    });
   }),
   setPriority: mutation(setPriorityInputSchema).handler(async ({ req, db }) => {
     authorize(req, {
@@ -682,21 +569,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
       });
     }
   ),
-  markDuplicate: mutation(markDuplicateInputSchema).handler(
-    async ({ req, db }) => {
-      authorize(req, {
-        allowInternalApiKey: false,
-        organizationId: req.input.organizationId,
-      });
-
-      const actor = getWorkspaceActor(req);
-
-      return runMarkDuplicate(db, req.input, {
-        userId: actor.userId,
-        userName: actor.userName,
-      });
-    }
-  ),
   archive: mutation(archiveThreadInputSchema).handler(async ({ req, db }) => {
     authorize(req, {
       allowInternalApiKey: false,
@@ -716,34 +588,5 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
     getWorkspaceActor(req);
 
     return runRestoreThread(db, req.input);
-  }),
-  setAgentRead: mutation(setAgentReadInputSchema).handler(
-    async ({ req, db }) => {
-      requireInternalApiKey(req.context);
-
-      return runSetAgentRead(db, req.input);
-    }
-  ),
-  retriggerRead: mutation(
-    z.object({
-      organizationId: z.string(),
-      threadId: z.string(),
-    })
-  ).handler(async ({ req, db }) => {
-    authorizeDeveloperAction(req, req.input.organizationId, {
-      action: "thread_read_retrigger",
-    });
-
-    const thread = await db.findOne(schema.thread, req.input.threadId);
-    if (!thread || thread.organizationId !== req.input.organizationId) {
-      throw errors.notFound("thread");
-    }
-
-    return enqueueThreadRead(req.input.threadId, {
-      delayMs: 0,
-      kind: "manual",
-      organizationId: req.input.organizationId,
-      priority: "high",
-    });
   }),
 }));

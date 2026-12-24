@@ -6,12 +6,7 @@ import { createClient as createFetchClient } from "@live-state/sync/client/fetch
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
-import {
-  parseAutonomousActionMetadata,
-  PRIORITY_LABELS,
-  REVERSIBLE_ACTIONS,
-  STATUS_LABELS,
-} from "@workspace/schemas/signals";
+import { PRIORITY_LABELS } from "@workspace/schemas/signals";
 import type { Router } from "api/router";
 import { schema } from "api/schema";
 import { ulid } from "ulid";
@@ -351,60 +346,6 @@ const { client, store } = createClient<Router>({
       },
     },
     thread: {
-      acceptRead: ({ input, storage }) => {
-        storage.thread.update(input.threadId, { agentRead: null });
-      },
-      dismissRead: ({ input, storage }) => {
-        storage.thread.update(input.threadId, { agentRead: null });
-      },
-      acceptInlineSuggestion: ({ input, storage }) => {
-        const thread = storage.thread.where({ id: input.threadId }).get()[0];
-        if (!thread) return;
-        const suggestions = thread.inlineSuggestions ?? [];
-        storage.thread.update(input.threadId, {
-          inlineSuggestions: suggestions.filter(
-            (suggestion) => suggestion.id !== input.suggestionId
-          ),
-        });
-      },
-      dismissInlineSuggestion: ({ input, storage }) => {
-        const thread = storage.thread.where({ id: input.threadId }).get()[0];
-        if (!thread) return;
-        const suggestions = thread.inlineSuggestions ?? [];
-        storage.thread.update(input.threadId, {
-          inlineSuggestions: suggestions.filter(
-            (suggestion) => suggestion.id !== input.suggestionId
-          ),
-        });
-      },
-      setStatus: ({ input, storage }) => {
-        const thread = storage.thread.where({ id: input.threadId }).get()[0];
-        if (!thread) return;
-
-        const oldStatus = thread.status ?? 0;
-        if (oldStatus === input.status) return;
-
-        storage.thread.update(input.threadId, { status: input.status });
-
-        if (!input.userId) return;
-
-        storage.update.insert({
-          id: ulid().toLowerCase(),
-          threadId: input.threadId,
-          userId: input.userId,
-          type: "status_changed",
-          createdAt: new Date(),
-          metadataStr: JSON.stringify({
-            oldStatus,
-            newStatus: input.status,
-            oldStatusLabel: STATUS_LABELS[oldStatus] ?? null,
-            newStatusLabel: STATUS_LABELS[input.status] ?? null,
-            ...(input.userName ? { userName: input.userName } : {}),
-            ...(input.source ? { source: input.source } : {}),
-          }),
-          replicatedStr: JSON.stringify({}),
-        });
-      },
       setPriority: ({ input, storage }) => {
         const thread = storage.thread.where({ id: input.threadId }).get()[0];
         if (!thread) return;
@@ -503,37 +444,6 @@ const { client, store } = createClient<Router>({
           kind: "pull_request",
         });
       },
-      markDuplicate: ({ input, storage }) => {
-        const thread = storage.thread.where({ id: input.threadId }).get()[0];
-        if (!thread) return;
-
-        const oldStatus = thread.status ?? 0;
-        if (oldStatus === 4) return;
-
-        storage.thread.update(input.threadId, { status: 4 });
-
-        if (!input.userId) return;
-
-        const duplicateThread = storage.thread
-          .where({ id: input.duplicateOfThreadId })
-          .get()[0];
-
-        storage.update.insert({
-          id: ulid().toLowerCase(),
-          threadId: input.threadId,
-          userId: input.userId,
-          type: "marked_duplicate",
-          createdAt: new Date(),
-          metadataStr: JSON.stringify({
-            duplicateOfThreadId: input.duplicateOfThreadId,
-            duplicateOfThreadName:
-              input.duplicateOfThreadName ?? duplicateThread?.name ?? null,
-            ...(input.userName ? { userName: input.userName } : {}),
-            ...(input.source ? { source: input.source } : {}),
-          }),
-          replicatedStr: JSON.stringify({}),
-        });
-      },
       archive: ({ input, storage }) => {
         const thread = storage.thread.where({ id: input.threadId }).get()[0];
         if (!thread || (thread.deletedAt ?? null) !== null) return;
@@ -541,74 +451,6 @@ const { client, store } = createClient<Router>({
         storage.thread.update(input.threadId, {
           deletedAt: calculateDeletionDate(),
         });
-      },
-    },
-    autonomousAction: {
-      undo: ({ input, storage }) => {
-        const row = storage.autonomousAction
-          .where({ id: input.id, organizationId: input.organizationId })
-          .get()[0];
-        if (!row || row.undoneAt) return;
-
-        const metadata = parseAutonomousActionMetadata(row.metadataStr);
-        if (!metadata) return;
-        // Mirror the server's reversibility guard, which rejects anything
-        // outside REVERSIBLE_ACTIONS. Predicting a rollback the server will
-        // refuse just shows the thread changing and snapping back.
-        if (!REVERSIBLE_ACTIONS.has(metadata.kind)) return;
-        const threadId = row.entityId;
-        const now = new Date();
-
-        let activityType: string | null = null;
-        let activityMetadata: Record<string, unknown> = {
-          source: "autonomous_undo",
-        };
-
-        if (metadata?.kind === "apply_label") {
-          const tl = storage.threadLabel
-            .where({ threadId, labelId: metadata.labelId })
-            .get()[0];
-          if (tl?.enabled) {
-            storage.threadLabel.update(tl.id, { enabled: false });
-          }
-          const label = storage.label.where({ id: metadata.labelId }).get()[0];
-          activityType = "label_changed";
-          activityMetadata = {
-            action: "removed",
-            labelId: metadata.labelId,
-            labelName: label?.name ?? null,
-            source: "autonomous_undo",
-          };
-        } else if (metadata?.kind === "mark_duplicate") {
-          storage.thread.update(threadId, { status: metadata.previousStatus });
-          activityType = "marked_duplicate";
-          activityMetadata = {
-            duplicateOfThreadId: metadata.relatedThreadId,
-            source: "autonomous_undo",
-          };
-        } else if (metadata?.kind === "set_status") {
-          storage.thread.update(threadId, { status: metadata.previousStatus });
-          activityType = "status_changed";
-          activityMetadata = {
-            newStatus: metadata.previousStatus,
-            newStatusLabel: STATUS_LABELS[metadata.previousStatus] ?? null,
-            source: "autonomous_undo",
-          };
-        }
-
-        if (activityType) {
-          storage.update.insert({
-            id: ulid().toLowerCase(),
-            threadId,
-            userId: null,
-            type: activityType,
-            createdAt: now,
-            metadataStr: JSON.stringify(activityMetadata),
-            replicatedStr: JSON.stringify({}),
-          });
-        }
-
-        storage.autonomousAction.update(row.id, { undoneAt: now });
       },
     },
   }),

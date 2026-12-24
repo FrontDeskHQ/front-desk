@@ -1,37 +1,13 @@
 import type { InferLiveObject } from "@live-state/sync";
 import type { ServerDB } from "@live-state/sync/server";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
-import {
-  isThreadStatus,
-  PRIORITY_LABELS,
-  STATUS_DUPLICATED,
-  threadReadSchema,
-  threadStatusSchema,
-} from "@workspace/schemas/signals";
+import { PRIORITY_LABELS } from "@workspace/schemas/signals";
 import { addDays } from "date-fns";
 import { z } from "zod";
 
 import { schema } from "../live-state/schema";
-import {
-  fanOutEntityFinished,
-  isExternalEntityFinished,
-} from "./entity-finished";
 import { errors } from "./errors";
-import { statusActivityMetadata } from "./signals/activity";
 import { runRecordActivity } from "./update-mutations";
-
-export const setStatusInputSchema = z.object({
-  activityMetadata: z.record(z.string(), z.unknown()).optional(),
-  organizationId: z.string(),
-  /** Internal API key only — insert timeline row without a session actor. */
-  recordActivity: z.boolean().optional(),
-  replicatedStr: z.string().optional(),
-  source: z.string().optional(),
-  status: threadStatusSchema,
-  threadId: z.string(),
-  userId: z.string().optional(),
-  userName: z.string().optional(),
-});
 
 export const setPriorityInputSchema = z.object({
   organizationId: z.string(),
@@ -79,20 +55,6 @@ export const unlinkPullRequestInputSchema = z.object({
   userName: z.string().optional(),
 });
 
-// Re-exported for existing importers; the taxonomy itself lives in
-// @workspace/schemas/signals alongside the membership sets (ADR 0015).
-export { STATUS_DUPLICATED } from "@workspace/schemas/signals";
-
-export const markDuplicateInputSchema = z.object({
-  duplicateOfThreadId: z.string().min(1),
-  duplicateOfThreadName: z.string().optional(),
-  organizationId: z.string(),
-  source: z.string().optional(),
-  threadId: z.string(),
-  userId: z.string().optional(),
-  userName: z.string().optional(),
-});
-
 export const THREAD_DELETION_GRACE_DAYS = 30;
 
 export const archiveThreadInputSchema = z.object({
@@ -101,12 +63,6 @@ export const archiveThreadInputSchema = z.object({
 });
 
 export const restoreThreadInputSchema = z.object({
-  organizationId: z.string(),
-  threadId: z.string(),
-});
-
-export const setAgentReadInputSchema = z.object({
-  agentRead: threadReadSchema.nullable(),
   organizationId: z.string(),
   threadId: z.string(),
 });
@@ -186,67 +142,6 @@ const resolveAssignedUserName = async (
 };
 
 type ThreadRow = InferLiveObject<typeof schema.thread>;
-
-export const runSetThreadStatus = async (
-  db: ThreadWriteDb & Pick<ServerDB<typeof schema>, "find">,
-  input: z.infer<typeof setStatusInputSchema>,
-  actor: {
-    userId: string | null;
-    userName: string | null;
-  },
-  options?: {
-    preloadedThread?: ThreadRow;
-    recordActivity?: boolean;
-  }
-) => {
-  const thread =
-    options?.preloadedThread ?? (await db.thread.one(input.threadId).get());
-  if (!thread || thread.organizationId !== input.organizationId) {
-    throw errors.notFound("thread");
-  }
-
-  // Internal callers (agent bundles) reach this without the input schema.
-  if (!isThreadStatus(input.status)) {
-    throw errors.badRequest(
-      "INVALID_STATUS",
-      `Unknown thread status: ${input.status}`
-    );
-  }
-
-  const oldStatus = thread.status ?? 0;
-  if (oldStatus === input.status) {
-    return { thread, unchanged: true as const };
-  }
-
-  await db.thread.update(input.threadId, { status: input.status });
-  // The status stays in FrontDesk: a linked GitHub or Linear issue is never
-  // closed or reopened from here. Engineering owns its own state.
-
-  const shouldRecordActivity =
-    actor.userId !== null || options?.recordActivity === true;
-
-  if (shouldRecordActivity) {
-    await runRecordActivity(db, {
-      metadata: {
-        ...statusActivityMetadata(oldStatus, input.status),
-        ...(input.source ? { source: input.source } : {}),
-        ...input.activityMetadata,
-      },
-      organizationId: input.organizationId,
-      replicatedStr: input.replicatedStr ?? JSON.stringify({}),
-      threadId: input.threadId,
-      type: "status_changed",
-      userId: actor.userId,
-      userName: actor.userName,
-    });
-  }
-
-  return {
-    newStatus: input.status,
-    oldStatus,
-    thread: { ...thread, status: input.status },
-  };
-};
 
 export const runSetThreadPriority = async (
   db: ThreadWriteDb,
@@ -433,32 +328,6 @@ const runLinkExternalEntity = async (
       userId: actor.userId,
       userName: actor.userName,
     });
-
-    // A human can link an entity after its upstream finish event was mirrored.
-    // Give that thread the same close-loop read. Agent-originated links have a
-    // null user id and deliberately do not trigger themselves.
-    try {
-      const linkedEntity = Object.values(
-        await db.find(schema.externalEntity, {
-          where: {
-            deletedAt: null,
-            externalKey: input.externalId,
-            organizationId: input.organizationId,
-            type: config.entityType,
-          },
-        })
-      )[0];
-      if (linkedEntity && isExternalEntityFinished(linkedEntity)) {
-        await fanOutEntityFinished(db, linkedEntity, input.threadId);
-      }
-    } catch (error) {
-      // The link is already committed. Keep the mutation successful and leave
-      // queue recovery to the developer replay instead of hiding the saved link.
-      console.error(
-        `Failed to fan out finished entity ${input.externalId} after linking thread ${input.threadId}:`,
-        error
-      );
-    }
   }
 
   const updated = await db.thread.one(input.threadId).get();
@@ -599,82 +468,6 @@ export const runUnlinkPullRequest = async (
     actor
   );
 
-export const runMarkDuplicate = async (
-  db: ThreadWriteDb,
-  input: z.infer<typeof markDuplicateInputSchema>,
-  actor: {
-    userId: string | null;
-    userName: string | null;
-  },
-  options?: {
-    preloadedThread?: ThreadRow;
-  }
-) => {
-  if (input.duplicateOfThreadId === input.threadId) {
-    throw errors.badRequest(
-      "CANNOT_MARK_DUPLICATE_OF_SELF",
-      "A thread can't be marked as a duplicate of itself"
-    );
-  }
-
-  const thread =
-    options?.preloadedThread ??
-    (await db.thread
-      .first({
-        deletedAt: null,
-        id: input.threadId,
-        organizationId: input.organizationId,
-      })
-      .get());
-  if (
-    !thread ||
-    thread.organizationId !== input.organizationId ||
-    (thread.deletedAt !== null && thread.deletedAt !== undefined)
-  ) {
-    throw errors.notFound("thread");
-  }
-
-  const target = await db.thread
-    .first({
-      deletedAt: null,
-      id: input.duplicateOfThreadId,
-      organizationId: input.organizationId,
-    })
-    .get();
-  if (!target) {
-    throw errors.notFound("target thread");
-  }
-
-  const oldStatus = thread.status ?? 0;
-  if (oldStatus === STATUS_DUPLICATED) {
-    return { thread, unchanged: true as const };
-  }
-
-  await db.thread.update(input.threadId, { status: STATUS_DUPLICATED });
-
-  const duplicateOfThreadName = input.duplicateOfThreadName ?? target.name;
-
-  await runRecordActivity(db, {
-    metadata: {
-      duplicateOfThreadId: input.duplicateOfThreadId,
-      duplicateOfThreadName,
-      ...(input.source ? { source: input.source } : {}),
-    },
-    organizationId: input.organizationId,
-    threadId: input.threadId,
-    type: "marked_duplicate",
-    userId: actor.userId,
-    userName: actor.userName,
-  });
-
-  return {
-    duplicateOfThreadId: input.duplicateOfThreadId,
-    duplicateOfThreadName,
-    oldStatus,
-    thread: { ...thread, status: STATUS_DUPLICATED },
-  };
-};
-
 export const runArchiveThread = async (
   db: ThreadWriteDb,
   input: z.infer<typeof archiveThreadInputSchema>,
@@ -728,25 +521,5 @@ export const runRestoreThread = async (
 
   return {
     thread: { ...thread, deletedAt: null },
-  };
-};
-
-export const runSetAgentRead = async (
-  db: Pick<ServerDB<typeof schema>, "thread">,
-  input: z.infer<typeof setAgentReadInputSchema>,
-  options?: {
-    preloadedThread?: ThreadRow;
-  }
-) => {
-  const thread =
-    options?.preloadedThread ?? (await db.thread.one(input.threadId).get());
-  if (!thread || thread.organizationId !== input.organizationId) {
-    throw errors.notFound("thread");
-  }
-
-  await db.thread.update(input.threadId, { agentRead: input.agentRead });
-
-  return {
-    thread: { ...thread, agentRead: input.agentRead },
   };
 };

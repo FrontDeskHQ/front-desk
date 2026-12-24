@@ -15,7 +15,7 @@ Use agent intelligence to author varied, believable thread fixtures, then seed t
 
 - "Seed threads", "create test data", "populate inbox"
 - Need realistic inbox content for UI or pipeline work
-- Testing thread list, detail, search, or worker synthesis locally
+- Testing thread list, detail, search, or concern placement locally
 
 ## Prerequisites
 
@@ -182,7 +182,7 @@ Stdout is always JSON:
 
 ## Pipeline note
 
-Seeded threads behave like real user-created threads once the API enqueues the worker pipeline on `thread.create` (parallel fix, not CLI scope). Until then, threads appear in the inbox but may not trigger synthesis immediately.
+Seeded threads behave like real user-created threads: creating one queues a run in `apps/loop-engine`, which works out its concerns and places them in loops. The thread shows as closed until that run finishes.
 
 ## Related
 

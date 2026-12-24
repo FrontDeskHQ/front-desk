@@ -2,7 +2,7 @@
  * The feed: cards grouped by where each loop stands for the current user.
  * Grouping is derived from machine status via `groupFor()`; nothing stores it.
  *
- * Layout follows the signals page: greeting, a count sentence, then the cards
+ * Layout: greeting, a count sentence, then the cards
  * that need you. The other groups sit below, quieter, and fold.
  *
  * Order inside "Needs you": priority, then longest wait first (spec).
@@ -14,8 +14,8 @@ import { ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
-import { CaughtUpEmpty } from "~/components/signals/empty-states";
-import { Greeting } from "~/components/signals/greeting";
+import { CaughtUpEmpty } from "~/components/feed/empty-state";
+import { Greeting } from "~/components/feed/greeting";
 
 import { PRIORITY_RANK } from "./card-content";
 import { FeedCard } from "./feed-card";
@@ -23,7 +23,6 @@ import { FEED_GROUPS, groupFor } from "./machine";
 import type { CardEvent, CardState, FeedGroupId } from "./machine";
 import type { FeedLoop } from "./mock-loops";
 
-// Same motion as the signals list.
 const EASE_OUT_CUBIC = [0.215, 0.61, 0.355, 1] as const;
 const EASE_IN_OUT_CUBIC = [0.645, 0.045, 0.355, 1] as const;
 const ENTER_S = 0.2;

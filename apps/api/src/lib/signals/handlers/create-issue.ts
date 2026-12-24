@@ -13,12 +13,11 @@ import type { ActionHandler } from "../types";
  * non-reversible.
  *
  * The human path is client-orchestrated (`thread.createIssue` returns the
- * entity and the browser calls `thread.linkIssue`). The Agent has no browser on
- * either the `auto` (worker) or accept (API) path, so creating and linking must
- * happen together here. That is also why synthesis may never bundle
- * `create_issue` with `link_issue`: the created issue's id would have to flow
- * from one executed step into the next, which ADR 0003's executor deliberately
- * cannot do.
+ * entity and the browser calls `thread.linkIssue`). The Agent has no
+ * browser, so creating and linking must happen together here. That is also why
+ * one bundle may never hold both `create_issue` and `link_issue`: the created
+ * issue's id would have to flow from one executed step into the next, which ADR
+ * 0003's executor deliberately cannot do.
  *
  * Refuses when the thread already links an issue, so a stale read replayed
  * against a since-linked thread cannot mint a second issue.

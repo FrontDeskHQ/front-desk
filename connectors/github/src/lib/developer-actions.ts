@@ -1,19 +1,6 @@
-import { capabilityEntityRefSchema } from "@connectors/framework";
 import { z } from "zod";
 
-import { resolveGitHubEntityReference } from "./entity-reference";
-import {
-  buildIssueFields,
-  buildPullRequestFields,
-  upsertExternalEntity,
-} from "./external-entity";
-import type {
-  ExternalEntityFields,
-  GitHubIssueLike,
-  GitHubPullRequestLike,
-  RepoRef,
-} from "./external-entity";
-import { enqueuePrMatch, enqueueRepoBackfill } from "./queue";
+import { enqueueRepoBackfill } from "./queue";
 
 /** A handled response: an HTTP status plus the JSON body to return. */
 export interface GithubDeveloperActionResult {
@@ -38,21 +25,7 @@ interface GithubConfig {
 }
 
 export interface GithubDeveloperActionDependencies {
-  enqueuePrMatch: typeof enqueuePrMatch;
   enqueueRepoBackfill: typeof enqueueRepoBackfill;
-  fetchPullRequest: (
-    installationId: number,
-    owner: string,
-    repo: string,
-    pullNumber: number
-  ) => Promise<GitHubPullRequestLike>;
-  fetchIssue: (
-    installationId: number,
-    owner: string,
-    repo: string,
-    issueNumber: number
-  ) => Promise<GitHubIssueLike>;
-  upsertExternalEntity: typeof upsertExternalEntity;
 }
 
 const githubRepoSchema = z
@@ -69,21 +42,6 @@ const githubConfigSchema = z.object({
   installationId: z.coerce.number().int().positive(),
   repos: z.array(githubRepoSchema).default([]),
 });
-
-const prMatchReplayPayloadSchema = z
-  .object({
-    organizationId: z.string().min(1),
-    target: capabilityEntityRefSchema.strict(),
-  })
-  .strict();
-
-const entityFinishedReplayPayloadSchema = z
-  .object({
-    organizationId: z.string().min(1),
-    target: capabilityEntityRefSchema.strict(),
-    type: z.enum(["issue", "pull_request"]),
-  })
-  .strict();
 
 const repositoryBackfillPayloadSchema = z
   .object({
@@ -118,198 +76,6 @@ const logAction = (event: Record<string, unknown>): void => {
 
 const logFailure = (event: Record<string, unknown>): void => {
   console.error(JSON.stringify(event));
-};
-
-const repoRef = (repo: GithubRepo): RepoRef => repo;
-
-const replayPullRequest = async (
-  rawConfig: string,
-  rawPayload: unknown,
-  dependencies: GithubDeveloperActionDependencies
-): Promise<GithubDeveloperActionResult> => {
-  const config = parseConfig(rawConfig);
-  if (!config) {
-    return result(400, "INVALID_CONFIG");
-  }
-
-  const parsedPayload = prMatchReplayPayloadSchema.safeParse(rawPayload);
-  if (!parsedPayload.success) {
-    return result(400, "INVALID_TARGET");
-  }
-
-  const { organizationId, target } = parsedPayload.data;
-  const externalRef = resolveGitHubEntityReference(target);
-  if (!externalRef) {
-    return result(400, "INVALID_TARGET");
-  }
-  const repo = config.repos.find(
-    (candidate) =>
-      candidate.owner === externalRef.owner &&
-      candidate.name === externalRef.repo
-  );
-  if (!repo) {
-    return result(400, "REPOSITORY_NOT_CONNECTED");
-  }
-
-  let pullRequest: GitHubPullRequestLike;
-  try {
-    pullRequest = await dependencies.fetchPullRequest(
-      config.installationId,
-      repo.owner,
-      repo.name,
-      externalRef.number
-    );
-  } catch {
-    logFailure({
-      action: "pr_match_replay",
-      event: "developer_action.execution_failed",
-      organizationId,
-      target: target.externalKey,
-    });
-    return result(502, "UPSTREAM_UNAVAILABLE");
-  }
-
-  const fields = buildPullRequestFields(pullRequest, repoRef(repo));
-  if (fields.externalKey !== target.externalKey || fields.url !== target.url) {
-    return result(409, "TARGET_CHANGED");
-  }
-
-  try {
-    // Refresh the mirror before checking eligibility so closed/draft changes
-    // become authoritative without creating any external GitHub data.
-    await dependencies.upsertExternalEntity(organizationId, fields);
-  } catch {
-    logFailure({
-      action: "pr_match_replay",
-      event: "developer_action.execution_failed",
-      organizationId,
-      target: target.externalKey,
-    });
-    return result(500, "ACTION_FAILED");
-  }
-
-  if (fields.state !== "open" || fields.draft === true) {
-    logAction({
-      action: "pr_match_replay",
-      event: "developer_action.rejected",
-      organizationId,
-      reason: "ineligible",
-      target: target.externalKey,
-    });
-    return result(409, "PR_NOT_ELIGIBLE");
-  }
-
-  try {
-    const jobId = await dependencies.enqueuePrMatch({
-      body: fields.body,
-      draft: fields.draft,
-      externalKey: fields.externalKey,
-      headRef: fields.headRef,
-      organizationId,
-      state: fields.state,
-      title: fields.title,
-    });
-
-    logAction({
-      action: "pr_match_replay",
-      event: "developer_action.accepted",
-      jobIds: [jobId],
-      organizationId,
-      target: fields.externalKey,
-    });
-
-    return {
-      body: { accepted: true, jobIds: [jobId], target: fields.externalKey },
-      status: 202,
-    };
-  } catch {
-    logFailure({
-      action: "pr_match_replay",
-      event: "developer_action.execution_failed",
-      organizationId,
-      target: target.externalKey,
-    });
-    return result(500, "ACTION_FAILED");
-  }
-};
-
-const replayFinishedEntity = async (
-  rawConfig: string,
-  rawPayload: unknown,
-  dependencies: GithubDeveloperActionDependencies
-): Promise<GithubDeveloperActionResult> => {
-  const config = parseConfig(rawConfig);
-  const parsedPayload = entityFinishedReplayPayloadSchema.safeParse(rawPayload);
-  if (!config) {
-    return result(400, "INVALID_CONFIG");
-  }
-  if (!parsedPayload.success) {
-    return result(400, "INVALID_TARGET");
-  }
-
-  const { organizationId, target, type } = parsedPayload.data;
-  const externalRef = resolveGitHubEntityReference(target);
-  if (!externalRef) {
-    return result(400, "INVALID_TARGET");
-  }
-  const repo = config.repos.find(
-    (candidate) =>
-      candidate.owner === externalRef.owner &&
-      candidate.name === externalRef.repo
-  );
-  if (!repo) {
-    return result(400, "REPOSITORY_NOT_CONNECTED");
-  }
-
-  let fields: ExternalEntityFields;
-  try {
-    fields =
-      type === "issue"
-        ? buildIssueFields(
-            await dependencies.fetchIssue(
-              config.installationId,
-              repo.owner,
-              repo.name,
-              externalRef.number
-            ),
-            repoRef(repo)
-          )
-        : buildPullRequestFields(
-            await dependencies.fetchPullRequest(
-              config.installationId,
-              repo.owner,
-              repo.name,
-              externalRef.number
-            ),
-            repoRef(repo)
-          );
-  } catch {
-    return result(502, "UPSTREAM_UNAVAILABLE");
-  }
-
-  if (fields.externalKey !== target.externalKey || fields.url !== target.url) {
-    return result(409, "TARGET_CHANGED");
-  }
-  try {
-    await dependencies.upsertExternalEntity(organizationId, fields);
-  } catch {
-    return result(500, "ACTION_FAILED");
-  }
-  const finished =
-    fields.type === "issue"
-      ? fields.state === "closed"
-      : fields.merged === true;
-  if (!finished) {
-    return result(409, "ENTITY_NOT_FINISHED");
-  }
-  return {
-    body: {
-      accepted: true,
-      jobIds: [],
-      target: fields.externalKey,
-    },
-    status: 202,
-  };
 };
 
 const backfillRepositories = async (
@@ -406,15 +172,7 @@ const backfillRepositories = async (
 };
 
 const defaultDependencies: GithubDeveloperActionDependencies = {
-  enqueuePrMatch,
   enqueueRepoBackfill,
-  fetchIssue: (...args) =>
-    import("./github").then(({ fetchIssue }) => fetchIssue(...args)),
-  fetchPullRequest: (...args) =>
-    import("./github").then(({ fetchPullRequest }) =>
-      fetchPullRequest(...args)
-    ),
-  upsertExternalEntity,
 };
 
 /** Build the private GitHub developer-action dispatch map. */
@@ -423,10 +181,6 @@ export const createGithubDeveloperActionHandlers = (
 ): Readonly<Record<string, GithubDeveloperActionHandler>> => {
   const dependencies = { ...defaultDependencies, ...overrides };
   return {
-    entity_finished_replay: (config, payload) =>
-      replayFinishedEntity(config, payload, dependencies),
-    pr_match_replay: (config, payload) =>
-      replayPullRequest(config, payload, dependencies),
     repository_backfill: (config, payload) =>
       backfillRepositories(config, payload, dependencies),
   };

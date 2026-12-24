@@ -366,27 +366,6 @@ export const authorizeWidgetCustomer = (
   return identity;
 };
 
-export const assertInternalKeyForIntegrationFields = (
-  req: AuthorizeReq,
-  fields: {
-    recordActivity?: unknown;
-    activityMetadata?: unknown;
-    replicatedStr?: unknown;
-  }
-): void => {
-  if (req.context?.internalApiKey) {
-    return;
-  }
-
-  if (
-    fields.recordActivity !== undefined ||
-    fields.activityMetadata !== undefined ||
-    fields.replicatedStr !== undefined
-  ) {
-    throw integrationFieldsNotAllowed();
-  }
-};
-
 export const authorizeSelfOrInternal = (
   req: AuthorizeReq,
   userId: string

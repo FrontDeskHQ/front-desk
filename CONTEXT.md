@@ -186,7 +186,7 @@ A [reply](#action-gate) action's claim about what backs it, and the input to rep
 
 Grounding is necessary but not sufficient: an auto-sent reply also needs a **sender**. The Agent has no identity of its own and never authors a message, so an autonomous reply goes out as the thread's assignee — an unassigned thread has nobody to send as, and reply falls back to `suggest`. This is part of reply's gate, not [action availability](#action-availability): a human accepting the read supplies themselves as the sender, so the action remains perfectly executable on an unassigned thread.
 
-Grounding is a _named class_, not a score, and is deliberately not called "confidence": `inlineSuggestion.confidence` is an unrelated 0–1 scalar from the label classifier, and agent reasoning is scrubbed of confidence language before humans read it. Grounding's sources _are_ shown to humans, as citations on the draft. _Avoid_: "confidence" for this concept, "reply score".
+Grounding is a _named class_, not a score, and is deliberately not called "confidence": agent reasoning is scrubbed of confidence language before humans read it. Grounding's sources _are_ shown to humans, as citations on the draft. _Avoid_: "confidence" for this concept, "reply score".
 
 ### Witness
 
@@ -207,7 +207,7 @@ An `entity_settled` witness earns autonomous resolution only for a `delivered` o
 
 > **Pre-rebuild.** Not yet reviewed against the [loop](#loop) model; may describe the old thread-centric design.
 
-A receipt of work the Agent performed without human approval. Stored in `autonomousAction`. Carries an undo affordance when the action is reversible by construction.
+A receipt of work the Agent performed without human approval. Carries an undo affordance when the action is reversible by construction.
 
 ### Connector
 
@@ -279,10 +279,6 @@ An [organization](#organization)'s own secret for authenticating server-to-serve
 
 **Developer action**: A named operation exposed by developer tools to exercise or repair a supported workflow for a selected organization or [integration](#integration). Developer actions are explicit commands owned by the developer-tool surface, not [capabilities](#capability): they are not part of the connector's product-role vocabulary and are not discovered dynamically.
 
-**External entity replay**: A [developer action](#developer-action) against an existing mirrored [external issue](#external-issue) or [external pull request](#external-pull-request) that re-fetches current upstream state and re-runs an explicitly selected internal reaction. The first use is replaying PR matching for an existing pull request so the AI pipeline can be exercised without creating a new pull request. It is not a historical webhook replay and does not create or mutate the external entity. _Avoid_: "replay webhook" unless the original payload is actually stored.
-
-Replaying `entity_finished` does not require a new upstream transition: the selected entity must currently be finished, and replay fans out fresh runs to its linked live threads through the same reaction as a real transition.
-
 **Example dialogue**:
 
 > **Dev**: Can I run the GitHub backfill in production for Acme?
@@ -295,7 +291,7 @@ The unit of customer conversation in FrontDesk: a single stream of messages in o
 
 ### Thread status
 
-Retired. A thread is open or closed only through its [loops](#loop); the forward-looking test ("will anyone need another update?") now applies to the loop. _Avoid_: "Done", "Resolved", "Closed", "Duplicated" as thread states; "duplicate thread" (threads about the same thing share a loop).
+**Open** or **closed**, worked out from the thread's [loops](#loop) each time it is shown and never stored or set by hand: a thread is open while any of its [concerns](#concern) sits in an open loop, and closed otherwise, including when it has no concerns. The forward-looking test ("will anyone need another update?") applies to the loop. _Avoid_: "Done", "Resolved", "Duplicated" as thread states; "duplicate thread" (threads about the same thing share a loop).
 
 ### Message direction
 
@@ -347,7 +343,7 @@ An index is always scoped by [organization](#organization); no caller supplies t
 
 > **Pre-rebuild.** Not yet reviewed against the [loop](#loop) model; may describe the old thread-centric design.
 
-The [index](#index) of mirrored [external pull requests](#external-pull-request), kept in step with the [mirror](#mirror) so PR↔thread similarity can be searched. Its eligibility rule is the strict one: each indexed PR carries an **`eligible`** flag — true only while the PR is _open and non-draft_ — and search filters to eligible PRs. Every mirror write (webhook, backfill, drift reconciliation) refreshes the index; close / convert-to-draft flips `eligible` false, reopen / ready_for_review / content edits refresh it. Indexing is **index-only**: it never enqueues a `pr_matched` [trigger](#trigger). The index feeds two consumers: the push-side match (PR → similar threads) and the pull-side `related_prs` [hint](#read-hint) (thread → similar PRs). A PR is embedded from its _title + body + head ref_.
+The [index](#index) of mirrored [external pull requests](#external-pull-request), kept in step with the [mirror](#mirror) so PR↔thread similarity can be searched. Its eligibility rule is the strict one: each indexed PR carries an **`eligible`** flag — true only while the PR is _open and non-draft_ — and search filters to eligible PRs. Every mirror write (webhook, backfill, drift reconciliation) refreshes the index; close / convert-to-draft flips `eligible` false, reopen / ready_for_review / content edits refresh it. Indexing never starts a [run](#run). Nothing searches it yet; the related-PRs [hint](#read-hint) of the loop run will. A PR is embedded from its _title + body + head ref_.
 
 ### Issue index
 

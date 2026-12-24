@@ -29,7 +29,7 @@
     "build": "turbo build",
     "lint": "bunx --bun ultracite check",
     "lint:fix": "bunx --bun ultracite fix",
-    "test": "bun run --filter connector-host --filter github --filter slack --filter api --filter worker --filter @workspace/queue --filter @workspace/schemas test",
+    "test": "bun run --filter connector-host --filter github --filter slack --filter api --filter worker --filter @workspace/schemas test",
     "format": "bunx --bun ultracite fix",
     "typecheck": "turbo typecheck",
     "dev": "turbo dev"
@@ -54,5 +54,8 @@
     "@types/react-dom": "catalog:",
     "csstype": "^3.1.3"
   },
-  "packageManager": "bun@1.3.5"
+  "packageManager": "bun@1.3.5",
+  "patchedDependencies": {
+    "@live-state/sync@1.0.0-canary-7": "patches/@live-state%2Fsync@1.0.0-canary-7.patch"
+  }
 }

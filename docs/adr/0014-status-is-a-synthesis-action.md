@@ -1,6 +1,6 @@
 # 0014 — Status is a synthesis action; inline suggestion is a surface, not a track
 
-**Status:** Accepted **Date:** 2026-08-10 **Supersedes:** [ADR 0002](./0002-two-track-candidate-pipeline.md) **References:** [ADR 0001](./0001-split-suggestion-table.md), [ADR 0003](./0003-compound-action-execution.md)
+**Status:** Superseded by [ADR 0027](./0027-two-pipelines-one-action-funnel.md) **Date:** 2026-08-10 **Supersedes:** [ADR 0002](./0002-two-track-candidate-pipeline.md) **References:** [ADR 0001](./0001-split-suggestion-table.md), [ADR 0003](./0003-compound-action-execution.md)
 
 ## Context
 

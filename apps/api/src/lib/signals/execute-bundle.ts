@@ -1,9 +1,4 @@
-import {
-  fromStoredStatus,
-  isFinishedStatus,
-  isIssueAction,
-  isReversible,
-} from "@workspace/schemas/signals";
+import { isIssueAction, isReversible } from "@workspace/schemas/signals";
 import type { Action } from "@workspace/schemas/signals";
 
 import { errors } from "../errors";
@@ -13,36 +8,10 @@ import type {
   ExecutionResult,
 } from "./types";
 
-const partitionBundle = (bundle: Action[]) => {
-  const reversibles: Action[] = [];
-  const nonReversibles: Action[] = [];
-
-  for (const action of bundle) {
-    // mark_duplicate has compensation metadata, but it also finishes the
-    // customer thread. Treat it as non-reversible for bundle ordering so the
-    // customer reply persists first.
-    if (isReversible(action) && action.kind !== "mark_duplicate") {
-      reversibles.push(action);
-    } else {
-      nonReversibles.push(action);
-    }
-  }
-
-  // If a bundle both tells the customer and finishes the thread, persist the
-  // reply first. A failed reply must leave the thread live for retry/review;
-  // a failed status update after a persisted reply is safe to retry alone.
-  const finishesThread = (action: Action): boolean =>
-    action.kind === "mark_duplicate" ||
-    (action.kind === "set_status" &&
-      isFinishedStatus(fromStoredStatus(action.status)));
-  const finishingActions = nonReversibles.filter(finishesThread);
-  const orderedNonReversibles = [
-    ...nonReversibles.filter((action) => !finishesThread(action)),
-    ...finishingActions,
-  ];
-
-  return { nonReversibles: orderedNonReversibles, reversibles };
-};
+const partitionBundle = (bundle: Action[]) => ({
+  nonReversibles: bundle.filter((action) => !isReversible(action)),
+  reversibles: bundle.filter(isReversible),
+});
 
 const runSequential = async (
   actions: Action[],
@@ -80,8 +49,7 @@ const runSequential = async (
         }
         // Reversibles that were applied but not rolled back (compensation
         // failed, or no compensator exists) still took effect, so report them
-        // as succeeded — otherwise the retry read keeps them and replays their
-        // side effects.
+        // as succeeded, so a retry does not replay their side effects.
         const stillApplied = appliedReversibles.filter(
           (applied) => !rolledBack.includes(applied)
         );
@@ -109,8 +77,7 @@ const runSequential = async (
 
 /**
  * Validates bundle-wide preconditions before any side effect runs, so a partial
- * failure mid-bundle can't leave a compound read half-applied (e.g. a paired
- * close/duplicate persisting without the reply it was coupled with).
+ * failure mid-bundle can't leave it half-applied.
  */
 const assertBundleApplicable = (bundle: Action[]): void => {
   for (const action of bundle) {
@@ -123,8 +90,6 @@ const assertBundleApplicable = (bundle: Action[]): void => {
   // files. Pairing it with `link_issue` (or with a second create) would need the
   // created issue's id to flow from one executed step into the next — the
   // inter-step data flow ADR 0003's executor deliberately does not have.
-  // Synthesis rejects these at validation; this is the last line of defense on
-  // the accept path, where a human composes the bundle from the card.
   const issueActions = bundle.filter(isIssueAction);
   if (issueActions.length > 1) {
     throw errors.badRequest(

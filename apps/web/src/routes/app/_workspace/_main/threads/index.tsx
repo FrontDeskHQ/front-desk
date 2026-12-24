@@ -20,7 +20,7 @@ import {
   PriorityIndicator,
   priorityText,
   StatusIndicator,
-  statusValues,
+  statusText,
 } from "@workspace/ui/components/indicator";
 import { LabelBadge } from "@workspace/ui/components/label-badge";
 import {
@@ -58,7 +58,11 @@ import { WorkspaceBreadcrumbs } from "~/components/workspace-breadcrumbs";
 import { activeOrganizationAtom } from "~/lib/atoms";
 import { query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
-import { buildThreadParam } from "~/utils/thread";
+import {
+  buildThreadParam,
+  getThreadStatus,
+  includeThreadStatus,
+} from "~/utils/thread";
 
 function ThreadsList() {
   const currentOrg = useAtomValue(activeOrganizationAtom) || undefined;
@@ -85,7 +89,6 @@ function ThreadsList() {
     { label: "Created", value: "createdAt" },
     { label: "Last message", value: "updatedAt" }, // TODO fix when live-state supports deep sorting
     { label: "Priority", value: "priority" },
-    { label: "Status", value: "status" },
   ];
 
   let threadsQuery = query.thread.where({
@@ -93,10 +96,17 @@ function ThreadsList() {
     organizationId: organization?.id,
   });
 
-  if (filter && Object.keys(filter).some((key) => filter[key]?.length > 0)) {
+  // Status is computed from the thread's loops, so it can't be part of the
+  // query; it is applied to the result below.
+  const { status: statusFilter = [], ...columnFilters } = filter;
+
+  if (Object.values(columnFilters).some((values) => values.length > 0)) {
     threadsQuery = threadsQuery.where(
       Object.fromEntries(
-        Object.entries(filter).map(([key, values]) => [key, { $in: values }])
+        Object.entries(columnFilters).map(([key, values]) => [
+          key,
+          { $in: values },
+        ])
       )
     );
   }
@@ -126,24 +136,21 @@ function ThreadsList() {
       }),
     },
     status: {
-      icon: <StatusIndicator status={0} />,
+      icon: <StatusIndicator status="open" />,
       key: "status",
       label: "Status",
-      options: Object.entries(statusValues).map(([statusKey, value]) => {
-        const status = Number(statusKey);
-        return {
-          label: value.label,
-          value: status,
-          icon: <StatusIndicator status={status} />,
-        };
-      }),
+      options: (["open", "closed"] as const).map((status) => ({
+        label: statusText[status],
+        value: status,
+        icon: <StatusIndicator status={status} />,
+      })),
     },
   };
 
   const [orderBy, setOrderBy] = useState<string>("createdAt");
   const [orderDirection, setOrderDirection] = useState<"asc" | "desc">("desc");
 
-  const threads = useLiveQuery(
+  const matchingThreads = useLiveQuery(
     threadsQuery
       .include({
         assignedUser: true,
@@ -152,12 +159,20 @@ function ThreadsList() {
           include: { label: true },
         },
         messages: { include: { author: true } },
+        ...includeThreadStatus,
       })
       .orderBy(
         orderBy as keyof InferLiveObject<typeof schema.thread>,
         orderDirection
       )
   );
+
+  const threads =
+    statusFilter.length > 0
+      ? matchingThreads.filter((thread) =>
+          statusFilter.includes(getThreadStatus(thread))
+        )
+      : matchingThreads;
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -347,7 +362,7 @@ function ThreadsList() {
                           <CircleUser className="size-4" />
                         )}
                         <PriorityIndicator priority={thread?.priority ?? 0} />
-                        <StatusIndicator status={thread?.status ?? 0} />
+                        <StatusIndicator status={getThreadStatus(thread)} />
                       </div>
                     </div>
                     <div className="flex gap-2 justify-between md:gap-0">

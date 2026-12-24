@@ -13,9 +13,7 @@ Once connected, the GitHub integration adds **Issues** and **Pull Requests** sec
 - **Link pull requests** — Attach an open pull request to a thread
 - **Unlink** — Remove a linked issue or PR at any time
 
-Beyond linking, the integration also **follows up on finished engineering work**. When a linked GitHub issue is closed or a linked pull request is merged, the Agent checks the outcome against the customer's request. If the work delivered what the customer asked for, it can reply and mark the thread as **Done**; otherwise it leaves the follow-up for your team to review.
-
-All link, unlink, and Agent status changes are recorded in the thread's activity log, so your team and customers can see the full history of engineering work tied to a support conversation.
+Every link and unlink is recorded in the thread's activity log, so your team and customers can see the full history of engineering work tied to a support conversation.
 
 ## Setting up GitHub
 
@@ -50,7 +48,7 @@ Once the integration is enabled, you'll see an **Issues** section in the thread 
 4. Select the target repository, enter a title and description
 5. Click **Create Issue**
 
-The new issue is created on GitHub and automatically linked to the thread. If the issue is later closed on GitHub, the Agent follows up on the thread.
+The new issue is created on GitHub and automatically linked to the thread.
 
 ## Linking pull requests to threads
 
@@ -61,20 +59,9 @@ You'll also see a **Pull Requests** section in the thread sidebar.
 3. Search for the pull request you want to link
 4. Select it from the list
 
-When a linked pull request is merged on GitHub, the Agent follows up on the thread.
-
-## Agent follow-up on finished work
-
-The GitHub integration listens for events from your connected repositories. When either of these happens on a thread that is still open or in progress:
-
-- A **linked issue** is closed
-- A **linked pull request** is merged
-
-the Agent reads the outcome and compares it with the customer's request. When the work delivered what they asked for, it drafts or sends a closing reply and marks the thread as **Done**, depending on your autonomy settings. Declined or unclear outcomes always go to your team for review. A pull request closed without merging does not trigger a follow-up.
-
 ## Issue state stays with GitHub
 
-The sync runs one way. Resolving, closing or reopening a thread in FrontDesk never closes or reopens its linked GitHub issue. Engineering decides when an issue is done.
+The sync runs one way. What happens to a thread in FrontDesk never closes or reopens its linked GitHub issue. Engineering decides when an issue is done.
 
 ## Disabling the integration
 
