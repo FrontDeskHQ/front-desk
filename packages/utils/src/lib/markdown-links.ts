@@ -3,7 +3,7 @@ import { visit } from "unist-util-visit";
 
 import { parseRenderedMarkdown } from "./markdown-render";
 
-export interface RenderedMarkdownLink {
+interface RenderedMarkdownLink {
   /** Offset of the link's first character in the source Markdown. */
   start: number;
   /** Offset just past the link's last character in the source Markdown. */
@@ -20,7 +20,7 @@ export interface RenderedMarkdownLink {
  * — they render as literal text, not as links. GFM autolinks and bare URLs are
  * ignored too: callers need a labelled anchor, which is what becomes a chip.
  */
-export const extractRenderedMarkdownLinks = (
+const extractRenderedMarkdownLinks = (
   markdown: string
 ): RenderedMarkdownLink[] => {
   const links: RenderedMarkdownLink[] = [];
@@ -41,10 +41,6 @@ export const extractRenderedMarkdownLinks = (
 
   return links;
 };
-
-/** URLs of the explicit Markdown links the UI turns into real anchors. */
-export const extractRenderedMarkdownLinkUrls = (markdown: string): string[] =>
-  extractRenderedMarkdownLinks(markdown).map((link) => link.url);
 
 /**
  * Remove every explicit Markdown link from the source, leaving the surrounding

@@ -1,5 +1,4 @@
 import { defineIndex, uuidFromParts } from "./define-index";
-import type { SearchHit } from "./define-index";
 
 // v2: FRO-203 reshaped the payload (eligibility + content hash, keyed by
 // externalKey) and the embedded text (title + body + head ref). The v1
@@ -30,8 +29,6 @@ export interface PrPayload {
   contentHash: string;
   updatedAt: number;
 }
-
-export type PrHit = SearchHit<PrPayload>;
 
 export const prIndex = defineIndex<PrPayload, "organizationId" | "externalKey">(
   {

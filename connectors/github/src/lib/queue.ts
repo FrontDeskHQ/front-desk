@@ -5,7 +5,7 @@ export { createRedisConnection } from "@connectors/framework/runtime";
 
 /**
  * Queue + connection for the github app's own BullMQ jobs. Integration apps own
- * their jobs (apps/worker is only the ingestion pipeline), so the queue and its
+ * their jobs (apps/worker only crawls docs and indexes external work), so the queue and its
  * processor both live inside this app.
  */
 export const BACKFILL_QUEUE = "github-backfill";

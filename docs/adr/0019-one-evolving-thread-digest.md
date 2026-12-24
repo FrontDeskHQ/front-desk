@@ -1,6 +1,6 @@
 # 0019 — Use one evolving thread digest for similarity
 
-**Status:** Accepted **Date:** 2026-08-21 **References:** [ADR 0005](./0005-hints-as-evidence-agentic-synthesis.md), [ADR 0012](./0012-qdrant-normalizes-cosine-vectors.md)
+**Status:** Superseded by [ADR 0026](./0026-loop-is-the-unit-of-work.md): each concern keeps its own gist, and there is no thread digest or thread embedding **Date:** 2026-08-21 **References:** [ADR 0005](./0005-hints-as-evidence-agentic-synthesis.md), [ADR 0012](./0012-qdrant-normalizes-cosine-vectors.md)
 
 ## Context
 

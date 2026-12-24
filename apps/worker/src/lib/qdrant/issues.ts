@@ -1,5 +1,4 @@
 import { defineIndex, uuidFromParts } from "./define-index";
-import type { SearchHit } from "./define-index";
 
 /**
  * The [issue index](../../../../CONTEXT.md) lives in its own collection rather
@@ -34,8 +33,6 @@ export interface IssuePayload {
   contentHash: string;
   updatedAt: number;
 }
-
-export type IssueHit = SearchHit<IssuePayload>;
 
 export const issueIndex = defineIndex<
   IssuePayload,

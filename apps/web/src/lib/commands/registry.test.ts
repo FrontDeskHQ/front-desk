@@ -29,8 +29,8 @@ const listPage: CommandPage = {
   commands: [
     { id: "pr-1", label: "#1 Some pull request", onSelect: () => undefined },
   ],
-  id: "developer-tools.github.prs",
-  label: "Replay GitHub PR match",
+  id: "developer-tools.example",
+  label: "Example list",
 };
 
 describe("getSearchableCommands", () => {

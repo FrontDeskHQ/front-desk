@@ -1,6 +1,6 @@
 # 0020 — Finished external entities cause Agent runs, not direct resolution
 
-**Status:** Accepted **Date:** 2026-09-01 **References:** [ADR 0006](./0006-trigger-context-channel.md), [ADR 0015](./0015-witness-gated-thread-finishing.md), [ADR 0017](./0017-inbound-only-trigger-causality.md)
+**Status:** Partly superseded by [ADR 0027](./0027-two-pipelines-one-action-funnel.md): the thread-level fan-out, replay and synthesis are gone, and linked work changes will trigger loop runs. Reading the outcome instead of closing directly still holds **Date:** 2026-09-01 **References:** [ADR 0006](./0006-trigger-context-channel.md), [ADR 0015](./0015-witness-gated-thread-finishing.md), [ADR 0017](./0017-inbound-only-trigger-causality.md)
 
 ## Context
 

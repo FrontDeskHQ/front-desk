@@ -5,55 +5,11 @@ import { unified } from "unified";
 import { describe, expect, it } from "vitest";
 
 import {
-  extractRenderedMarkdownLinkUrls,
   remarkMapLinkUrls,
   stripRenderedMarkdownLinks,
 } from "./markdown-links";
 
 const prUrl = "https://github.com/acme/api/pull/482";
-
-describe(extractRenderedMarkdownLinkUrls, () => {
-  it("returns explicit Markdown links", () => {
-    expect(
-      extractRenderedMarkdownLinkUrls(`[PR #482](${prUrl})`)
-    ).toStrictEqual([prUrl]);
-  });
-
-  // The UI renders raw HTML as literal text, so `<code>` never makes the link
-  // inside it into code — the link still renders, and we must agree.
-  it("still sees a link wrapped in inline raw HTML, as the renderer does", () => {
-    expect(
-      extractRenderedMarkdownLinkUrls(`<code>[PR #482](${prUrl})</code>`)
-    ).toStrictEqual([prUrl]);
-  });
-
-  it("ignores a link inside a raw HTML block, which renders as literal text", () => {
-    expect(
-      extractRenderedMarkdownLinkUrls(`<pre>\n[PR #482](${prUrl})\n</pre>`)
-    ).toStrictEqual([]);
-  });
-
-  it("ignores links inside Markdown code spans and fences", () => {
-    expect(
-      extractRenderedMarkdownLinkUrls(`\`[PR #482](${prUrl})\``)
-    ).toStrictEqual([]);
-    expect(
-      extractRenderedMarkdownLinkUrls(`\`\`\`\n[PR #482](${prUrl})\n\`\`\``)
-    ).toStrictEqual([]);
-    // An unclosed fence runs to the end of the document in CommonMark, and the
-    // renderer agrees, so the link below it is code — not a link.
-    expect(
-      extractRenderedMarkdownLinkUrls(`\`\`\`\nfoo\n\n[PR #482](${prUrl})`)
-    ).toStrictEqual([]);
-  });
-
-  it("ignores bare URLs and images, which carry no anchor label", () => {
-    expect(extractRenderedMarkdownLinkUrls(`See ${prUrl}`)).toStrictEqual([]);
-    expect(
-      extractRenderedMarkdownLinkUrls(`![PR #482](${prUrl})`)
-    ).toStrictEqual([]);
-  });
-});
 
 describe(stripRenderedMarkdownLinks, () => {
   it("removes explicit links and keeps the surrounding prose", () => {

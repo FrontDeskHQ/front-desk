@@ -207,7 +207,7 @@ An `entity_settled` witness earns autonomous resolution only for a `delivered` o
 
 > **Pre-rebuild.** Not yet reviewed against the [loop](#loop) model; may describe the old thread-centric design.
 
-A receipt of work the Agent performed without human approval. Stored in `autonomousAction`. Carries an undo affordance when the action is reversible by construction.
+A receipt of work the Agent performed without human approval. Carries an undo affordance when the action is reversible by construction.
 
 ### Connector
 
@@ -291,7 +291,7 @@ The unit of customer conversation in FrontDesk: a single stream of messages in o
 
 ### Thread status
 
-Retired. A thread is open or closed only through its [loops](#loop); the forward-looking test ("will anyone need another update?") now applies to the loop. _Avoid_: "Done", "Resolved", "Closed", "Duplicated" as thread states; "duplicate thread" (threads about the same thing share a loop).
+**Open** or **closed**, worked out from the thread's [loops](#loop) each time it is shown and never stored or set by hand: a thread is open while any of its [concerns](#concern) sits in an open loop, and closed otherwise, including when it has no concerns. The forward-looking test ("will anyone need another update?") applies to the loop. _Avoid_: "Done", "Resolved", "Duplicated" as thread states; "duplicate thread" (threads about the same thing share a loop).
 
 ### Message direction
 
