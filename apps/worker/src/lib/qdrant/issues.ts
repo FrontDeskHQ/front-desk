@@ -9,19 +9,10 @@ import type { SearchHit } from "./define-index";
 export const ISSUES_COLLECTION = "issues-v1";
 
 /**
- * Cosine-similarity floor for treating an issue as a match. Deliberately the
- * same value as `PR_MATCH_THRESHOLD` — both sides embed with the same model in
- * the same space, so a different floor would only mean a differently-tuned
- * guess.
- */
-export const ISSUE_MATCH_THRESHOLD = 0.85;
-
-/**
  * A mirrored external issue as stored in the vector index.
  *
  * Note the absent `eligible` flag: unlike the PR index, every non-deleted issue
- * is searchable. `state` is stored so a hint can pass it to synthesis, not so
- * search can filter on it.
+ * is searchable. `state` is stored as evidence, not so search can filter on it.
  */
 export interface IssuePayload {
   /** Provider-agnostic key `provider:owner/repo#number`. */

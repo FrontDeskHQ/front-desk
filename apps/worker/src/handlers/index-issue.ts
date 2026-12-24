@@ -18,8 +18,7 @@ const computeSha256 = (data: string): string =>
 /**
  * Index-only handler for the `issue-index` queue (FRO-217). Keeps the issue
  * vector index in step with the mirror and removes the point when the mirror
- * row is deleted. Never fans out thread reads — there is no `issue_matched`
- * trigger.
+ * row is deleted.
  *
  * Unlike `pr-index` there is no eligibility gate: a closed issue stays indexed,
  * because it is often the most useful thing a thread can link to. A close /

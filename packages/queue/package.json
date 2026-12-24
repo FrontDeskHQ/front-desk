@@ -5,11 +5,9 @@
   "type": "module",
   "exports": {
     "./connection": "./src/connection.ts",
-    "./thread-read": "./src/thread-read.ts",
     "./thread-run": "./src/thread-run.ts"
   },
   "scripts": {
-    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -19,7 +17,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^22.15.3",
-    "vitest": "^4.0.0"
+    "@types/node": "^22.15.3"
   }
 }

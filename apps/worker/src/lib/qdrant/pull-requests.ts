@@ -7,14 +7,6 @@ import type { SearchHit } from "./define-index";
 export const PRS_COLLECTION = "prs-v2";
 
 /**
- * Default cosine-similarity floor for treating a PR as a match (design lock,
- * FRO-201). Consumed by the pull-side `related_prs` hint; push-side matching
- * uses a broader retrieval floor followed by a separate relevance judge. The
- * index itself stores every eligible PR regardless of any thread's score.
- */
-export const PR_MATCH_THRESHOLD = 0.85;
-
-/**
  * A mirrored [external pull request](../../../../CONTEXT.md) as stored in the
  * vector index, keyed by `(organizationId, externalKey)` — the mirror row's
  * real identity.
@@ -22,7 +14,7 @@ export const PR_MATCH_THRESHOLD = 0.85;
 export interface PrPayload {
   /** Provider-agnostic key `provider:owner/repo#number`. */
   externalKey: string;
-  /** Mirror row id, so a push-side match can resolve a `PrMatchCandidate.prId`. */
+  /** Mirror row id, so a hit can resolve back to the FrontDesk PR row. */
   externalEntityId: string;
   organizationId: string;
   provider: string;
@@ -41,19 +33,18 @@ export interface PrPayload {
 
 export type PrHit = SearchHit<PrPayload>;
 
-export const prIndex = defineIndex<
-  PrPayload,
-  "organizationId" | "externalKey"
->({
-  dimensions: 3072,
-  key: ({ organizationId, externalKey }) =>
-    uuidFromParts(organizationId, externalKey),
-  name: PRS_COLLECTION,
-  payloadIndexes: [
-    { field: "organizationId", schema: "keyword" },
-    { field: "externalKey", schema: "keyword" },
-    { field: "repoFullName", schema: "keyword" },
-    // The hot filter: similarity search only ever wants eligible PRs.
-    { field: "eligible", schema: "bool" },
-  ],
-});
+export const prIndex = defineIndex<PrPayload, "organizationId" | "externalKey">(
+  {
+    dimensions: 3072,
+    key: ({ organizationId, externalKey }) =>
+      uuidFromParts(organizationId, externalKey),
+    name: PRS_COLLECTION,
+    payloadIndexes: [
+      { field: "organizationId", schema: "keyword" },
+      { field: "externalKey", schema: "keyword" },
+      { field: "repoFullName", schema: "keyword" },
+      // The hot filter: similarity search only ever wants eligible PRs.
+      { field: "eligible", schema: "bool" },
+    ],
+  }
+);

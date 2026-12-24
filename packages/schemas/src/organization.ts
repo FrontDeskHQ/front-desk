@@ -10,7 +10,7 @@ import { actionAutonomyMapSchema } from "./signals";
  * a GitHub `{ owner, repo }`) — core forwards it untouched. `label` is the
  * human-readable rendering shown in settings and on the accept card.
  *
- * The Agent never picks a target itself: when this is unset, synthesis falls
+ * The Agent never picks a target itself: when this is unset, it falls
  * back to the first available target on the primary issue tracker (same rule
  * as `capabilityPrimary`).
  */

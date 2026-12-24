@@ -15,7 +15,7 @@ const computeSha256 = (data: string): string =>
  * Index-only handler for the `pr-index` queue (FRO-203). Keeps the PR vector
  * index in step with the mirror: embeds eligible (open, non-draft) PRs, marks
  * closed / draft PRs `eligible: false` so they drop out of search, and removes
- * the point when the mirror row is deleted. Never fans out `pr_matched` reads.
+ * the point when the mirror row is deleted.
  *
  * Re-embedding is skipped when the embed-relevant content (title + body + head
  * ref) is unchanged: a pure eligibility flip (close / reopen / draft /

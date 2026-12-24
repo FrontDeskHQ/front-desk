@@ -5,22 +5,7 @@ import {
 } from "../lib/external-entity";
 import { app } from "../lib/github";
 import { fetchClient, store } from "../lib/live-state";
-import { enqueuePrMatch } from "../lib/queue";
 import { sanitizeGithubInstallConfig } from "../utils";
-
-/**
- * Pull-request actions that warrant a push-side thread match (FRO-205): the PR
- * became newly matchable — opened, reopened, undrafted, or its title/body was
- * edited. Deliberately excludes `synchronize` (new commits don't change the
- * semantic content we match on) and close/draft transitions (those make it
- * ineligible). A draft PR is filtered out again below by the eligibility check.
- */
-const PR_MATCH_ACTIONS = new Set([
-  "opened",
-  "reopened",
-  "ready_for_review",
-  "edited",
-]);
 
 /**
  * Resolve the FrontDesk github integration that owns a GitHub installation by
@@ -170,11 +155,7 @@ export const setupWebhooks = () => {
     }
   });
 
-  // Keep the mirror current on every pull-request-mutating event. The core
-  // treats only a merged PR as finished; closed-unmerged is not delivery.
-  //
-  // NOTE: resolves the `pr_matched` TODO context — the mirror upsert lives
-  // here now. Re-enqueuing PR-matched synthesis stays out of scope.
+  // Keep the mirror current on every pull-request-mutating event.
   app.webhooks.on("pull_request", async ({ payload }) => {
     try {
       const { action } = payload;
@@ -193,26 +174,6 @@ export const setupWebhooks = () => {
       );
 
       await upsertExternalEntity(organizationId, fields);
-
-      // Push-side discovery (FRO-205): when an eligible (open, non-draft) PR
-      // becomes newly matchable, embed it and fan out `pr_matched` reads to
-      // similar active threads. The worker owns the embed/search/fan-out; this
-      // only kicks it off. Excludes `synchronize` and close/draft transitions.
-      if (
-        PR_MATCH_ACTIONS.has(action) &&
-        fields.state === "open" &&
-        fields.draft !== true
-      ) {
-        await enqueuePrMatch({
-          body: fields.body,
-          draft: fields.draft,
-          externalKey: fields.externalKey,
-          headRef: fields.headRef,
-          organizationId,
-          state: fields.state,
-          title: fields.title,
-        });
-      }
     } catch (error) {
       console.error("[GitHub] Error handling pull_request webhook:", error);
     }

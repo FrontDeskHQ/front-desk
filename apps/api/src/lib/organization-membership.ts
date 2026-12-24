@@ -30,13 +30,6 @@ export const organizationMemberUserIds = async (
   return new Set(memberships.map((membership) => membership.userId));
 };
 
-export const isOrganizationMember = async (
-  db: MembershipDb,
-  organizationId: string,
-  userId: string | null | undefined
-): Promise<boolean> =>
-  (await organizationMemberUserIds(db, organizationId, [userId])).size > 0;
-
 /**
  * Temporary default assignee until FRO-215 (assignment routing) lands.
  *

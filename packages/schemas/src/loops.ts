@@ -23,6 +23,27 @@ export const isLoopOpen = (
 ): boolean => resolution === "unresolved" || concernStates.includes("owed");
 
 /**
+ * A thread is open while any loop it raised a concern in is open. One without
+ * concerns waits on nothing, so it is closed.
+ */
+export const isThreadOpen = (thread: {
+  concerns?: readonly {
+    loop?: {
+      concerns?: readonly { state: string }[];
+      resolution: string;
+    } | null;
+  }[];
+}): boolean =>
+  (thread.concerns ?? []).some(
+    ({ loop }) =>
+      loop &&
+      isLoopOpen(
+        loop.resolution,
+        (loop.concerns ?? []).map((concern) => concern.state)
+      )
+  );
+
+/**
  * Whether other concerns may join a loop. One that is only about a single
  * customer's account settles nothing for anyone else.
  */

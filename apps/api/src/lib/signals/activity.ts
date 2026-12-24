@@ -1,5 +1,3 @@
-import { STATUS_LABELS } from "@workspace/schemas/signals";
-
 import { runRecordActivity } from "../update-mutations";
 import type { ExecutionContext } from "./types";
 
@@ -30,13 +28,3 @@ export const insertThreadActivity = async (
     userName: ctx.actorUserName,
   });
 };
-
-export const statusActivityMetadata = (
-  oldStatus: number,
-  newStatus: number
-) => ({
-  newStatus,
-  newStatusLabel: STATUS_LABELS[newStatus] ?? null,
-  oldStatus,
-  oldStatusLabel: STATUS_LABELS[oldStatus] ?? null,
-});

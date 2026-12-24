@@ -14,11 +14,6 @@ import type { SupportChannel } from "@workspace/schemas/early-access";
 import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
 import type { ConcernChange, ConcernPlacement } from "@workspace/schemas/loops";
 import type { OrganizationSettings } from "@workspace/schemas/organization";
-import type {
-  Hints,
-  InlineSuggestion,
-  ThreadRead,
-} from "@workspace/schemas/signals";
 import { parseLiveTimestamp } from "@workspace/utils/format";
 
 function timestamp(): ReturnType<typeof liveTimestamp> {
@@ -58,7 +53,6 @@ const thread = object("thread", {
   // Link to a mirrored externalEntity by its externalKey (`provider:owner/repo#number`).
   externalIssueId: string().nullable(),
   externalPrId: string().nullable(),
-  status: number().default(0),
   priority: number().default(0),
   assignedUserId: reference("user.id").nullable(),
   externalId: string().nullable(),
@@ -68,9 +62,6 @@ const thread = object("thread", {
   // Set when "Import threads" created this thread from provider history. The
   // count of these per organization is the used import allowance.
   importedAt: timestamp().nullable().index(),
-  agentRead: json<ThreadRead | null>().nullable(),
-  inlineSuggestions: json<InlineSuggestion[]>().default([]),
-  hints: json<Hints>().default({}),
 });
 
 const message = object("message", {
@@ -201,18 +192,6 @@ const threadLabel = object("threadLabel", {
   threadId: reference("thread.id"),
 });
 
-// TODO(live-state): composite index (organizationId, appliedAt desc) when supported.
-// Until then, single-column indexes plus query-side orderBy("appliedAt","desc").
-const autonomousAction = object("autonomousAction", {
-  appliedAt: timestamp().index(),
-  entityId: string(),
-  id: id(),
-  metadataStr: string().nullable(),
-  organizationId: reference("organization.id").index(),
-  signalType: string(),
-  undoneAt: timestamp().nullable(),
-});
-
 const onboarding = object("onboarding", {
   createdAt: timestamp(),
   id: id(),
@@ -339,12 +318,13 @@ const threadRun = object("threadRun", {
 
 const organizationRelations = createRelations(organization, ({ many }) => ({
   authors: many(author, "organizationId"),
-  autonomousActions: many(autonomousAction, "organizationId"),
+  concerns: many(concern, "organizationId"),
   documentationSources: many(documentationSource, "organizationId"),
   externalEntities: many(externalEntity, "organizationId"),
   integrations: many(integration, "organizationId"),
   invites: many(invite, "organizationId"),
   labels: many(label, "organizationId"),
+  loops: many(loop, "organizationId"),
   onboardings: many(onboarding, "organizationId"),
   organizationUsers: many(organizationUser, "organizationId"),
   threadImportRuns: many(threadImportRun, "organizationId"),
@@ -421,13 +401,6 @@ const threadLabelRelations = createRelations(threadLabel, ({ one }) => ({
   thread: one(thread, "threadId"),
 }));
 
-const autonomousActionRelations = createRelations(
-  autonomousAction,
-  ({ one }) => ({
-    organization: one(organization, "organizationId"),
-  })
-);
-
 const onboardingRelations = createRelations(onboarding, ({ one }) => ({
   organization: one(organization, "organizationId"),
 }));
@@ -461,111 +434,6 @@ const earlyAccessRequest = object("earlyAccessRequest", {
   id: id(),
   volume: string(),
 });
-
-/**
- *  Ingesting-related tables
- *
- *  These tables are used to store the data for the ingesting pipeline.
- *  They are not synced to the clients.
- */
-
-const pipelineIdempotencyKey = object("pipelineIdempotencyKey", {
-  createdAt: timestamp(),
-  hash: string(),
-  id: id(),
-  key: string().unique().index(),
-});
-
-const pipelineJob = object("pipelineJob", {
-  createdAt: timestamp(),
-  id: id(),
-  metadataStr: string().nullable(),
-  name: string(),
-  status: string(),
-  updatedAt: timestamp(),
-});
-
-/**
- * Server-only forensic records for background Agent pipeline executions. These
- * rows are deliberately not part of the client-synced surface; the developer
- * tool reads them through the scoped `agentRun.*ForThread` procedures.
- */
-const agentRun = object("agentRun", {
-  auditIncomplete: boolean().default(false),
-  completedAt: timestamp().nullable(),
-  createdAt: timestamp().index(),
-  id: id(),
-  metadataStr: string().nullable(),
-  organizationId: reference("organization.id").index(),
-  pipelineJobId: string().nullable().index(),
-  bullmqJobId: string().nullable().index(),
-  queueName: string().nullable(),
-  startedAt: timestamp().index(),
-  status: string().index(),
-  threadId: reference("thread.id").index(),
-  updatedAt: timestamp().index(),
-});
-
-const agentRunAttempt = object("agentRunAttempt", {
-  agentRunId: reference("agentRun.id").index(),
-  auditIncomplete: boolean().default(false),
-  attemptNumber: number().index(),
-  bullmqJobId: string().nullable().index(),
-  completedAt: timestamp().nullable(),
-  createdAt: timestamp().index(),
-  id: id(),
-  metadataStr: string().nullable(),
-  organizationId: reference("organization.id").index(),
-  pipelineJobId: string().nullable().index(),
-  queueName: string().nullable(),
-  startedAt: timestamp().index(),
-  status: string().index(),
-  threadId: reference("thread.id").index(),
-  updatedAt: timestamp().index(),
-});
-
-const agentRunEvent = object("agentRunEvent", {
-  agentRunId: reference("agentRun.id").index(),
-  attemptId: reference("agentRunAttempt.id").index(),
-  causationEventId: string().nullable(),
-  emittedAt: timestamp().index(),
-  id: id(),
-  occurredAt: timestamp().index(),
-  organizationId: reference("organization.id").index(),
-  payloadHash: string().nullable(),
-  payloadStr: string().nullable(),
-  phase: string().nullable(),
-  processor: string().nullable(),
-  sequence: number().index(),
-  stepIndex: number().nullable(),
-  threadId: reference("thread.id").index(),
-  toolCallId: string().nullable(),
-  type: string().index(),
-});
-
-const agentRunRelations = createRelations(agentRun, ({ one, many }) => ({
-  attempts: many(agentRunAttempt, "agentRunId"),
-  events: many(agentRunEvent, "agentRunId"),
-  organization: one(organization, "organizationId"),
-  thread: one(thread, "threadId"),
-}));
-
-const agentRunAttemptRelations = createRelations(
-  agentRunAttempt,
-  ({ one, many }) => ({
-    events: many(agentRunEvent, "attemptId"),
-    organization: one(organization, "organizationId"),
-    run: one(agentRun, "agentRunId"),
-    thread: one(thread, "threadId"),
-  })
-);
-
-const agentRunEventRelations = createRelations(agentRunEvent, ({ one }) => ({
-  attempt: one(agentRunAttempt, "attemptId"),
-  organization: one(organization, "organizationId"),
-  run: one(agentRun, "agentRunId"),
-  thread: one(thread, "threadId"),
-}));
 
 const migration = object("migration", {
   appliedAt: timestamp(),
@@ -610,12 +478,6 @@ export const schema = createSchema({
   loop,
   concern,
   threadRun,
-  autonomousAction,
-  agentRun,
-  agentRunAttempt,
-  agentRunEvent,
-  pipelineIdempotencyKey,
-  pipelineJob,
   onboarding,
   documentationSource,
   externalEntity,
@@ -635,11 +497,7 @@ export const schema = createSchema({
   updateRelations,
   labelRelations,
   threadLabelRelations,
-  autonomousActionRelations,
   onboardingRelations,
   documentationSourceRelations,
   externalEntityRelations,
-  agentRunRelations,
-  agentRunAttemptRelations,
-  agentRunEventRelations,
 });

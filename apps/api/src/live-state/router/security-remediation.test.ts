@@ -4,8 +4,6 @@ import labelsRoute from "./labels";
 import messageRoute from "./message";
 import threadsRoute from "./threads";
 
-/** No credential was presented (401). */
-const unauthorized = expect.objectContaining({ code: "UNAUTHORIZED" });
 /** A credential was presented but does not grant the action (403). */
 const forbidden = expect.objectContaining({ code: "FORBIDDEN" });
 
@@ -85,14 +83,7 @@ describe("security remediation route authorization", () => {
     ).rejects.toThrow(forbidden);
   });
 
-  it("requires internal credentials for worker and connector lookups", async () => {
-    await expect(
-      invoke(
-        threadsRoute.customQueries.byIds.handler,
-        { ids: ["thread-1"] },
-        {}
-      )
-    ).rejects.toThrow(unauthorized);
+  it("requires internal credentials for connector lookups", async () => {
     await expect(
       invoke(
         threadsRoute.customQueries.byExternalId.handler,
@@ -107,37 +98,5 @@ describe("security remediation route authorization", () => {
         widgetContext
       )
     ).rejects.toThrow(forbidden);
-  });
-
-  it("keeps the complete worker thread shape", async () => {
-    const internalThread = {
-      agentRead: { draftMarkdown: "Internal draft" },
-      hints: { slot: { title: "Private issue" } },
-      id: "thread-1",
-      inlineSuggestions: [{ text: "Internal suggestion" }],
-    };
-    const builder = {
-      get: vi.fn<() => Promise<(typeof internalThread)[]>>(async () => [
-        internalThread,
-      ]),
-      include: vi.fn<(value: unknown) => unknown>(),
-    };
-    builder.include.mockReturnValue(builder);
-    const thread = {
-      where: vi.fn<(value: unknown) => typeof builder>(() => builder),
-    };
-
-    await expect(
-      invoke(
-        threadsRoute.customQueries.byIds.handler,
-        { ids: ["thread-1"] },
-        { internalApiKey: true },
-        { thread }
-      )
-    ).resolves.toStrictEqual([internalThread]);
-    expect(builder.include).toHaveBeenCalledWith({
-      labels: { include: { label: true } },
-      messages: true,
-    });
   });
 });

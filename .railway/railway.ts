@@ -86,7 +86,7 @@ export default defineRailway(() => {
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     replicas: { "us-east4-eqdc4a": 1 },
     networking: { privateNetworkEndpoint: "front-desk-09df1e6d" },
-    env: { AXIOM_DATASET: preserve(), AXIOM_TOKEN: preserve(), DISCORD_BOT_KEY: preserve(), GOOGLE_GENERATIVE_AI_API_KEY: preserve(), LIVE_STATE_API_URL: preserve(), LIVE_STATE_WS_URL: preserve(), QDRANT_URL: preserve(), REDIS_URL: preserve(), REFLAG_SECRET_KEY: preserve(), RESPAN_API_KEY: preserve() },
+    env: { AXIOM_DATASET: preserve(), AXIOM_TOKEN: preserve(), DISCORD_BOT_KEY: preserve(), GOOGLE_GENERATIVE_AI_API_KEY: preserve(), LIVE_STATE_API_URL: preserve(), LIVE_STATE_WS_URL: preserve(), QDRANT_URL: preserve(), REDIS_URL: preserve(), REFLAG_SECRET_KEY: preserve() },
   });
   const Integrations = group("Integrations", [discord, slack, githubService]);
 

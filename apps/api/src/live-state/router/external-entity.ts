@@ -19,22 +19,14 @@ import {
   resolveEntityCapabilityTarget,
 } from "../../lib/capability-dispatch";
 import { getConnectorInvokeSecret } from "../../lib/connector-registry";
-import {
-  didExternalEntityFinish,
-  fanOutEntityFinished,
-} from "../../lib/entity-finished";
 import { errors } from "../../lib/errors";
 import {
   enqueueGithubBackfill,
   enqueueIssueIndex,
   enqueuePrIndex,
-  enqueueThreadRead,
 } from "../../lib/queue";
 import { privateRoute } from "../factories";
 import { schema } from "../schema";
-
-/** Thread statuses a push-side PR match may light up: Open (0), In progress (1). */
-const PR_MATCH_ACTIVE_STATUSES = new Set([0, 1]);
 
 const isTransientOutcomeReadError = (error: unknown): boolean =>
   (error instanceof RemoteInvokeError && error.status >= 500) ||
@@ -212,120 +204,6 @@ export default privateRoute.withProcedures(({ mutation, query }) => ({
   }),
 
   /**
-   * Fan out `pr_matched` thread reads for a push-side PR match (FRO-205). The
-   * worker's `match-pr` job passes the similar-thread candidates it found in
-   * the vector index; this resolves the PR from the mirror, filters the
-   * candidates to *unlinked* Open / In-progress threads (the DB is the source
-   * of truth — a vector payload's status can lag), and enqueues one
-   * `pr_matched` read per survivor. Synthesis decides whether to emit
-   * `link_pr` (ADR 0006). Internal (worker) use only.
-   */
-  fanOutPrMatch: mutation(
-    z.object({
-      organizationId: z.string(),
-      externalKey: z.string(),
-      matches: z.array(
-        z.object({ threadId: z.string(), score: z.number().min(0).max(1) })
-      ),
-    })
-  ).handler(async ({ req, db }) => {
-    requireInternalApiKey(req.context);
-
-    const { organizationId, externalKey, matches } = req.input;
-    const dispositions = {
-      buffered: 0,
-      coalesced: 0,
-      scheduled: 0,
-      skipped: 0,
-    };
-    let unavailable = 0;
-    if (matches.length === 0) {
-      return { dispositions, enqueued: 0, unavailable };
-    }
-
-    // A candidate can be repeated when retrieval or reranking is composed from
-    // multiple sources. Keep one score per thread before the authoritative DB
-    // filter and fan-out so one PR cannot enqueue the same thread twice.
-    const uniqueMatches = [
-      ...matches.reduce((byThread, match) => {
-        const previous = byThread.get(match.threadId);
-        if (!previous || match.score > previous.score) {
-          byThread.set(match.threadId, match);
-        }
-        return byThread;
-      }, new Map<string, (typeof matches)[number]>()),
-    ].map(([, match]) => match);
-
-    const pr = Object.values(
-      await db.find(schema.externalEntity, {
-        where: {
-          organizationId,
-          externalKey,
-          type: "pull_request",
-          deletedAt: null,
-        },
-      })
-    )[0];
-    // Authoritative eligibility gate: the mirror is the source of truth, so a
-    // PR that went gone (closed-and-deleted / transferred out) or flipped to
-    // closed / draft since the match ran is dropped rather than fanned out.
-    if (!pr || pr.state !== "open" || pr.draft === true) {
-      return { dispositions, enqueued: 0, unavailable };
-    }
-
-    const threads = new Map(
-      Object.values(
-        await db.find(schema.thread, {
-          where: {
-            id: { $in: uniqueMatches.map((m) => m.threadId) },
-            organizationId,
-          },
-        })
-      ).map((thread) => [thread.id, thread])
-    );
-
-    for (const { threadId, score } of uniqueMatches) {
-      const thread = threads.get(threadId);
-      // Skip threads that are gone, archived, closed/resolved, or already
-      // PR-linked.
-      if (
-        !thread ||
-        thread.deletedAt !== null ||
-        !PR_MATCH_ACTIVE_STATUSES.has(thread.status) ||
-        thread.externalPrId
-      ) {
-        continue;
-      }
-
-      const result = await enqueueThreadRead(threadId, {
-        kind: "pr_matched",
-        organizationId,
-        prMatched: {
-          prId: pr.id,
-          url: pr.url,
-          title: pr.title,
-          score,
-        },
-      });
-      if (
-        result.reason === "queue_unavailable" &&
-        result.disposition !== "buffered"
-      ) {
-        unavailable += 1;
-      } else {
-        dispositions[result.disposition] += 1;
-      }
-    }
-
-    return {
-      dispositions,
-      enqueued:
-        dispositions.scheduled + dispositions.coalesced + dispositions.buffered,
-      unavailable,
-    };
-  }),
-
-  /**
    * Non-deleted mirror rows for a repo — the reconcile job's cursor/baseline.
    * Internal (integration) use only; in-app reads flow through the org tree.
    */
@@ -349,60 +227,7 @@ export default privateRoute.withProcedures(({ mutation, query }) => ({
   }),
 
   /**
-   * A single non-deleted mirrored pull request by canonical URL — the
-   * synthesis `read_pr` tool's depth-verification lookup (FRO-204). Keyed by
-   * URL to mirror the link-PR handler, which routes by the same canonical URL
-   * the `link_pr` action carries. Internal (worker) use only.
-   */
-  prByUrl: query(
-    z.object({
-      organizationId: z.string(),
-      url: z.string(),
-    })
-  ).handler(async ({ req, db }) => {
-    requireInternalApiKey(req.context);
-    return (
-      Object.values(
-        await db.find(schema.externalEntity, {
-          where: {
-            organizationId: req.input.organizationId,
-            url: req.input.url,
-            type: "pull_request",
-            deletedAt: null,
-          },
-        })
-      )[0] ?? null
-    );
-  }),
-
-  /**
-   * A single non-deleted mirrored issue by canonical URL — the synthesis
-   * `read_issue` tool's depth-verification lookup, and the same key
-   * `link_issue` routes by. Internal (worker) use only.
-   */
-  issueByUrl: query(
-    z.object({
-      organizationId: z.string(),
-      url: z.string(),
-    })
-  ).handler(async ({ req, db }) => {
-    requireInternalApiKey(req.context);
-    return (
-      Object.values(
-        await db.find(schema.externalEntity, {
-          where: {
-            organizationId: req.input.organizationId,
-            url: req.input.url,
-            type: "issue",
-            deletedAt: null,
-          },
-        })
-      )[0] ?? null
-    );
-  }),
-
-  /**
-   * Read the provider's current structural outcome for synthesis. This is a
+   * Read the provider's current structural outcome for the Agent. This is a
    * narrow capability read: current fields and duplicate successor, never
    * comments. Transient connector failures retry locally, then degrade to an
    * explicit unavailable result so the Agent can only suggest.
@@ -728,19 +553,10 @@ export default privateRoute.withProcedures(({ mutation, query }) => ({
     if (!write.applied || write.id === null) return write.id;
     const { id } = write;
 
-    if (didExternalEntityFinish(write.previous, req.input)) {
-      fanOutEntityFinished(db, req.input).catch((error) => {
-        console.error(
-          `Failed to fan out finished entity ${externalKey}:`,
-          error
-        );
-      });
-    }
-
     // Keep the PR vector index current on every mirror write (webhook,
     // backfill, reconcile). Index-only: the worker derives eligibility and
-    // re-embeds; it never fans out `pr_matched` reads (FRO-203). Fire-and-log
-    // so an indexing hiccup never fails the mirror write.
+    // re-embeds (FRO-203). Fire-and-log so an indexing hiccup never fails the
+    // mirror write.
     if (req.input.type === "pull_request") {
       const jobData: PrIndexJobData = {
         organizationId,
@@ -761,8 +577,7 @@ export default privateRoute.withProcedures(({ mutation, query }) => ({
       });
     }
 
-    // Keep the issue vector index current on every mirror write. Index-only:
-    // there is no `issue_matched` push trigger, so this never fans out reads.
+    // Keep the issue vector index current on every mirror write.
     if (req.input.type === "issue") {
       const jobData: IssueIndexJobData = {
         containerLabel: req.input.containerLabel,

@@ -11,8 +11,7 @@ export interface PrEmbedInput {
 /**
  * Text embedded for PR similarity: title + body + head ref (design lock,
  * FRO-201). The head ref (branch name) is a strong, terse signal
- * (e.g. `fix/oauth-token-refresh`) worth its own line. Shared by the index-only
- * (`pr-index`) and push-side (`match-pr`) paths so both embed identically.
+ * (e.g. `fix/oauth-token-refresh`) worth its own line.
  */
 export const buildPrEmbedText = (data: PrEmbedInput): string =>
   [

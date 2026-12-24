@@ -58,7 +58,7 @@ export const linkIssueHandler: ActionHandler<LinkIssueAction> = {
       return;
     }
 
-    // First-write-wins, as in `mark_duplicate`: a repeated link for the same
+    // First-write-wins: a repeated link for the same
     // issue earlier in the bundle already moved the field, so re-snapshotting
     // would capture that intermediate value and corrupt rollback.
     if (getCompensateSnapshot(ctx, snapshotKey(action)) === undefined) {

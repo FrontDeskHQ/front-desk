@@ -1,5 +1,4 @@
 import { createRedisConnection } from "@connectors/framework/runtime";
-import type { PrMatchJobData } from "@workspace/schemas/signals";
 import { Queue } from "bullmq";
 
 export { createRedisConnection } from "@connectors/framework/runtime";
@@ -135,71 +134,4 @@ export const enqueueRepoReconcile = async (data: ReconcileRepoJobData) => {
     removeOnComplete: { age: 24 * 3600, count: 100 },
     removeOnFail: { count: 200 },
   });
-};
-
-/**
- * PR push-side match queue (FRO-205). The github connector produces onto it from
- * the pull-request webhook; the worker (apps/worker) owns the processor —
- * signals/embedding is the worker's domain, not this app's. Keep the queue and
- * job names in sync with the consumer (`PR_MATCH_QUEUE` in apps/worker).
- */
-const PR_MATCH_QUEUE = "pr-match";
-const PR_MATCH_JOB_NAME = "match-pr";
-
-let prMatchQueue: Queue<PrMatchJobData> | null = null;
-
-const getPrMatchQueue = (): Queue<PrMatchJobData> => {
-  if (!prMatchQueue) {
-    prMatchQueue = new Queue<PrMatchJobData>(PR_MATCH_QUEUE, {
-      connection: createRedisConnection(),
-      defaultJobOptions: {
-        attempts: 3,
-        backoff: { delay: 5000, type: "exponential" },
-      },
-    });
-  }
-  return prMatchQueue;
-};
-
-export const buildPrMatchJobId = (
-  organizationId: string,
-  externalKey: string
-): string => {
-  const safeExternalKey = externalKey
-    .replaceAll("_", "__")
-    .replaceAll(":", "_");
-  return `pr-match_${organizationId}_${safeExternalKey}`;
-};
-
-/**
- * Enqueue a push-side match for a PR. One pending job per PR — scoped by
- * `(organizationId, externalKey)` so orgs sharing a repo don't coalesce onto
- * each other's match (`externalKey` is `provider:owner/repo#number`, not
- * org-unique) — coalesces a burst of webhook events (open → edit) into a single
- * embed + search: any prior non-active job for the same PR is dropped so the
- * latest content wins, matching `enqueuePrIndex`'s scheme.
- *
- * BullMQ reserves `:` as a Redis key separator and rejects it in custom job
- * ids, so the parts are joined with `_` and `externalKey`'s `:` is replaced
- * (its `_`s escaped first) to keep the id injective — the same scheme the
- * backfill/reconcile ids use.
- */
-export const enqueuePrMatch = async (data: PrMatchJobData): Promise<string> => {
-  const q = getPrMatchQueue();
-  const jobId = buildPrMatchJobId(data.organizationId, data.externalKey);
-
-  const existing = await q.getJob(jobId);
-  if (existing) {
-    const state = await existing.getState();
-    if (state !== "active") {
-      await existing.remove();
-    }
-  }
-
-  const job = await q.add(PR_MATCH_JOB_NAME, data, {
-    jobId,
-    removeOnComplete: { age: 24 * 3600, count: 100 },
-    removeOnFail: { count: 500 },
-  });
-  return job.id ?? jobId;
 };
