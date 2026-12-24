@@ -1,6 +1,6 @@
 # 0001 — Split the `suggestion` table
 
-**Status:** Accepted **Date:** 2026-05-24
+**Status:** Superseded by [ADR 0027](./0027-two-pipelines-one-action-funnel.md): `thread.agentRead` and `thread.inlineSuggestions` are gone, and the Agent's output is actions proposed by a run **Date:** 2026-05-24
 
 ## Context
 

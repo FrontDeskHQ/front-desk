@@ -27,19 +27,19 @@ export const isLoopOpen = (
  * concerns waits on nothing, so it is closed.
  */
 export const isThreadOpen = (thread: {
-  concerns?: readonly {
-    loop?: {
-      concerns?: readonly { state: string }[];
+  concerns: readonly {
+    loop: {
+      concerns: readonly { state: string }[];
       resolution: string;
     } | null;
   }[];
 }): boolean =>
-  (thread.concerns ?? []).some(
+  thread.concerns.some(
     ({ loop }) =>
       loop &&
       isLoopOpen(
         loop.resolution,
-        (loop.concerns ?? []).map((concern) => concern.state)
+        loop.concerns.map((concern) => concern.state)
       )
   );
 

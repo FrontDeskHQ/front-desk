@@ -287,8 +287,8 @@ export const router = createRouter({
        * evidence. It is available exactly when the org has a usable default
        * issue target (explicit, or the first target on the primary tracker)
        * *and* a usable issue-tracker integration to send it to; the
-       * connector-registry check lives here so
-       * capability knowledge stays on the API side.
+       * connector-registry check lives here so capability knowledge stays on
+       * the API side.
        */
       actionAvailability: query(
         z.object({ organizationId: z.string() })

@@ -186,7 +186,7 @@ A [reply](#action-gate) action's claim about what backs it, and the input to rep
 
 Grounding is necessary but not sufficient: an auto-sent reply also needs a **sender**. The Agent has no identity of its own and never authors a message, so an autonomous reply goes out as the thread's assignee — an unassigned thread has nobody to send as, and reply falls back to `suggest`. This is part of reply's gate, not [action availability](#action-availability): a human accepting the read supplies themselves as the sender, so the action remains perfectly executable on an unassigned thread.
 
-Grounding is a _named class_, not a score, and is deliberately not called "confidence": `inlineSuggestion.confidence` is an unrelated 0–1 scalar from the label classifier, and agent reasoning is scrubbed of confidence language before humans read it. Grounding's sources _are_ shown to humans, as citations on the draft. _Avoid_: "confidence" for this concept, "reply score".
+Grounding is a _named class_, not a score, and is deliberately not called "confidence": agent reasoning is scrubbed of confidence language before humans read it. Grounding's sources _are_ shown to humans, as citations on the draft. _Avoid_: "confidence" for this concept, "reply score".
 
 ### Witness
 
@@ -343,7 +343,7 @@ An index is always scoped by [organization](#organization); no caller supplies t
 
 > **Pre-rebuild.** Not yet reviewed against the [loop](#loop) model; may describe the old thread-centric design.
 
-The [index](#index) of mirrored [external pull requests](#external-pull-request), kept in step with the [mirror](#mirror) so PR↔thread similarity can be searched. Its eligibility rule is the strict one: each indexed PR carries an **`eligible`** flag — true only while the PR is _open and non-draft_ — and search filters to eligible PRs. Every mirror write (webhook, backfill, drift reconciliation) refreshes the index; close / convert-to-draft flips `eligible` false, reopen / ready_for_review / content edits refresh it. Indexing is **index-only**: it never enqueues a `pr_matched` [trigger](#trigger). The index feeds two consumers: the push-side match (PR → similar threads) and the pull-side `related_prs` [hint](#read-hint) (thread → similar PRs). A PR is embedded from its _title + body + head ref_.
+The [index](#index) of mirrored [external pull requests](#external-pull-request), kept in step with the [mirror](#mirror) so PR↔thread similarity can be searched. Its eligibility rule is the strict one: each indexed PR carries an **`eligible`** flag — true only while the PR is _open and non-draft_ — and search filters to eligible PRs. Every mirror write (webhook, backfill, drift reconciliation) refreshes the index; close / convert-to-draft flips `eligible` false, reopen / ready_for_review / content edits refresh it. Indexing never starts a [run](#run). Nothing searches it yet; the related-PRs [hint](#read-hint) of the loop run will. A PR is embedded from its _title + body + head ref_.
 
 ### Issue index
 

@@ -1,6 +1,6 @@
 # 0026 — The loop is the unit of work; threads carry no workflow state
 
-**Status:** Accepted (design, not yet built) **Date:** 2026-12-17 **Supersedes:** [ADR 0025](./0025-one-done-status.md); the thread-finishing parts of [ADR 0015](./0015-witness-gated-thread-finishing.md)
+**Status:** Accepted (loops, concerns and computed thread status built; resolutions and merging not yet) **Date:** 2026-12-17 **Supersedes:** [ADR 0025](./0025-one-done-status.md); the thread-finishing parts of [ADR 0015](./0015-witness-gated-thread-finishing.md)
 
 ## Context
 

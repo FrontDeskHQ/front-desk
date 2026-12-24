@@ -66,8 +66,8 @@ export const replyHandler: ActionHandler<ReplyAction> = {
  * authors a message (ADR 0017): an accepted reply is sent by whoever accepted
  * it, an autonomous one by the thread's assignee.
  *
- * Reply's action gate already refuses an unassigned thread, so throwing here
- * means the gate and this handler disagree — worth failing loudly over.
+ * An autonomous reply on an unassigned thread has nobody to send as, so this
+ * throws.
  */
 const resolveSender = async (
   ctx: ExecutionContext,
