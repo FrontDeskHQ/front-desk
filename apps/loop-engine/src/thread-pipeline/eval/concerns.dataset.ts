@@ -11,6 +11,8 @@ export interface ExpectedConcern {
 
 export interface ConcernCase {
   expected: {
+    /** Known concerns the customer comes back to, by position. */
+    followedUp?: number[];
     /** State each known concern ends in, in order. */
     known?: ConcernState[];
     /** Known concerns that turn out to be about this one account, by position. */
@@ -372,7 +374,12 @@ export const concernCases: ConcernCase[] = [
 
   // Follow-ups on known concerns
   {
-    expected: { known: ["owed"], new: [], rewritten: { 0: ["utf-16"] } },
+    expected: {
+      followedUp: [0],
+      known: ["owed"],
+      new: [],
+      rewritten: { 0: ["utf-16"] },
+    },
     known: [
       { gist: "CSV import fails at 99% on a 2 GB file.", state: "current" },
     ],
@@ -401,7 +408,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { known: ["owed"], new: [] },
+    expected: { followedUp: [0], known: ["owed"], new: [] },
     known: [
       {
         gist: "Asks how to rotate an API key without downtime.",
@@ -429,7 +436,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { known: ["owed"], new: [] },
+    expected: { followedUp: [0], known: ["owed"], new: [] },
     known: [
       { gist: "Slack notifications arrive twice since Monday.", state: "owed" },
     ],
@@ -442,7 +449,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 2,
   },
   {
-    expected: { known: ["withdrawn"], new: [] },
+    expected: { followedUp: [0], known: ["withdrawn"], new: [] },
     known: [
       { gist: "CSV export times out above 10,000 rows.", state: "current" },
     ],
@@ -471,7 +478,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { known: ["current", "owed"], new: [] },
+    expected: { followedUp: [1], known: ["current", "owed"], new: [] },
     known: [
       { gist: "Slack notifications arrive twice.", state: "owed" },
       {
@@ -488,7 +495,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 2,
   },
   {
-    expected: { known: ["owed", "current"], new: [] },
+    expected: { followedUp: [0], known: ["owed", "current"], new: [] },
     known: [
       {
         gist: "Search ignores accents, so 'cafe' misses 'café'.",
@@ -522,7 +529,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { known: ["owed"], new: [] },
+    expected: { followedUp: [0], known: ["owed"], new: [] },
     known: [
       { gist: "The checkout page shows a blank screen.", state: "current" },
     ],
@@ -536,7 +543,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 2,
   },
   {
-    expected: { known: ["owed"], new: [] },
+    expected: { followedUp: [0], known: ["owed"], new: [] },
     known: [
       {
         gist: "The Python SDK raises a timeout on batch uploads.",
@@ -650,7 +657,12 @@ export const concernCases: ConcernCase[] = [
     name: "mentions something already solved",
   },
   {
-    expected: { known: ["owed"], knownAccountSpecific: [0], new: [] },
+    expected: {
+      followedUp: [0],
+      known: ["owed"],
+      knownAccountSpecific: [0],
+      new: [],
+    },
     known: [{ gist: "The export button is missing.", state: "owed" }],
     messages: [
       "c: The export button is gone.",

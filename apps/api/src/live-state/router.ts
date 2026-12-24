@@ -64,6 +64,7 @@ import { ingestRoute } from "./router/ingest";
 import integrationRoute from "./router/integration";
 import labelsRoute from "./router/labels";
 import loopRoute from "./router/loop";
+import loopRunRoute from "./router/loop-run";
 import messageRoute from "./router/message";
 import onboardingRoute from "./router/onboarding";
 import threadRunRoute from "./router/thread-run";
@@ -1306,6 +1307,7 @@ export const router = createRouter({
     ingest: ingestRoute,
     thread: threadsRoute,
     loop: loopRoute,
+    loopRun: loopRunRoute,
     threadRun: threadRunRoute,
     update: updateRoute,
     message: messageRoute,
