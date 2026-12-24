@@ -32,6 +32,11 @@ const answerSchema = z.object({
     .array(
       z.object({
         accountSpecific: z.boolean(),
+        followedUpIn: z
+          .array(z.string())
+          .describe(
+            "Ids of the new customer messages about this concern, such as m3"
+          ),
         id: z.string().describe("The known concern's id, such as c1"),
         reason: z.string().describe("One sentence: why it is in this state"),
         state: concernStateSchema,
@@ -81,6 +86,9 @@ A concern is one thing the customer needs settled: a question, a bug report, a r
 - "Thanks", "ok" or "great" after a team reply does not make a concern owed again. Saying the answer didn't work, or asking something further about it, does.
 - When the customer supplies what the team asked for, the concern is owed again.
 - A withdrawn concern stays withdrawn.
+
+# Follow-ups
+List in followedUpIn the new customer messages that say something about a known concern: a detail, a correction, an answer, a complaint, "any update?", or that they no longer need it. A message that only thanks, greets or acknowledges is not a follow-up, and neither is a team message.
 
 # Gist
 - What the customer needs and the facts that identify it: the feature, what happens, exact error text, versions, limits, the conditions that trigger it. One to three plain sentences.
@@ -153,6 +161,7 @@ export const readConcerns = async (
     system: SYSTEM,
   });
 
+  const newIds = new Set(thread.messageIds);
   const changes = thread.concerns.flatMap((concern, index) => {
     const verdict = answer.knownConcerns.find(
       ({ id }) => labelIndex(id, "c") === index
@@ -162,7 +171,18 @@ export const readConcerns = async (
       return [];
     }
     const gist = verdict.updatedGist?.trim() || concern.gist;
+    const followUpMessageIds = thread.messages
+      .filter(
+        ({ from, id }, position) =>
+          from === "customer" &&
+          newIds.has(id) &&
+          verdict.followedUpIn.some(
+            (label) => labelIndex(label, "m") === position
+          )
+      )
+      .map(({ id }) => id);
     if (
+      followUpMessageIds.length === 0 &&
       gist === concern.gist &&
       verdict.state === concern.state &&
       verdict.accountSpecific === concern.accountSpecific
@@ -173,6 +193,7 @@ export const readConcerns = async (
       {
         accountSpecific: verdict.accountSpecific,
         concernId: concern.id,
+        followUpMessageIds,
         gist,
         reason: verdict.reason,
         state: verdict.state,

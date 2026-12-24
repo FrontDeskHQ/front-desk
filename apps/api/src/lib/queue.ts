@@ -6,6 +6,8 @@ import {
 } from "@connectors/framework";
 import type { ThreadImportJobData } from "@connectors/framework";
 import { createQueueRedisConnection } from "@workspace/queue/connection";
+import { addLoopRunJob, createLoopRunQueue } from "@workspace/queue/loop-run";
+import type { LoopRunQueue } from "@workspace/queue/loop-run";
 import {
   addThreadRunJob,
   createThreadRunQueue,
@@ -56,6 +58,23 @@ export const enqueueThreadRun = async (
     threadRunQueue = createThreadRunQueue(connection);
   }
   await addThreadRunJob(threadRunQueue, threadId, priority);
+};
+
+// Loop run queue (loop pipeline, apps/loop-engine)
+
+let loopRunQueue: LoopRunQueue | null = null;
+
+/** Ask the loop engine to work a loop. Call it once its events are committed. */
+export const enqueueLoopRun = async (loopId: string): Promise<void> => {
+  if (!loopRunQueue) {
+    connection ??= createApiRedisConnection();
+    if (!connection) {
+      console.warn(`Redis unavailable; no run queued for loop ${loopId}`);
+      return;
+    }
+    loopRunQueue = createLoopRunQueue(connection);
+  }
+  await addLoopRunJob(loopRunQueue, loopId, "live");
 };
 
 // Crawl Documentation Queue

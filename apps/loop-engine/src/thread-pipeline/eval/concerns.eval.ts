@@ -110,6 +110,22 @@ for (const [name, cases] of Object.entries(suites)) {
           ])
       ),
       scorer(
+        "Follow-ups",
+        "Known concerns the customer comes back to, and no others, are followed up.",
+        ({ expected, known = [] }, { changes }) =>
+          share(
+            known.map((_, index) => {
+              const change = changes.find(
+                ({ concernId }) => concernId === `known-${index}`
+              );
+              return (
+                (change?.followUpMessageIds ?? []).length > 0 ===
+                (expected.followedUp ?? []).includes(index)
+              );
+            })
+          )
+      ),
+      scorer(
         "Gist keeps the facts",
         "Error texts, versions and limits that identify the concern survive.",
         ({ expected, known = [] }, { changes, matches, newConcerns }) =>

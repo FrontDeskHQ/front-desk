@@ -55,6 +55,8 @@ export const isLoopShareable = (
 export const concernChangeSchema = z.object({
   accountSpecific: z.boolean(),
   concernId: z.string(),
+  /** New customer messages about it, even when they leave it as it was. */
+  followUpMessageIds: z.array(z.string()),
   gist: z.string().min(1),
   reason: z.string(),
   state: concernStateSchema,
@@ -85,3 +87,9 @@ export const concernPlacementSchema = z.object({
   state: concernStateSchema,
 });
 export type ConcernPlacement = z.infer<typeof concernPlacementSchema>;
+
+/** Something that starts a run of the loop pipeline. See Trigger in CONTEXT.md. */
+export type LoopEvent =
+  | { concernId: string; kind: "concern_attached" }
+  | { concernId: string; kind: "concern_current" }
+  | { concernId: string; kind: "follow_up"; messageIds: string[] };

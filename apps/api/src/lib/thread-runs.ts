@@ -6,13 +6,16 @@ import {
   isLoopOpen,
   isLoopShareable,
 } from "@workspace/schemas/loops";
+import type { ConcernChange, LoopEvent } from "@workspace/schemas/loops";
 import { decodeTime, encodeTime, isValid } from "ulid";
 import { z } from "zod";
 
 import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
+import { recordLoopEvent } from "./loop-runs";
 import { organizationMemberUserIds } from "./organization-membership";
+import { enqueueLoopRun } from "./queue";
 
 export const nextThreadRunInputSchema = z.object({ threadId: z.string() });
 export const saveThreadRunInputSchema = z.object({
@@ -146,6 +149,27 @@ const requireLoop = async (
   return { concerns: loop.concerns };
 };
 
+/** What a change to a known concern means for its loop. */
+const loopEventsOfChange = (
+  { concernId, followUpMessageIds, state }: ConcernChange,
+  stateBefore: string
+): LoopEvent[] => {
+  const events: LoopEvent[] = [];
+  const isNewState = state !== stateBefore;
+  // Only the customer can make a concern owed again or withdraw it.
+  if (followUpMessageIds.length > 0 || (isNewState && state !== "current")) {
+    events.push({
+      concernId,
+      kind: "follow_up",
+      messageIds: followUpMessageIds,
+    });
+  }
+  if (isNewState && state === "current") {
+    events.push({ concernId, kind: "concern_current" });
+  }
+  return events;
+};
+
 /**
  * Saves a finished run, once, with everything it found. The id is the thread
  * and the run's number, so when two workers did the same run the second insert
@@ -162,6 +186,7 @@ export const runSaveThreadRun = async (
   }
   const { organizationId } = thread;
   const now = new Date();
+  const wokenLoopIds = new Set<string>();
 
   try {
     await db.transaction(async ({ trx }) => {
@@ -231,6 +256,12 @@ export const runSaveThreadRun = async (
           threadId,
           updatedAt: now,
         });
+        await recordLoopEvent(trx, {
+          event: { concernId, kind: "concern_attached" },
+          loopId: loop.id,
+          organizationId,
+        });
+        wokenLoopIds.add(loop.id);
       }
 
       for (const change of concernChanges) {
@@ -245,8 +276,22 @@ export const runSaveThreadRun = async (
           state,
           updatedAt: now,
         });
+        for (const event of loopEventsOfChange(change, concern.state)) {
+          await recordLoopEvent(trx, {
+            event,
+            loopId: concern.loopId,
+            organizationId,
+          });
+          wokenLoopIds.add(concern.loopId);
+        }
       }
     });
+    // Only after the commit: an earlier job could run before the events exist.
+    for (const loopId of wokenLoopIds) {
+      enqueueLoopRun(loopId).catch((error) => {
+        console.error(`Failed to queue a run for loop ${loopId}`, error);
+      });
+    }
     return { outcome: "saved" };
   } catch (error) {
     if (isUniqueViolation(error)) {

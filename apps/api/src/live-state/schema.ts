@@ -12,7 +12,11 @@ import {
 } from "@live-state/sync";
 import type { SupportChannel } from "@workspace/schemas/early-access";
 import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
-import type { ConcernChange, ConcernPlacement } from "@workspace/schemas/loops";
+import type {
+  ConcernChange,
+  ConcernPlacement,
+  LoopEvent,
+} from "@workspace/schemas/loops";
 import type { OrganizationSettings } from "@workspace/schemas/organization";
 import { parseLiveTimestamp } from "@workspace/utils/format";
 
@@ -316,6 +320,32 @@ const threadRun = object("threadRun", {
   threadId: reference("thread.id").index(),
 });
 
+/**
+ * Run record of the loop pipeline, written when the run starts. What triggered
+ * it are the `loopEvent` rows that point to it. Server-only, like `threadRun`.
+ */
+const loopRun = object("loopRun", {
+  /** Null until the run finishes. A loop has at most one unfinished run. */
+  completedAt: timestamp().nullable(),
+  /** `<loopId>:<number>`, so two workers can't start the same run. */
+  id: id(),
+  loopId: reference("loop.id").index(),
+  number: number(),
+  organizationId: reference("organization.id").index(),
+  startedAt: timestamp().index(),
+});
+
+/** Something a loop run has to look at. Server-only. */
+const loopEvent = object("loopEvent", {
+  createdAt: timestamp().index(),
+  event: json<LoopEvent>(),
+  id: id(),
+  loopId: reference("loop.id").index(),
+  /** The run it triggered. Null while it waits for the loop's next run. */
+  loopRunId: reference("loopRun.id").nullable().index(),
+  organizationId: reference("organization.id").index(),
+});
+
 const organizationRelations = createRelations(organization, ({ many }) => ({
   authors: many(author, "organizationId"),
   concerns: many(concern, "organizationId"),
@@ -478,6 +508,8 @@ export const schema = createSchema({
   loop,
   concern,
   threadRun,
+  loopRun,
+  loopEvent,
   onboarding,
   documentationSource,
   externalEntity,
