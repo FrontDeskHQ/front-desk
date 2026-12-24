@@ -5,6 +5,7 @@ import {
   concernStateSchema,
   isLoopOpen,
   isLoopShareable,
+  withoutDeletedThreads,
 } from "@workspace/schemas/loops";
 import type { ConcernChange, LoopEvent } from "@workspace/schemas/loops";
 import { decodeTime, encodeTime, isValid } from "ulid";
@@ -152,18 +153,20 @@ const requireLoop = async (
     organizationId,
   }: { id: string; isOpen: boolean; organizationId: string }
 ): Promise<{ concerns: { accountSpecific: boolean; id: string }[] }> => {
-  const loop = await db.loop.one(id).include({ concerns: true }).get();
+  const loop = await db.loop
+    .one(id)
+    .include({ concerns: { include: { thread: true } } })
+    .get();
   if (loop?.organizationId !== organizationId) {
     throw errors.notFound("loop", { id });
   }
-  const states = loop.concerns.map((concern) => concern.state);
-  if (isLoopOpen(loop.resolution, states) !== isOpen) {
+  if (isLoopOpen(loop) !== isOpen) {
     throw errors.conflict(
       "LOOP_CHANGED",
       `This loop ${isOpen ? "closed" : "opened again"} during the run`
     );
   }
-  return { concerns: loop.concerns };
+  return { concerns: withoutDeletedThreads(loop.concerns) };
 };
 
 /** What a change to a known concern means for its loop. */

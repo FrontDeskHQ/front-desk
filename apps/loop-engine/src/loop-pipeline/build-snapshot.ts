@@ -187,10 +187,11 @@ ${JSON.stringify({
 
 # What just happened
 ${lines(
-  events.map(({ concernId, kind }) => ({
-    concern: concernLabels.get(concernId),
-    event: kind,
-  }))
+  events.flatMap(({ concernId, kind }) => {
+    const concern = concernLabels.get(concernId);
+    // Its thread was deleted.
+    return concern ? [{ concern, event: kind }] : [];
+  })
 )}
 
 # Concerns

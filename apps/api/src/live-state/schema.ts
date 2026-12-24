@@ -333,7 +333,10 @@ const loopRun = object("loopRun", {
   loopId: reference("loop.id").index(),
   number: number(),
   organizationId: reference("organization.id").index(),
-  /** What the run believed about the loop. Null until it finishes. */
+  /**
+   * What the run believed about the loop. Null until it finishes, or when every
+   * thread of the loop was deleted.
+   */
   snapshot: json<LoopSnapshot>().nullable(),
   startedAt: timestamp().index(),
 });
