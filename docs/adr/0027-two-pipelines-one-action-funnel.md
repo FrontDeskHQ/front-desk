@@ -1,6 +1,6 @@
 # 0027 — Two pipelines, one action funnel
 
-**Status:** Accepted (thread pipeline built, loop pipeline only has its trigger block) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
+**Status:** Accepted (thread pipeline built, loop pipeline has its trigger and snapshot blocks) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
 
 ## Context
 
@@ -23,7 +23,7 @@ Timers are fixed product rules, not chosen by the Agent.
 
 - **One current position per run (the thread read), replaced on each re-read**: with many concerns per loop, one customer's message discards work for the others.
 - **Rules that derive blocker and resolution from issue and PR state**: an open issue with an accepted workaround blocks no one, and a merged PR may not fix this customer's case.
-- **Applying some changes directly while understanding the loop**: this lets resolution, which makes every concern owed, bypass the autonomy check.
+- **Applying some changes directly while understanding the loop**: this lets resolution, which makes concerns owed, bypass the autonomy check.
 - **Hard pins on human edits**: they leave stale titles and priorities behind. With no pins at all, the Agent and a teammate fight over the same field.
 - **Showing gate-failed actions to a human for override**: a proposal nobody should accept is noise.
 - **Holding placement for a human** (the concern goes to a loop of its own with a proposed merge, a tentative attachment, or no loop until placed): each one either creates throwaway loops, adds a second kind of membership, or needs a path through the product that bypasses loops. Placement is cheap to undo with a move, and the costly error, telling a customer about someone else's problem, is caught at the messages, which still follow autonomy.

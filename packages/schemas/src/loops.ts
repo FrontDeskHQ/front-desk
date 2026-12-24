@@ -10,6 +10,13 @@ export const loopResolutionSchema = z.enum([
 ]);
 export type LoopResolution = z.infer<typeof loopResolutionSchema>;
 
+/** Who has to move next on an unresolved loop. */
+export const loopBlockerSchema = z.enum(["us", "engineering", "customer"]);
+export type LoopBlocker = z.infer<typeof loopBlockerSchema>;
+
+export const loopPrioritySchema = z.enum(["low", "medium", "high", "urgent"]);
+export type LoopPriority = z.infer<typeof loopPrioritySchema>;
+
 export const concernStateSchema = z.enum(["owed", "current", "withdrawn"]);
 export type ConcernState = z.infer<typeof concernStateSchema>;
 
@@ -89,7 +96,61 @@ export const concernPlacementSchema = z.object({
 export type ConcernPlacement = z.infer<typeof concernPlacementSchema>;
 
 /** Something that starts a run of the loop pipeline. See Trigger in CONTEXT.md. */
-export type LoopEvent =
-  | { concernId: string; kind: "concern_attached" }
-  | { concernId: string; kind: "concern_current" }
-  | { concernId: string; kind: "follow_up"; messageIds: string[] };
+export interface LoopEvent {
+  concernId: string;
+  kind: "concern_attached" | "concern_current" | "follow_up";
+  /** The new messages it comes from. */
+  messageIds: string[];
+}
+
+const relatedEntitySchema = z.object({
+  externalKey: z.string(),
+  title: z.string(),
+  url: z.string(),
+});
+
+/**
+ * What one loop run believes about its loop, each judgment with its reason. It
+ * is recorded for debugging only: the loop's real state is on the loop and its
+ * concerns, and a snapshot never changes it. See Loop pipeline in CONTEXT.md.
+ */
+export const loopSnapshotSchema = z.object({
+  /** What the Agent was shown besides the loop itself. */
+  evidence: z.object({
+    linkedWork: z.array(
+      relatedEntitySchema.extend({
+        /** How finished work ended, when its provider could tell. */
+        outcome: z.string().nullable(),
+        state: z.string(),
+      })
+    ),
+    relatedDocs: z.array(z.object({ title: z.string(), url: z.string() })),
+    relatedIssues: z.array(relatedEntitySchema.extend({ state: z.string() })),
+    relatedPullRequests: z.array(relatedEntitySchema),
+  }),
+  labels: z.object({
+    reason: z.string(),
+    value: z.array(z.object({ id: z.string(), name: z.string() })),
+  }),
+  owed: z.array(
+    z.object({
+      concernId: z.string(),
+      /** Why the Agent thinks it became owed. Null when it already was. */
+      reason: z.string().nullable(),
+    })
+  ),
+  priority: z.object({ reason: z.string(), value: loopPrioritySchema }),
+  resolution: z.discriminatedUnion("value", [
+    z.object({
+      blocker: z.object({ reason: z.string(), value: loopBlockerSchema }),
+      reason: z.string(),
+      value: z.literal("unresolved"),
+    }),
+    z.object({
+      reason: z.string(),
+      value: loopResolutionSchema.exclude(["unresolved"]),
+    }),
+  ]),
+  title: z.object({ reason: z.string(), value: z.string().min(1) }),
+});
+export type LoopSnapshot = z.infer<typeof loopSnapshotSchema>;
