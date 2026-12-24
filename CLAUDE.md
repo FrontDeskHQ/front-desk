@@ -54,7 +54,7 @@ bun run --filter github dev
 ### Testing
 
 ```bash
-# Run the loop engine's evals: concerns, search, placement, the whole thread pipeline and loop snapshots.
+# Run the loop engine's evals: concerns, search, placement, the whole thread pipeline, loop snapshots and proposed actions.
 # They call real models. Run them after changing a prompt, a model or the search.
 cd apps/loop-engine && bunx evalite run
 ```
@@ -84,7 +84,7 @@ User/Integration → API (Live-State) → PostgreSQL
 - **api** (`apps/api`): Express server with Live-State real-time sync. Entry: `src/index.ts`
 - **web** (`apps/web`): TanStack Start frontend with file-based routing. Entry: `src/router.tsx`
 - **worker** (`apps/worker`): BullMQ job processor that crawls documentation and indexes pull requests and issues in Qdrant. Entry: `src/worker.ts`
-- **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). The thread pipeline works out concerns, recorded in `threadRun`. What it changes leaves `loopEvent` rows, which trigger loop pipeline runs, recorded in `loopRun`. A loop run records a snapshot, what the Agent believes about the loop, and changes nothing yet. Entry: `src/index.ts`
+- **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). The thread pipeline works out concerns, recorded in `threadRun`. What it changes leaves `loopEvent` rows, which trigger loop pipeline runs, recorded in `loopRun`. A loop run records a snapshot, what the Agent believes about the loop, and proposes actions from it (`loopAction`). Nothing executes them yet. Entry: `src/index.ts`
 - **discord/slack/github** (`connectors/*`): Integration bots that sync external messages to FrontDesk threads
 
 ### Packages
@@ -102,7 +102,7 @@ User/Integration → API (Live-State) → PostgreSQL
 - `apps/api/src/lib/queue.ts` - BullMQ job enqueuing
 - `apps/web/src/lib/live-state.ts` - WebSocket client setup
 - `apps/loop-engine/src/thread-pipeline/` - Works out a thread's concerns and places them in loops
-- `apps/loop-engine/src/loop-pipeline/` - Works out where a loop stands (its snapshot) when something happens on it. Proposes and changes nothing yet
+- `apps/loop-engine/src/loop-pipeline/` - Works out where a loop stands (its snapshot) when something happens on it, and proposes actions. Changes nothing on the loop yet
 - `apps/api/src/lib/loop-runs.ts` - Records loop events, and starts and finishes loop runs
 - `packages/schemas/src/loops.ts` - Loop and concern states, and the rules for when a loop or a thread is open
 

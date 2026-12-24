@@ -1,20 +1,41 @@
-import type { LoopEvent, LoopSnapshot } from "@workspace/schemas/loops";
+import type {
+  LoopActionOutcome,
+  LoopEvent,
+  LoopSnapshot,
+} from "@workspace/schemas/loops";
 
 import { api } from "../lib/api";
 import { buildSnapshot } from "./build-snapshot";
-import type { Loop } from "./build-snapshot";
+import type { Loop } from "./describe-loop";
 import { findRelated } from "./find-related";
 import { readLinkedWork } from "./linked-work";
+import { proposeActions } from "./propose-actions";
 
-const takeSnapshot = async (
+/** The snapshot and propose blocks. Neither changes anything on the loop. */
+const workLoop = async (
   loop: Loop,
-  events: LoopEvent[]
-): Promise<LoopSnapshot> => {
+  { events, runId }: { events: LoopEvent[]; runId: string }
+): Promise<{ actions: LoopActionOutcome[]; snapshot: LoopSnapshot }> => {
   const [linkedWork, related] = await Promise.all([
     readLinkedWork(loop),
     findRelated(loop),
   ]);
-  return buildSnapshot({ events, linkedWork, loop, now: new Date(), related });
+  const now = new Date();
+  const snapshot = await buildSnapshot({
+    events,
+    linkedWork,
+    loop,
+    now,
+    related,
+  });
+  const actions = await proposeActions({
+    events,
+    linkedWork,
+    loop,
+    runId,
+    snapshot,
+  });
+  return { actions, snapshot };
 };
 
 /**
@@ -27,9 +48,12 @@ export const runLoopPipeline = async (loopId: string): Promise<object> => {
     return run;
   }
   const loop = await api.query.loop.read({ loopId });
-  const snapshot =
-    loop.concerns.length > 0 ? await takeSnapshot(loop, run.events) : null;
-  await api.mutate.loopRun.finish({ runId: run.runId, snapshot });
+  const { events, runId } = run;
+  const work =
+    loop.concerns.length > 0
+      ? await workLoop(loop, { events, runId })
+      : { actions: [], snapshot: null };
+  await api.mutate.loopRun.finish({ runId, ...work });
   // Newer events may have queued this very job, so nothing else would run them.
   return run.resumed ? { ...run, next: await runLoopPipeline(loopId) } : run;
 };

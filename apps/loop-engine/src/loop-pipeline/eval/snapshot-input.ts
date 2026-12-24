@@ -48,6 +48,7 @@ export const toSnapshotInput = ({
       url: `https://github.com/acme/app/${work.type === "pull_request" ? "pull" : "issues"}/${index + 1}`,
     })),
     loop: {
+      actions: [],
       concerns: threads.map(({ gist, state }, index) => ({
         accountSpecific: false,
         gist,
