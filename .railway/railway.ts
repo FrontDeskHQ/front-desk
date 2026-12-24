@@ -56,7 +56,7 @@ export default defineRailway(() => {
   });
   const api = service("api", {
     source: frontDesk,
-    build: { buildCommand: "bun run build -F api...", buildEnvironment: "V3", builder: "RAILPACK", watchPatterns: ["apps/api/**", "packages/utils/**"] },
+    build: { buildCommand: "bun run build -F api...", buildEnvironment: "V3", builder: "RAILPACK", watchPatterns: ["apps/api/**", "packages/utils/**", "patches/**"] },
     start: "cd apps/api && bun run start",
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     replicas: { "us-east4-eqdc4a": 1 },
