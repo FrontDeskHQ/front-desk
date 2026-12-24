@@ -65,7 +65,11 @@ export function buildThreadParam(thread: {
 
 /** What a thread query has to include for {@link getThreadStatus}. */
 export const includeThreadStatus = {
-  concerns: { include: { loop: { include: { concerns: true } } } },
+  concerns: {
+    include: {
+      loop: { include: { concerns: { include: { thread: true } } } },
+    },
+  },
 } as const;
 
 /** Never stored: it follows from the thread's loops, so nobody sets it. */

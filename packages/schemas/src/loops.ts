@@ -20,35 +20,43 @@ export type LoopPriority = z.infer<typeof loopPrioritySchema>;
 export const concernStateSchema = z.enum(["owed", "current", "withdrawn"]);
 export type ConcernState = z.infer<typeof concernStateSchema>;
 
+interface ConcernOfThread {
+  thread?: { deletedAt?: unknown } | null;
+}
+
+/**
+ * The concerns that count. While a thread is deleted its concerns are ignored,
+ * as if they were not in the loop; restoring it brings them back.
+ */
+export const withoutDeletedThreads = <C extends ConcernOfThread>(
+  concerns: readonly C[]
+): C[] => concerns.filter(({ thread }) => !thread?.deletedAt);
+
+interface LoopState {
+  concerns: readonly (ConcernOfThread & { state: string })[];
+  resolution: string;
+}
+
 /**
  * A loop is open while it is unresolved or anyone in it is owed. Always
  * computed: storing it would let it drift from the facts it depends on.
  */
-export const isLoopOpen = (
-  resolution: string,
-  concernStates: readonly string[]
-): boolean => resolution === "unresolved" || concernStates.includes("owed");
+export const isLoopOpen = ({ concerns, resolution }: LoopState): boolean => {
+  const counted = withoutDeletedThreads(concerns);
+  return (
+    counted.length > 0 &&
+    (resolution === "unresolved" ||
+      counted.some(({ state }) => state === "owed"))
+  );
+};
 
 /**
  * A thread is open while any loop it raised a concern in is open. One without
  * concerns waits on nothing, so it is closed.
  */
 export const isThreadOpen = (thread: {
-  concerns: readonly {
-    loop: {
-      concerns: readonly { state: string }[];
-      resolution: string;
-    } | null;
-  }[];
-}): boolean =>
-  thread.concerns.some(
-    ({ loop }) =>
-      loop &&
-      isLoopOpen(
-        loop.resolution,
-        loop.concerns.map((concern) => concern.state)
-      )
-  );
+  concerns: readonly { loop: LoopState | null }[];
+}): boolean => thread.concerns.some(({ loop }) => loop && isLoopOpen(loop));
 
 /**
  * Whether other concerns may join a loop. One that is only about a single

@@ -11,7 +11,8 @@ import { areWorkerJobsEnabled } from "./feature-flag";
 export const startLoopRunInputSchema = z.object({ loopId: z.string() });
 export const finishLoopRunInputSchema = z.object({
   runId: z.string(),
-  snapshot: loopSnapshotSchema,
+  /** Null when every thread of the loop is deleted. */
+  snapshot: loopSnapshotSchema.nullable(),
 });
 
 type Db = ServerDB<typeof schema>;
