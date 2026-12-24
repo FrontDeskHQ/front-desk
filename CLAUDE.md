@@ -73,6 +73,10 @@ User/Integration → API (Live-State) → PostgreSQL
                         Loop engine (thread pipeline)
                                     ↓
                   Concerns and loops → API → WebSocket → UI
+                                    ↓
+                         Loop events → Redis (BullMQ)
+                                    ↓
+                         Loop engine (loop pipeline)
 ```
 
 ### Apps
@@ -98,7 +102,7 @@ User/Integration → API (Live-State) → PostgreSQL
 - `apps/api/src/lib/queue.ts` - BullMQ job enqueuing
 - `apps/web/src/lib/live-state.ts` - WebSocket client setup
 - `apps/loop-engine/src/thread-pipeline/` - Works out a thread's concerns and places them in loops
-- `apps/loop-engine/src/loop-pipeline/` - Works a loop when something happens on it
+- `apps/loop-engine/src/loop-pipeline/` - Starts a run when something happens on a loop. The run does nothing else yet
 - `apps/api/src/lib/loop-runs.ts` - Records loop events, and starts and finishes loop runs
 - `packages/schemas/src/loops.ts` - Loop and concern states, and the rules for when a loop or a thread is open
 
