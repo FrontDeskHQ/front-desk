@@ -1,6 +1,7 @@
 import type { ServerDB } from "@live-state/sync/server";
 import {
   concernStateSchema,
+  loopActionStatusSchema,
   isLoopOpen,
   loopResolutionSchema,
   withoutDeletedThreads,
@@ -68,10 +69,13 @@ export const runReadLoop = async (
   db: Db,
   { loopId }: z.infer<typeof readLoopInputSchema>
 ) => {
-  const [loop, concernRows] = await Promise.all([
+  const [loop, concernRows, actions] = await Promise.all([
     db.loop.one(loopId).get(),
     // Not included in the loop: Live-State leaves dates of included rows as text.
     db.concern.where({ loopId }).include({ thread: true }).get(),
+    db.loopAction
+      .where({ loopId, status: { $in: ["waiting", "rejected"] } })
+      .get(),
   ]);
   if (!loop) {
     throw errors.notFound("loop", { id: loopId });
@@ -115,6 +119,17 @@ export const runReadLoop = async (
   ]);
 
   return {
+    /** The ones that wait, and the ones a person rejected. Oldest first. */
+    actions: actions
+      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map(({ change, dependsOnActionId, id, reason, status, updatedAt }) => ({
+        change,
+        dependsOnActionId,
+        id,
+        reason,
+        status: loopActionStatusSchema.parse(status),
+        updatedAt: updatedAt.toISOString(),
+      })),
     concerns: concerns.map(
       ({ accountSpecific, gist, id, state, threadId }) => ({
         accountSpecific,

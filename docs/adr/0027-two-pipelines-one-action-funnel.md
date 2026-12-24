@@ -1,6 +1,6 @@
 # 0027 — Two pipelines, one action funnel
 
-**Status:** Accepted (thread pipeline built, loop pipeline has its trigger and snapshot blocks) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
+**Status:** Accepted (thread pipeline built, loop pipeline has its trigger, snapshot and propose blocks, the last one only for changes to the loop itself) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
 
 ## Context
 

@@ -166,3 +166,69 @@ export const loopSnapshotSchema = z.object({
   title: z.object({ reason: z.string(), value: z.string().min(1) }),
 });
 export type LoopSnapshot = z.infer<typeof loopSnapshotSchema>;
+
+/**
+ * What an action would change on its loop. See Action in CONTEXT.md. A loop has
+ * at most one waiting action per thing it would change (`loopChangeTarget`).
+ */
+export const loopChangeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("set_title"), value: z.string().min(1) }),
+  z.object({ kind: z.literal("set_priority"), value: loopPrioritySchema }),
+  z.object({ kind: z.literal("set_resolution"), value: loopResolutionSchema }),
+  z.object({ kind: z.literal("set_blocker"), value: loopBlockerSchema }),
+  z.object({
+    kind: z.literal("add_label"),
+    label: z.object({ id: z.string(), name: z.string() }),
+  }),
+  z.object({ concernId: z.string(), kind: z.literal("mark_owed") }),
+]);
+export type LoopChange = z.infer<typeof loopChangeSchema>;
+
+/** The thing a change is about. Each label and each concern is its own. */
+export const loopChangeTarget = (change: LoopChange): string => {
+  switch (change.kind) {
+    case "add_label": {
+      return `label:${change.label.id}`;
+    }
+    case "mark_owed": {
+      return `owed:${change.concernId}`;
+    }
+    default: {
+      return change.kind;
+    }
+  }
+};
+
+/** Only a waiting action can change. A rejected one is kept as evidence. */
+export const loopActionStatusSchema = z.enum([
+  "waiting",
+  "withdrawn",
+  "rejected",
+]);
+export type LoopActionStatus = z.infer<typeof loopActionStatusSchema>;
+
+/**
+ * What one loop run did about an action. Waiting actions it agreed with are not
+ * listed: they stay exactly as they were.
+ */
+export const loopActionOutcomeSchema = z.discriminatedUnion("outcome", [
+  z.object({
+    actionId: z.string(),
+    change: loopChangeSchema,
+    /** Waits until this one is executed, and goes if it is rejected. */
+    dependsOnActionId: z.string().nullable(),
+    outcome: z.enum(["proposed", "updated"]),
+    reason: z.string(),
+  }),
+  z.object({
+    actionId: z.string(),
+    change: loopChangeSchema,
+    /**
+     * `kept`: the snapshot disagreed with it, without evidence to change it.
+     * `still_rejected`: the snapshot asked for it again, without new evidence.
+     */
+    outcome: z.enum(["kept", "still_rejected", "withdrawn"]),
+    reason: z.string(),
+  }),
+]);
+export type LoopActionOutcome = z.infer<typeof loopActionOutcomeSchema>;

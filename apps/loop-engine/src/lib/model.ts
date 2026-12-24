@@ -10,6 +10,7 @@ const RESPAN_BASE_URL = "https://api.respan.ai/api";
 export const READING_MODEL = "deepseek/deepseek-v4-flash";
 export const PLACEMENT_MODEL = "deepseek/deepseek-v4-flash";
 export const SNAPSHOT_MODEL = "deepseek/deepseek-v4-flash";
+export const PROPOSE_MODEL = "deepseek/deepseek-v4-flash";
 
 const EMBEDDING_MODEL = "gemini-embedding-001";
 export const EMBEDDING_DIMENSIONS = 3072;
