@@ -71,6 +71,14 @@ export default defineRailway(() => {
     replicas: { "us-east4-eqdc4a": 1 },
     env: { AXIOM_DATASET: preserve(), AXIOM_TOKEN: preserve(), DISCORD_BOT_KEY: preserve(), GITHUB_APP_ID: preserve(), GITHUB_CLIENT_ID: preserve(), GITHUB_CLIENT_SECRET: preserve(), GITHUB_PRIVATE_KEY: preserve(), GITHUB_WEBHOOK_SECRET: preserve(), LIVE_STATE_API_URL: preserve(), LIVE_STATE_WS_URL: preserve(), REDIS_URL: preserve(), VITE_BASE_URL: preserve() },
   });
+  const loopEngine = service("loop-engine", {
+    source: frontDesk,
+    build: { buildCommand: "bun run build -F loop-engine...", builder: "RAILPACK", watchPatterns: ["bun.lock", "package.json", "apps/api/**", "apps/loop-engine/**", "packages/queue/**", "packages/schemas/**", "packages/utils/**"] },
+    start: "cd apps/loop-engine && bun run start",
+    deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
+    replicas: { "us-east4-eqdc4a": 1 },
+    env: { AXIOM_DATASET: preserve(), AXIOM_TOKEN: preserve(), DISCORD_BOT_KEY: preserve(), LIVE_STATE_API_URL: preserve(), REDIS_URL: preserve() },
+  });
   const worker = service("worker", {
     source: frontDesk,
     build: { buildCommand: "bun run build -F worker...", builder: "RAILPACK", watchPatterns: ["apps/api/**", "apps/worker/**"] },
@@ -83,6 +91,6 @@ export default defineRailway(() => {
   const Integrations = group("Integrations", [discord, slack, githubService]);
 
   return project("front-desk", {
-    resources: [Redis, sharedConnector, typesense, weeklyReport, MainDatabase, qdrant, api, worker, qdrantVolume, redisVolume, typesenseVolume, postgresVolume, Integrations],
+    resources: [Redis, sharedConnector, typesense, weeklyReport, MainDatabase, qdrant, api, worker, loopEngine, qdrantVolume, redisVolume, typesenseVolume, postgresVolume, Integrations],
   });
 });

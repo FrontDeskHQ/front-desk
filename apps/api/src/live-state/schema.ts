@@ -286,6 +286,50 @@ const externalEntity = object("externalEntity", {
   deletedAt: timestamp().nullable(),
 });
 
+/** One thing the team has to resolve for customers. See Loop in CONTEXT.md. */
+const loop = object("loop", {
+  createdAt: timestamp(),
+  id: id(),
+  organizationId: reference("organization.id").index(),
+  /** Closed loop this one may be a regression of. */
+  regressionOfLoopId: reference("loop.id").nullable(),
+  /** `LoopResolution`. Whether the loop is open is derived, never stored. */
+  resolution: string().default("unresolved"),
+  title: string(),
+  updatedAt: timestamp(),
+});
+
+/** One thing a customer raised in a thread. See Concern in CONTEXT.md. */
+const concern = object("concern", {
+  createdAt: timestamp(),
+  /** What was raised and what the customer has added since. */
+  gist: string(),
+  id: id(),
+  loopId: reference("loop.id").index(),
+  organizationId: reference("organization.id").index(),
+  /** `ConcernState` */
+  state: string().default("owed"),
+  threadId: reference("thread.id").index(),
+  updatedAt: timestamp(),
+});
+
+/**
+ * Run record of the thread pipeline: one readable row per finished run, written
+ * once and never changed. Failures are in the loop engine's logs. Server-only;
+ * no organization relation exposes these rows to Live-State clients.
+ */
+const threadRun = object("threadRun", {
+  completedAt: timestamp(),
+  /** `<threadId>:<number>`, so a run can only be saved once. */
+  id: id(),
+  /** The messages that triggered the run: those no earlier run covers. */
+  messageIds: json<string[]>(),
+  number: number(),
+  organizationId: reference("organization.id").index(),
+  startedAt: timestamp().index(),
+  threadId: reference("thread.id").index(),
+});
+
 const organizationRelations = createRelations(organization, ({ many }) => ({
   authors: many(author, "organizationId"),
   autonomousActions: many(autonomousAction, "organizationId"),
@@ -311,10 +355,22 @@ const organizationUserRelations = createRelations(
 const threadRelations = createRelations(thread, ({ one, many }) => ({
   assignedUser: one(user, "assignedUserId"),
   author: one(author, "authorId"),
+  concerns: many(concern, "threadId"),
   labels: many(threadLabel, "threadId"),
   messages: many(message, "threadId"),
   organization: one(organization, "organizationId"),
   updates: many(update, "threadId"),
+}));
+
+const loopRelations = createRelations(loop, ({ one, many }) => ({
+  concerns: many(concern, "loopId"),
+  organization: one(organization, "organizationId"),
+}));
+
+const concernRelations = createRelations(concern, ({ one }) => ({
+  loop: one(loop, "loopId"),
+  organization: one(organization, "organizationId"),
+  thread: one(thread, "threadId"),
 }));
 
 const messageRelations = createRelations(message, ({ one }) => ({
@@ -544,6 +600,9 @@ export const schema = createSchema({
   earlyAccessRequest,
   label,
   threadLabel,
+  loop,
+  concern,
+  threadRun,
   autonomousAction,
   agentRun,
   agentRunAttempt,
@@ -559,6 +618,8 @@ export const schema = createSchema({
   organizationUserRelations,
   organizationRelations,
   threadRelations,
+  loopRelations,
+  concernRelations,
   messageRelations,
   authorRelations,
   inviteRelations,

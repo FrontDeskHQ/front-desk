@@ -5,9 +5,9 @@ import {
   threadImportQueueName,
 } from "@connectors/framework";
 import type { ThreadImportJobData } from "@connectors/framework";
+import { createQueueRedisConnection } from "@workspace/queue/connection";
 import {
   configureThreadReadQueue,
-  createQueueRedisConnection,
   enqueueThreadRead as enqueueDurableThreadRead,
 } from "@workspace/queue/thread-read";
 import type {
@@ -15,6 +15,14 @@ import type {
   ThreadReadEnqueueResult,
   ThreadReadJobPriority,
 } from "@workspace/queue/thread-read";
+import {
+  addThreadRunJob,
+  createThreadRunQueue,
+} from "@workspace/queue/thread-run";
+import type {
+  ThreadRunPriority,
+  ThreadRunQueue,
+} from "@workspace/queue/thread-run";
 import type {
   IssueIndexJobData,
   EntityFinishedCandidate,
@@ -96,6 +104,30 @@ export const enqueueThreadRead = async (
     },
     { delayMs: opts.delayMs, priority: opts.priority }
   );
+};
+
+// Thread run queue (thread pipeline, apps/loop-engine)
+
+let threadRunQueue: ThreadRunQueue | null = null;
+
+/**
+ * Ask the loop engine to read a thread. Safe to call for every message: calls
+ * close together become one run, and a call made while the thread is being read
+ * queues the next run.
+ */
+export const enqueueThreadRun = async (
+  threadId: string,
+  priority: ThreadRunPriority = "live"
+): Promise<void> => {
+  if (!threadRunQueue) {
+    connection ??= createApiRedisConnection();
+    if (!connection) {
+      console.warn(`Redis unavailable; no run queued for thread ${threadId}`);
+      return;
+    }
+    threadRunQueue = createThreadRunQueue(connection);
+  }
+  await addThreadRunJob(threadRunQueue, threadId, priority);
 };
 
 // Crawl Documentation Queue

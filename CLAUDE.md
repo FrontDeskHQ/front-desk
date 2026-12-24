@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Install dependencies
 bun install
 
-# Start all services in development mode (web, api, worker, integrations)
+# Start all services in development mode (web, api, worker, loop-engine, integrations)
 bun dev
 
 # Start local infrastructure (Postgres, Redis, Qdrant)
@@ -40,6 +40,10 @@ bun run --filter web deploy       # Deploy to Cloudflare
 # Worker (apps/worker)
 bun run --filter worker dev       # Dev mode with hot reload
 bun run --filter worker start     # Run worker process
+
+# Loop engine (apps/loop-engine)
+bun run --filter loop-engine dev    # Dev mode with hot reload
+bun run --filter loop-engine start  # Run the engine
 
 # Connector apps (discord, slack, github) — live under connectors/
 bun run --filter discord dev
@@ -77,6 +81,7 @@ User/Integration → API (Live-State) → PostgreSQL
 - **api** (`apps/api`): Express server with Live-State real-time sync. Entry: `src/index.ts`
 - **web** (`apps/web`): TanStack Start frontend with file-based routing. Entry: `src/router.tsx`
 - **worker** (`apps/worker`): BullMQ job processor for thread ingestion pipeline. Entry: `src/worker.ts`
+- **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). For now the thread pipeline, one BullMQ job per thread read, recorded in `threadRun`. Entry: `src/index.ts`
 - **discord/slack/github** (`connectors/*`): Integration bots that sync external messages to FrontDesk threads
 
 ### Packages
@@ -145,6 +150,8 @@ Copy `apps/api/.env.local.example` to `apps/api/.env.local` and configure:
 - `QDRANT_URL` - Vector database (hybrid search + thread similarity)
 - `GOOGLE_GENERATIVE_AI_API_KEY` - Gemini API for embeddings
 - Auth provider credentials (Google OAuth, etc.)
+
+The loop engine has its own file: copy `apps/loop-engine/.env.local.example` to `apps/loop-engine/.env.local` and set `DISCORD_BOT_KEY` to the same value as in the API.
 
 ## Agent skills
 

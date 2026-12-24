@@ -12,14 +12,15 @@ import type {
 } from "@workspace/schemas/signals";
 import { Queue } from "bullmq";
 import type { Job, JobState } from "bullmq";
-import Redis from "ioredis";
+import type Redis from "ioredis";
 import { z } from "zod";
+
+import { createQueueRedisConnection } from "./connection";
 
 export const THREAD_PIPELINE_QUEUE = "thread-pipeline";
 export const THREAD_READ_JOB_NAME = "thread-read";
 
 const LOCK_TTL_MS = 30_000;
-const QUEUE_COMMAND_TIMEOUT_MS = 15_000;
 const LOCK_RETRY_MS = 25;
 const PENDING_PREFIX = "frontdesk:thread-read-pending:";
 const CLAIMED_PREFIX = "frontdesk:thread-read-claimed:";
@@ -698,71 +699,6 @@ let queue: Queue<ThreadReadJobData> | null = null;
 let manager: ThreadReadQueueManager | null = null;
 let ownsQueue = false;
 let ownsRedisConnection = false;
-
-const optionalIntegerString = (minimum: number, maximum?: number) =>
-  z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .pipe(
-      maximum === undefined
-        ? z.number().int().min(minimum)
-        : z.number().int().min(minimum).max(maximum)
-    )
-    .optional();
-
-const redisEnvironmentSchema = z.object({
-  NODE_ENV: z.string().optional(),
-  REDIS_DB: optionalIntegerString(0),
-  REDIS_HOST: z.string().min(1).optional(),
-  REDIS_PASSWORD: z.string().optional(),
-  REDIS_PORT: optionalIntegerString(1, 65_535),
-  REDIS_URL: z.string().min(1).optional(),
-});
-
-export const createQueueRedisConnection = (
-  settings: { allowLocalhostFallback?: boolean } = {}
-): Redis | null => {
-  const environment = redisEnvironmentSchema.parse(process.env);
-  const redisOptions = {
-    commandTimeout: QUEUE_COMMAND_TIMEOUT_MS,
-    maxRetriesPerRequest: null,
-  } as const;
-  if (environment.REDIS_URL) {
-    return new Redis(environment.REDIS_URL, redisOptions);
-  }
-  const redisHost =
-    environment.REDIS_HOST ??
-    (settings.allowLocalhostFallback !== false &&
-    environment.NODE_ENV !== "production"
-      ? "localhost"
-      : undefined);
-  if (!redisHost) {
-    return null;
-  }
-  const options: {
-    db?: number;
-    host: string;
-    commandTimeout: number;
-    maxRetriesPerRequest: null;
-    password?: string;
-    port?: number;
-  } = {
-    commandTimeout: QUEUE_COMMAND_TIMEOUT_MS,
-    host: redisHost,
-    maxRetriesPerRequest: null,
-  };
-  if (environment.REDIS_PORT !== undefined) {
-    options.port = environment.REDIS_PORT;
-  }
-  if (environment.REDIS_PASSWORD) {
-    options.password = environment.REDIS_PASSWORD;
-  }
-  if (environment.REDIS_DB !== undefined) {
-    options.db = environment.REDIS_DB;
-  }
-  return new Redis(options);
-};
 
 export const configureThreadReadQueue = (options: {
   connection: Redis;

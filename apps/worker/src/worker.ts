@@ -1,7 +1,7 @@
+import { createQueueRedisConnection } from "@workspace/queue/connection";
 import {
   closeThreadReadQueue,
   configureThreadReadQueue,
-  createQueueRedisConnection,
   drainPendingThreadRead,
   recoverPendingThreadReads,
 } from "@workspace/queue/thread-read";

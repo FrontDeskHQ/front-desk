@@ -6,12 +6,23 @@ import {
 
 import { areWorkerJobsEnabled } from "../lib/feature-flag";
 import { isOrganizationMember } from "../lib/organization-membership";
-import { enqueueThreadRead } from "../lib/queue";
+import { enqueueThreadRead, enqueueThreadRun } from "../lib/queue";
 import { schema } from "./schema";
 
 export const liveStateHooks = defineHooks<typeof schema>({
   message: {
     afterInsert: ({ db, value }) => {
+      // Every message causes a thread run, whoever wrote it. An import stores a
+      // whole thread and queues its one run itself.
+      if (!value.isBackfill) {
+        enqueueThreadRun(value.threadId).catch((error) => {
+          console.error(
+            `Failed to queue a run for message ${value.id} on thread ${value.threadId}`,
+            error
+          );
+        });
+      }
+
       (async () => {
         try {
           // A message FrontDesk itself composed enqueues nothing at all: it
