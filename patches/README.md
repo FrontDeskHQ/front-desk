@@ -8,4 +8,4 @@ Without it, the key of a nested step has no trace of the query it belongs to. Tw
 
 The hash is gone for the same reason: with enough users connected, two queries of different workspaces can hash to the same key and share a node.
 
-Remove this patch once a live-state release does both.
+Remove this patch once a live-state release fixes [live-state#226](https://github.com/pedroscosta/live-state/issues/226).
