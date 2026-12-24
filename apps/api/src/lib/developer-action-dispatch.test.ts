@@ -219,7 +219,7 @@ describe("developer-action transport", () => {
 
     const result = await dispatchDeveloperAction(db, {
       ...actionInput({ action: "repository_backfill" }),
-      payload: { repositories: ["owner/repo"] },
+      payload: { repositories: ["owner/repo", "owner/repo"] },
     });
 
     expect(result).toStrictEqual({

@@ -60,7 +60,7 @@ function TopActions({ children }: { children: ReactNode }) {
 
 function Dismiss({ label }: { label: string }) {
   return (
-    <ActionButton size="sm" variant="ghost" tooltip={label}>
+    <ActionButton aria-label={label} size="sm" variant="ghost" tooltip={label}>
       <X className="size-3.5" />
     </ActionButton>
   );

@@ -1,6 +1,6 @@
 # 0018 — Persist forensic run records for Agent behavior
 
-**Status:** Superseded by [ADR 0027](./0027-two-pipelines-one-action-funnel.md)  **Date:** 2026-08-18  **References:** [ADR 0005](./0005-hints-as-evidence-agentic-synthesis.md), [ADR 0006](./0006-trigger-context-channel.md), [ADR 0017](./0017-inbound-only-trigger-causality.md)
+**Status:** Partly superseded by [ADR 0027](./0027-two-pipelines-one-action-funnel.md): every run is still recorded, but per pipeline (thread runs per thread, loop runs per loop), not in one ledger of runs, attempts and events  **Date:** 2026-08-18  **References:** [ADR 0005](./0005-hints-as-evidence-agentic-synthesis.md), [ADR 0006](./0006-trigger-context-channel.md), [ADR 0017](./0017-inbound-only-trigger-causality.md)
 
 ## Context
 
