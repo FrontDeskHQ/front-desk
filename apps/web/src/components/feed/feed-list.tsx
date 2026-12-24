@@ -14,8 +14,8 @@ import { ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 
-import { CaughtUpEmpty } from "~/components/signals/empty-states";
-import { Greeting } from "~/components/signals/greeting";
+import { CaughtUpEmpty } from "~/components/feed/empty-state";
+import { Greeting } from "~/components/feed/greeting";
 
 import { PRIORITY_RANK } from "./card-content";
 import { FeedCard } from "./feed-card";

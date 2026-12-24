@@ -41,7 +41,6 @@ export function ThreadDetailVisual() {
             headerMessage={CUSTOMER_MESSAGE}
             replies={[]}
             repliesHeadingVisible={false}
-            toolbarMode="support-intelligence"
             readSummary={READ_SUMMARY}
             readRecommendation={READ_RECOMMENDATION}
             readDraft={READ_DRAFT}

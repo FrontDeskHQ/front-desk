@@ -1,27 +1,3 @@
-export interface DeveloperPullRequestCandidate {
-  draft: boolean | null | undefined;
-  id: string;
-  number: number;
-  repoFullName: string;
-  state: string;
-}
-
-export const isEligibleDeveloperPullRequest = ({
-  draft,
-  state,
-}: Pick<DeveloperPullRequestCandidate, "draft" | "state">): boolean =>
-  state === "open" && draft !== true;
-
-export const getEligibleDeveloperPullRequests = <
-  Candidate extends DeveloperPullRequestCandidate,
->(
-  pullRequests: readonly Candidate[]
-): Candidate[] =>
-  [...pullRequests].filter(isEligibleDeveloperPullRequest).toSorted((a, b) => {
-    const repositoryOrder = a.repoFullName.localeCompare(b.repoFullName);
-    return repositoryOrder || a.number - b.number;
-  });
-
 export const toggleRepositorySelection = (
   selectedRepositories: readonly string[],
   repository: string

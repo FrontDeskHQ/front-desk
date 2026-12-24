@@ -15,7 +15,7 @@ export const THREAD: MockThreadState = {
   ],
   priority: 2,
   shortId: 1831,
-  status: 1,
+  status: "open",
   title: "Refund for double charge on March invoice",
 };
 

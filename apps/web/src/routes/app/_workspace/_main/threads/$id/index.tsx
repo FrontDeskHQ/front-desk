@@ -58,6 +58,7 @@ import { seo } from "~/utils/seo";
 import {
   buildThreadParam,
   DAYS_UNTIL_DELETION,
+  includeThreadStatus,
   parseThreadParam,
 } from "~/utils/thread";
 
@@ -114,6 +115,7 @@ function RouteComponent() {
       messages: { include: { author: { include: { user: true } } } },
       organization: true,
       updates: { include: { user: true } },
+      ...includeThreadStatus,
     })
   )?.[0];
 
@@ -147,16 +149,6 @@ function RouteComponent() {
     query.organizationUser
       .where({ organizationId: thread?.organizationId })
       .include({ user: true })
-  );
-
-  const threadLabels = useLiveQuery(
-    query.threadLabel
-      .where({
-        enabled: true,
-        label: { enabled: true },
-        threadId: id,
-      })
-      .include({ label: true })
   );
 
   const allItems = thread
@@ -374,8 +366,6 @@ function RouteComponent() {
                     key={id}
                     threadId={id}
                     organizationId={thread?.organizationId}
-                    threadLabels={threadLabels}
-                    currentStatus={thread?.status ?? 0}
                     user={{ ...user, image: user.image }}
                     captureThreadEvent={captureThreadEvent}
                   />

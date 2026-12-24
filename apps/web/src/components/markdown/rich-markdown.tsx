@@ -18,7 +18,7 @@ import { z } from "zod";
 
 import { IssueChip, PrChip, ThreadChipWithSummary } from "~/components/chips";
 import { query } from "~/lib/live-state";
-import { buildThreadParam } from "~/utils/thread";
+import { buildThreadParam, includeThreadStatus } from "~/utils/thread";
 
 export const THREAD_LINK_PROXY_PREFIX = "https://frontdesk-thread.local/";
 
@@ -227,8 +227,7 @@ function useInlineChipSpacing() {
 }
 
 /** Sizes the chip to the surrounding line box (parent `1lh`), not the chip's own text-xs lh. */
-const inlineChipSlotClassName =
-  "inline-flex h-[1lh] items-center align-middle";
+const inlineChipSlotClassName = "inline-flex h-[1lh] items-center align-middle";
 
 export function PrChipInline(props: GithubEntityChipInlineProps) {
   const { ref, hasLeadingSpace, hasTrailingSpace } = useInlineChipSpacing();
@@ -273,6 +272,7 @@ export function ThreadMention({ where }: { where: Record<string, unknown> }) {
       author: {
         include: { user: true },
       },
+      ...includeThreadStatus,
     })
   );
 

@@ -1,3 +1,5 @@
+import type { Status } from "@workspace/ui/components/indicator";
+
 export interface MockAuthor {
   name: string;
 }
@@ -17,7 +19,7 @@ export interface MockLabel {
 export interface MockThreadState {
   title: string;
   shortId: number;
-  status: number;
+  status: Status;
   priority: number;
   assignedUserName: string | null;
   labels: MockLabel[];

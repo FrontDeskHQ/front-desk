@@ -1,3 +1,5 @@
+import { isThreadOpen } from "@workspace/schemas/loops";
+import type { Status } from "@workspace/ui/components/indicator";
 import { addDays, differenceInDays } from "date-fns";
 
 export const DAYS_UNTIL_DELETION = 30;
@@ -60,3 +62,13 @@ export function buildThreadParam(thread: {
   const slug = slugifyThreadName(thread.name);
   return slug ? `${thread.shortId}-${slug}` : String(thread.shortId);
 }
+
+/** What a thread query has to include for {@link getThreadStatus}. */
+export const includeThreadStatus = {
+  concerns: { include: { loop: { include: { concerns: true } } } },
+} as const;
+
+/** Never stored: it follows from the thread's loops, so nobody sets it. */
+export const getThreadStatus = (
+  thread: Parameters<typeof isThreadOpen>[0]
+): Status => (isThreadOpen(thread) ? "open" : "closed");

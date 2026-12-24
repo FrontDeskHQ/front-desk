@@ -46,7 +46,7 @@ const issueCreationTypes = new Set(typesSupportingIssueCreation());
 
 /**
  * The sub-resources an issue can be filed into, as options ready to hand to
- * `setDefaultIssueTarget` or `acceptRead`. `target` is opaque to core — only the
+ * `setDefaultIssueTarget`. `target` is opaque to core — only the
  * connector interprets it — so it is built here, at the provider-aware config
  * boundary, and forwarded untouched from there on.
  *

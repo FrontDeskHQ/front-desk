@@ -33,15 +33,17 @@ import {
   getPullRequestState,
   useMirrorEntityByRef,
 } from "~/components/threads/external-entities";
+import type {
+  MirrorEntity,
+  PullRequestState,
+} from "~/components/threads/external-entities";
 import {
   getIssueState,
   getIssueStateLabel,
   IssueStateIndicator,
 } from "~/components/threads/issue-state";
-import type {
-  MirrorEntity,
-  PullRequestState,
-} from "~/components/threads/external-entities";
+import { getThreadStatus } from "~/utils/thread";
+import type { includeThreadStatus } from "~/utils/thread";
 
 const threadChipVariants = cva(
   "flex items-center w-fit gap-1.5 cursor-default text-xs border h-6 rounded-sm px-2 has-[>svg:first-child]:pl-1.5 has-[>svg:last-child]:pr-1.5 bg-foreground-tertiary/15 hover:bg-foreground-tertiary/25 transition-colors",
@@ -68,6 +70,7 @@ type ThreadSummaryThread = InferLiveObject<
   {
     author: { include: { user: true } };
     assignedUser: { include: { user: true } };
+    concerns: typeof includeThreadStatus.concerns;
   }
 >;
 
@@ -135,9 +138,9 @@ export function ThreadSummaryCard({ thread }: { thread: ThreadSummaryThread }) {
         <div className="flex flex-col gap-1">
           <div className="text-xs text-muted-foreground">Status</div>
           <div className="flex items-center gap-2">
-            <StatusIndicator status={thread.status ?? 0} />
+            <StatusIndicator status={getThreadStatus(thread)} />
             <span className="text-sm">
-              <StatusText status={thread.status ?? 0} />
+              <StatusText status={getThreadStatus(thread)} />
             </span>
           </div>
         </div>

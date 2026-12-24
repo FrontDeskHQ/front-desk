@@ -1,9 +1,7 @@
-/* mirror: thread-toolbar SI panel — apps/web/src/components/threads/thread-toolbar/support-intelligence-panel.tsx
- * fork: apps/web/src/components/signals/action-row/thread-read/thread-surface.tsx @ 847d3036
- *   why: live-state thread + accept/dismiss mutations
- * reuse: ActionRow, ActionButton, RichMarkdown, ThreadRead.SurfaceHeader,
- *   ReplyDraftChrome
- * state: thread-surface thread read proposing a reply, draft open
+/* The Agent's suggestion panel shown on the marketing thread. Its app
+ * counterpart was removed with the thread read (FRO-237).
+ * reuse: ActionButton, RichMarkdown, MockActionRow
+ * state: a suggestion proposing a reply, draft open
  * marketing: inert — no handlers; Brain/Dismiss/Send are decorative
  */
 
@@ -12,8 +10,8 @@ import { TooltipProvider } from "@workspace/ui/components/tooltip";
 import { Brain } from "lucide-react";
 
 import { RichMarkdown } from "~/components/markdown/rich-markdown";
-import { ActionRow, ThreadRead } from "~/components/signals/action-row";
-import { ReplyDraftChrome } from "~/components/signals/action-row/signal-reply-draft-editor";
+
+import { MockActionRow } from "../signals-mock";
 
 export interface MockThreadReadPanelProps {
   summary: string;
@@ -28,49 +26,43 @@ export function MockThreadReadPanel({
 }: MockThreadReadPanelProps) {
   return (
     <TooltipProvider>
-      <ActionRow.Root tier="yellow">
-        <ActionRow.Header>
-          <ThreadRead.SurfaceHeader
-            trailing={
-              <>
-                <ActionButton
-                  size="sm"
-                  variant="ghost"
-                  tabIndex={-1}
-                  aria-hidden
-                >
-                  <Brain className="size-3.5" />
-                </ActionButton>
-                <ActionRow.Dismiss onClick={() => undefined} label="Close" />
-              </>
-            }
-          >
-            <RichMarkdown
-              content={summary}
-              preset="inline"
-              className={
-                recommendation
-                  ? "text-foreground-secondary"
-                  : "text-foreground-primary"
-              }
-            />
-            {recommendation ? (
+      <MockActionRow.Root>
+        <MockActionRow.Header>
+          <div className="flex items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
               <RichMarkdown
-                content={recommendation}
+                content={summary}
                 preset="inline"
-                className="text-foreground-primary"
+                className={
+                  recommendation
+                    ? "text-foreground-secondary"
+                    : "text-foreground-primary"
+                }
               />
-            ) : null}
-          </ThreadRead.SurfaceHeader>
-        </ActionRow.Header>
-        <ReplyDraftChrome>
+              {recommendation ? (
+                <RichMarkdown
+                  content={recommendation}
+                  preset="inline"
+                  className="text-foreground-primary"
+                />
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <ActionButton size="sm" variant="ghost" tabIndex={-1} aria-hidden>
+                <Brain className="size-3.5" />
+              </ActionButton>
+              <MockActionRow.Dismiss label="Close" />
+            </div>
+          </div>
+        </MockActionRow.Header>
+        <MockActionRow.ReplyDraft>
           <div className="max-h-52 min-h-0 overflow-y-auto text-sm pb-2">
             <RichMarkdown content={draft} />
           </div>
-        </ReplyDraftChrome>
-        <ActionRow.Actions>
+        </MockActionRow.ReplyDraft>
+        <MockActionRow.Actions>
           <div className="mr-auto">
-            <ActionRow.Meta>just now</ActionRow.Meta>
+            <MockActionRow.Meta>just now</MockActionRow.Meta>
           </div>
           <ActionButton size="sm" variant="ghost" tabIndex={-1}>
             Dismiss
@@ -81,8 +73,8 @@ export function MockThreadReadPanel({
           <ActionButton size="sm" variant="primary" tabIndex={-1}>
             Send
           </ActionButton>
-        </ActionRow.Actions>
-      </ActionRow.Root>
+        </MockActionRow.Actions>
+      </MockActionRow.Root>
     </TooltipProvider>
   );
 }

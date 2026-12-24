@@ -1,3 +1,5 @@
+import type { Status } from "@workspace/ui/components/indicator";
+
 export interface DemoLabel {
   name: string;
   color: string;
@@ -15,7 +17,7 @@ export interface DemoThread {
   authorName: string;
   assignedUserName?: string;
   priority: number;
-  status: number;
+  status: Status;
   labels: DemoLabel[];
   lastMessage: DemoMessage;
   createdAt: Date;

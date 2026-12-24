@@ -24,7 +24,6 @@ export const HERO_SIGNALS: MockSignalCardData[] = [
     summary:
       "Customer updated the webhook signing secret per the guide but deliveries still have not resumed and orders are not syncing.",
     title: THREAD.title,
-    urgencyScore: 92,
   },
 ];
 
@@ -35,6 +34,6 @@ export function threadStateForPhase(phase: number): MockThreadState {
     assignedUserName: phase >= 6 ? VIEWER.name : null,
     labels: phase >= 5 ? [...THREAD.labels, CHURN_LABEL] : [...THREAD.labels],
     priority: phase >= 5 ? 3 : 2,
-    status: phase >= 6 ? 1 : 0,
+    status: "open",
   };
 }

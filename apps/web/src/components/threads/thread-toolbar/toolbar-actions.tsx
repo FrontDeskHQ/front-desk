@@ -1,103 +1,46 @@
 import { ActionButton } from "@workspace/ui/components/button";
-import { ButtonGroup } from "@workspace/ui/components/button-group";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import {
-  ArrowRightIcon,
-  SparklesIcon,
-  CheckIcon,
-  ReplyIcon,
-} from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { ArrowRightIcon, ReplyIcon } from "lucide-react";
 
 interface ToolbarActionsProps {
-  mode: "reply" | "support-intelligence" | null;
-  isResolved: boolean;
+  isReplying: boolean;
   onToggleReply: () => void;
-  onToggleSupportIntelligence: () => void;
-  onResolve: () => void;
   onNext: () => void;
 }
 
 export const ToolbarActions = ({
-  mode,
-  isResolved,
+  isReplying,
   onToggleReply,
-  onToggleSupportIntelligence,
-  onResolve,
   onNext,
 }: ToolbarActionsProps) => (
   <TooltipProvider>
     <div data-slot="toolbar-actions" className="flex gap-2.5 mx-auto">
-      <ButtonGroup>
-        <ActionButton
-          variant="outline"
-          className={cn(
-            "bg-background-tertiary dark:bg-background-tertiary",
-            mode === "reply" && "dark:bg-input/45"
-          )}
-          onClick={onToggleReply}
-          size="lg"
-          tooltip="Start a new reply"
-          keybind="r"
-        >
-          <ReplyIcon />
-          Reply
-        </ActionButton>
-        <ActionButton
-          variant="outline"
-          className={cn(
-            "bg-background-tertiary dark:bg-background-tertiary",
-            mode === "support-intelligence" && "dark:bg-input/45"
-          )}
-          onClick={onToggleSupportIntelligence}
-          size="lg"
-          tooltip="Support Intelligence"
-          keybind="b"
-        >
-          <SparklesIcon />
-          Support Intelligence
-        </ActionButton>
-      </ButtonGroup>
-      <div className="flex">
-        <AnimatePresence initial={false}>
-          {!isResolved && (
-            <motion.div
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: "auto", opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
-              transition={{ duration: 0.15, ease: "easeInOut" }}
-              className="overflow-hidden"
-            >
-              <ActionButton
-                variant="outline"
-                className="bg-background-tertiary dark:bg-background-tertiary rounded-r-none! border-r-0"
-                size="lg"
-                tooltip="Mark the thread as done"
-                keybind="cmd+option+r"
-                onClick={onResolve}
-              >
-                <CheckIcon />
-                Done
-              </ActionButton>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <ActionButton
-          variant="outline"
-          className={cn(
-            "bg-background-tertiary dark:bg-background-tertiary transition-[border-radius] duration-150",
-            !isResolved && "rounded-l-none!"
-          )}
-          size="lg"
-          tooltip="Navigate to the next thread"
-          keybind="j"
-          onClick={onNext}
-        >
-          <ArrowRightIcon />
-          Next
-        </ActionButton>
-      </div>
+      <ActionButton
+        variant="outline"
+        className={cn(
+          "bg-background-tertiary dark:bg-background-tertiary",
+          isReplying && "dark:bg-input/45"
+        )}
+        onClick={onToggleReply}
+        size="lg"
+        tooltip="Start a new reply"
+        keybind="r"
+      >
+        <ReplyIcon />
+        Reply
+      </ActionButton>
+      <ActionButton
+        variant="outline"
+        className="bg-background-tertiary dark:bg-background-tertiary"
+        size="lg"
+        tooltip="Navigate to the next thread"
+        keybind="j"
+        onClick={onNext}
+      >
+        <ArrowRightIcon />
+        Next
+      </ActionButton>
     </div>
   </TooltipProvider>
 );

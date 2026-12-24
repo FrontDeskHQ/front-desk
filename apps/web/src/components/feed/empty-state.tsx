@@ -1,4 +1,4 @@
-function SignalsIllustration({ className }: { className?: string }) {
+function CaughtUpIllustration({ className }: { className?: string }) {
   return (
     <svg
       width="160"
@@ -32,40 +32,18 @@ function SignalsIllustration({ className }: { className?: string }) {
   );
 }
 
-function EmptyState({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
-      <SignalsIllustration className="text-border" />
-      <div className="max-w-lg space-y-3">
-        <div className="text-foreground-primary text-2xl font-medium">
-          {title}
-        </div>
-        <div className="text-foreground-secondary text-base">{description}</div>
-      </div>
-    </div>
-  );
-}
-
-export function NewOrgEmpty() {
-  return (
-    <EmptyState
-      title="Getting to know your threads"
-      description="FrontDesk is reading through your threads. Your first signals will show up here shortly."
-    />
-  );
-}
-
 export function CaughtUpEmpty() {
   return (
-    <EmptyState
-      title="You're all caught up"
-      description="Nothing needs you right now. FrontDesk has the rest."
-    />
+    <div className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
+      <CaughtUpIllustration className="text-border" />
+      <div className="max-w-lg space-y-3">
+        <div className="text-foreground-primary text-2xl font-medium">
+          You're all caught up
+        </div>
+        <div className="text-foreground-secondary text-base">
+          Nothing needs you right now. FrontDesk has the rest.
+        </div>
+      </div>
+    </div>
   );
 }

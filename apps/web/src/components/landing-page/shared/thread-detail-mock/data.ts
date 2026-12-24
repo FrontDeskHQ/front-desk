@@ -37,7 +37,7 @@ export const THREAD: MockThreadState = {
   labels: [{ color: "var(--label-color-blue)", name: "Webhooks" }],
   priority: 2,
   shortId: 1842,
-  status: 0,
+  status: "open",
   title: "Webhook stopped firing — orders not syncing",
 };
 

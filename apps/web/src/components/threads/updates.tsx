@@ -2,13 +2,17 @@ import type { InferLiveObject } from "@live-state/sync";
 import { useLiveQuery } from "@live-state/sync/client";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "@workspace/ui/components/avatar";
-import {
-  PriorityIndicator,
-  StatusIndicator,
-} from "@workspace/ui/components/indicator";
+import { PriorityIndicator } from "@workspace/ui/components/indicator";
 import { formatRelativeTime } from "@workspace/ui/lib/utils";
 import type { schema } from "api/schema";
-import { Bot, CircleUserIcon, CopySlash, Github, Tag } from "lucide-react";
+import {
+  Bot,
+  CircleDot,
+  CircleUserIcon,
+  CopySlash,
+  Github,
+  Tag,
+} from "lucide-react";
 import { z } from "zod";
 
 import { ThreadChipWithSummary } from "~/components/chips";
@@ -17,7 +21,7 @@ import {
   useMirrorEntityByKey,
 } from "~/components/threads/external-entities";
 import { query } from "~/lib/live-state";
-import { buildThreadParam } from "~/utils/thread";
+import { buildThreadParam, includeThreadStatus } from "~/utils/thread";
 
 const getMetadataString = (
   metadata: Record<string, unknown> | null,
@@ -158,7 +162,6 @@ const IssueCreatedUpdateText = ({
 const updateMetadataSchema = z
   .object({
     newPriority: z.number().optional(),
-    newStatus: z.number().optional(),
   })
   .catchall(z.unknown());
 
@@ -218,6 +221,7 @@ export function Update({
       .include({
         assignedUser: { include: { user: true } },
         author: { include: { user: true } },
+        ...includeThreadStatus,
       })
   );
 
@@ -264,6 +268,7 @@ export function Update({
       );
     }
 
+    // Threads stopped storing a status; this only renders existing rows.
     if (update.type === "status_changed") {
       return (
         <>
@@ -350,10 +355,9 @@ export function Update({
           <Bot className="size-3.5" />
         ) : (
           <>
-            {update.type === "status_changed" &&
-              metadata?.newStatus !== undefined && (
-                <StatusIndicator status={metadata?.newStatus} />
-              )}
+            {update.type === "status_changed" && (
+              <CircleDot className="size-3.5" />
+            )}
             {update.type === "priority_changed" &&
               metadata?.newPriority !== undefined && (
                 <PriorityIndicator priority={metadata?.newPriority} />
@@ -385,14 +389,6 @@ export function Update({
       <span>
         <span className="text-foreground">{actorName}</span> {getUpdateText()}
       </span>
-      {isFrontDesk && getMetadataString(metadata, "signalId") && (
-        <Link
-          to="/app/signal"
-          className="text-foreground underline-offset-2 hover:underline"
-        >
-          [view signal]
-        </Link>
-      )}
       <span>·</span>
       <span>{formatRelativeTime(update.createdAt)}</span>
     </div>

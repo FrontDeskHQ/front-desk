@@ -1,22 +1,11 @@
-/* mirror: thread-read signal card — apps/web/src/components/signals/action-row/thread-read/feed.tsx
- * fork: apps/web/src/components/signals/action-row/thread-read/feed.tsx @ 847d3036
- *   why: live-state, Link, handlers, mutate, reply draft editor
- * reuse: ActionRow, Avatar, TreeJoin, TreeSkip, treeRowClassName,
- *   treeContentClassName, TREE_ROW_GAP_PX, ActionButton, ThreadChip,
- *   MockRichMarkdown, ACTION_KIND_LABEL, ACTION_KIND_VERB, urgencyTierFromScore
+/* The signal card shown on the marketing pages. Its app counterpart was removed
+ * with the thread read (FRO-237), so there is nothing left to mirror.
+ * reuse: Avatar, TreeJoin, TreeSkip, treeRowClassName, treeContentClassName,
+ *   TREE_ROW_GAP_PX, ActionButton, MockRichMarkdown
  * state: static card from props — primary/alternative action kinds drive button row
- * marketing: none. Shared by the hero (one signal) and section 03 (three).
- * note: the row-geometry class strings used to be copied verbatim here; they
- *   are now exported from @workspace/ui/components/tree and reused, so that
- *   part of the fork can no longer drift.
+ * Shared by the hero (one signal) and section 03 (three).
  */
 
-import {
-  ACTION_KIND_LABEL,
-  ACTION_KIND_VERB,
-  urgencyTierFromScore,
-} from "@workspace/schemas/signals";
-import type { ActionKind } from "@workspace/schemas/signals";
 import { Avatar } from "@workspace/ui/components/avatar";
 import { ActionButton } from "@workspace/ui/components/button";
 import {
@@ -28,12 +17,35 @@ import {
 } from "@workspace/ui/components/tree";
 import { cn } from "@workspace/ui/lib/utils";
 
-import { ActionRow } from "~/components/signals/action-row/action-row";
-
+import { MockActionRow } from "./mock-action-row";
 import { MockRichMarkdown } from "./mock-rich-markdown";
-import type { MockSignalCardData, MockThreadReference } from "./types";
+import type {
+  MockActionKind,
+  MockSignalCardData,
+  MockThreadReference,
+} from "./types";
 
-function orderReplyFirst(kinds: ActionKind[]): ActionKind[] {
+const ACTION_KIND_LABEL: Record<MockActionKind, string> = {
+  apply_label: "Apply label",
+  create_issue: "File issue",
+  link_issue: "Link issue",
+  link_pr: "Link pull request",
+  mark_duplicate: "Mark duplicate",
+  reply: "Just reply",
+  set_status: "Set status",
+};
+
+const ACTION_KIND_VERB: Record<MockActionKind, string> = {
+  apply_label: "apply label",
+  create_issue: "file issue",
+  link_issue: "link issue",
+  link_pr: "link PR",
+  mark_duplicate: "mark duplicate",
+  reply: "reply",
+  set_status: "set status",
+};
+
+function orderReplyFirst(kinds: MockActionKind[]): MockActionKind[] {
   return [...kinds].sort((a, b) => {
     const aReply = a === "reply" ? 0 : 1;
     const bReply = b === "reply" ? 0 : 1;
@@ -44,13 +56,13 @@ function orderReplyFirst(kinds: ActionKind[]): ActionKind[] {
   });
 }
 
-function compoundButtonLabel(primaryKinds: ActionKind[]): string {
+function compoundButtonLabel(primaryKinds: MockActionKind[]): string {
   const ordered = orderReplyFirst(primaryKinds);
   if (ordered.length === 0) {
     return "Select an action";
   }
 
-  const verbAt = (kind: ActionKind, position: number): string => {
+  const verbAt = (kind: MockActionKind, position: number): string => {
     const verb = ACTION_KIND_VERB[kind];
     return position === 0 ? verb.charAt(0).toUpperCase() + verb.slice(1) : verb;
   };
@@ -80,8 +92,8 @@ export function MockSignalCard({
   const { alternativeKinds = [], primaryKinds } = signal;
 
   return (
-    <ActionRow.Root tier={urgencyTierFromScore(signal.urgencyScore)}>
-      <ActionRow.Header>
+    <MockActionRow.Root>
+      <MockActionRow.Header>
         <div className="flex flex-col">
           <div className="flex min-h-8 w-full items-center gap-2 pr-16 text-sm text-foreground-primary">
             <div className="inline-flex w-fit items-center gap-1.5 text-sm">
@@ -91,7 +103,7 @@ export function MockSignalCard({
                 #{signal.shortId}
               </span>
             </div>
-            <ActionRow.Meta>{signal.createdAtLabel}</ActionRow.Meta>
+            <MockActionRow.Meta>{signal.createdAtLabel}</MockActionRow.Meta>
           </div>
           <div className={cn(treeRowClassName, "items-start")}>
             {signal.recommendation ? (
@@ -129,11 +141,11 @@ export function MockSignalCard({
             </div>
           ) : null}
         </div>
-        <ActionRow.TopActions>
-          <ActionRow.Dismiss onClick={() => {}} label="Dismiss read" />
-        </ActionRow.TopActions>
-      </ActionRow.Header>
-      <ActionRow.Actions>
+        <MockActionRow.TopActions>
+          <MockActionRow.Dismiss label="Dismiss read" />
+        </MockActionRow.TopActions>
+      </MockActionRow.Header>
+      <MockActionRow.Actions>
         {alternativeKinds.map((kind) => (
           <ActionButton
             key={`${signal.id}:alternative:${kind}`}
@@ -149,7 +161,7 @@ export function MockSignalCard({
             {compoundButtonLabel(primaryKinds)}
           </ActionButton>
         ) : null}
-      </ActionRow.Actions>
-    </ActionRow.Root>
+      </MockActionRow.Actions>
+    </MockActionRow.Root>
   );
 }

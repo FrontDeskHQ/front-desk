@@ -16,7 +16,6 @@ export const THREAD_REFERENCES: Record<string, MockThreadReference> = {
     name: "API rate limit increase",
     priority: 2,
     shortId: 1187,
-    status: 1,
   },
 };
 
@@ -38,7 +37,6 @@ export const SIGNALS: MockSignalCardData[] = [
     summary:
       "Customer updated the webhook signing secret per the guide but deliveries still have not resumed and orders are not syncing.",
     title: "Webhook stopped firing — orders not syncing",
-    urgencyScore: 92,
   },
   {
     alternativeKinds: ["set_status"],
@@ -52,7 +50,6 @@ export const SIGNALS: MockSignalCardData[] = [
     summary:
       "Customer is requesting an increase in API rate limits due to their application constantly hitting the current limits.",
     title: "Need higher API rate limits for production",
-    urgencyScore: 72,
   },
   {
     alternativeKinds: ["reply"],
@@ -66,6 +63,5 @@ export const SIGNALS: MockSignalCardData[] = [
     summary:
       "Customer confirmed that SSO sign-in is working after following the setup guide.",
     title: "SSO setup not redirecting after login",
-    urgencyScore: 12,
   },
 ];

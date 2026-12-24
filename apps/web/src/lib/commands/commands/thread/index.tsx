@@ -10,7 +10,6 @@ import { useCommandContext } from "../..";
 import { createAssignmentCommands } from "./assignment";
 import { createLabelCommands } from "./labels";
 import { createPriorityCommands } from "./priority";
-import { createStatusCommands } from "./status";
 
 // Memoize icon outside component for stable reference
 const copyIcon = <Copy />;
@@ -58,12 +57,6 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
           threadId,
           user,
         });
-      const { commands: statusCommands, statusPage } = createStatusCommands({
-        organizationId,
-        thread,
-        threadId,
-        user,
-      });
       const { commands: priorityCommands, priorityPage } =
         createPriorityCommands({
           organizationId,
@@ -80,7 +73,6 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
       return {
         commands: [
           ...assignmentCommands,
-          ...statusCommands,
           ...priorityCommands,
           ...labelCommands,
           {
@@ -104,7 +96,6 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
           "assign-user": assignUserPage,
           labels: labelsPage,
           priority: priorityPage,
-          status: statusPage,
         },
       };
     },

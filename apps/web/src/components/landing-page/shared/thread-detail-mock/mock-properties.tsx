@@ -13,10 +13,11 @@ import {
   StatusIndicator,
   StatusText,
 } from "@workspace/ui/components/indicator";
+import type { Status } from "@workspace/ui/components/indicator";
 import { CircleUser } from "lucide-react";
 
 interface MockPropertiesProps {
-  status: number;
+  status: Status;
   priority: number;
   assignedUserName: string | null;
 }

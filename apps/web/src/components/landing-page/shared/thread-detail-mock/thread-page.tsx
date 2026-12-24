@@ -56,9 +56,7 @@ interface MockThreadDetailPageProps {
   layout?: "scripted" | "static";
   headerVisible?: boolean;
   repliesHeadingVisible?: boolean;
-  /** Toolbar mode — defaults to null (actions only), or SI when a read is given. */
-  toolbarMode?: "support-intelligence" | null;
-  /** Thread-read summary shown in SI mode. */
+  /** Shows the suggestion panel above the toolbar, along with `readDraft`. */
   readSummary?: string;
   readRecommendation?: string;
   /** Markdown draft for the in-card reply editor. */
@@ -98,7 +96,6 @@ export function MockThreadDetailPage({
   layout = "static",
   headerVisible = true,
   repliesHeadingVisible = true,
-  toolbarMode = null,
   readSummary,
   readRecommendation,
   readDraft,
@@ -174,11 +171,9 @@ export function MockThreadDetailPage({
               </div>
               <div className="sticky bottom-0 mx-auto w-full max-w-5xl px-8 pb-4">
                 <MockThreadToolbar
-                  mode={toolbarMode}
                   summary={readSummary}
                   recommendation={readRecommendation}
                   draft={readDraft}
-                  isResolved={thread.status === 2}
                 />
               </div>
             </div>

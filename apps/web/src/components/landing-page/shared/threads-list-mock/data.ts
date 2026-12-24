@@ -24,7 +24,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 4,
     shortId: 1847,
-    status: 1,
+    status: "open",
     title: "Billing portal redirects to a blank page",
   },
   {
@@ -43,7 +43,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 3,
     shortId: 1846,
-    status: 0,
+    status: "open",
     title: "Discord integration: threads not syncing",
   },
   {
@@ -61,7 +61,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 4,
     shortId: 1845,
-    status: 0,
+    status: "open",
     title: "Agent stopped mid-thread in #support",
   },
   {
@@ -76,7 +76,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1844,
-    status: 0,
+    status: "open",
     title: "How do I export all threads?",
   },
   {
@@ -95,7 +95,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 4,
     shortId: 1843,
-    status: 1,
+    status: "open",
     title: "SSO: users get 'organization not found'",
   },
   {
@@ -113,7 +113,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1842,
-    status: 0,
+    status: "open",
     title: "Link GitHub PR to this thread automatically?",
   },
   {
@@ -132,7 +132,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 3,
     shortId: 1841,
-    status: 1,
+    status: "open",
     title: "Outbound email hitting spam filters",
   },
   {
@@ -150,7 +150,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 3,
     shortId: 1840,
-    status: 0,
+    status: "open",
     title: "API rate limit during bulk sync",
   },
   {
@@ -168,7 +168,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 1,
     shortId: 1839,
-    status: 2,
+    status: "closed",
     title: "Feature request: assign threads automatically",
   },
   {
@@ -187,7 +187,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1838,
-    status: 1,
+    status: "open",
     title: "Can't see messages in private Slack channels",
   },
   {
@@ -205,7 +205,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 1,
     shortId: 1837,
-    status: 0,
+    status: "open",
     title: "Portal favicon not updating after upload",
   },
   {
@@ -224,7 +224,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 3,
     shortId: 1836,
-    status: 1,
+    status: "open",
     title: "Discord forum replies missing from inbox",
   },
   {
@@ -242,7 +242,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1835,
-    status: 0,
+    status: "open",
     title: "Prorated seats on annual plan?",
   },
   {
@@ -261,7 +261,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 4,
     shortId: 1834,
-    status: 1,
+    status: "open",
     title: "GitHub webhooks failing after secret rotation",
   },
   {
@@ -279,7 +279,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1833,
-    status: 0,
+    status: "open",
     title: "Auto-ack missing on forwarded support email",
   },
   {
@@ -297,7 +297,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1832,
-    status: 0,
+    status: "open",
     title: "False positive 'Churn risk' labels",
   },
   {
@@ -316,7 +316,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 3,
     shortId: 1831,
-    status: 1,
+    status: "open",
     title: "Slow inbox load with large thread volume",
   },
   {
@@ -335,7 +335,7 @@ export const demoThreads: DemoThread[] = [
     },
     priority: 2,
     shortId: 1830,
-    status: 2,
+    status: "closed",
     title: "Resolved: webhook signature validation",
   },
 ];

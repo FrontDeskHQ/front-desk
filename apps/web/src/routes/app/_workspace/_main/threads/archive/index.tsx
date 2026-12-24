@@ -69,7 +69,6 @@ function RouteComponent() {
     { label: "Created", value: "createdAt" },
     { label: "Last message", value: "updatedAt" }, //TODO fix when live-state supports deep sorting
     { label: "Priority", value: "priority" },
-    { label: "Status", value: "status" },
   ];
 
   const threadsQuery = query.thread.where({
