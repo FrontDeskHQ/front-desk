@@ -10,7 +10,8 @@
     "eval:concerns": "evalite src/thread-pipeline/eval/concerns.eval.ts",
     "eval:search": "evalite src/thread-pipeline/eval/search.eval.ts",
     "eval:placement": "evalite src/thread-pipeline/eval/placement.eval.ts",
-    "eval:pipeline": "evalite src/thread-pipeline/eval/pipeline.eval.ts"
+    "eval:pipeline": "evalite src/thread-pipeline/eval/pipeline.eval.ts",
+    "eval:snapshot": "evalite src/loop-pipeline/eval/snapshot.eval.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.42",

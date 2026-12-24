@@ -16,6 +16,7 @@ import type {
   ConcernChange,
   ConcernPlacement,
   LoopEvent,
+  LoopSnapshot,
 } from "@workspace/schemas/loops";
 import type { OrganizationSettings } from "@workspace/schemas/organization";
 import { parseLiveTimestamp } from "@workspace/utils/format";
@@ -332,6 +333,8 @@ const loopRun = object("loopRun", {
   loopId: reference("loop.id").index(),
   number: number(),
   organizationId: reference("organization.id").index(),
+  /** What the run believed about the loop. Null until it finishes. */
+  snapshot: json<LoopSnapshot>().nullable(),
   startedAt: timestamp().index(),
 });
 
