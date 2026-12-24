@@ -61,20 +61,9 @@ You'll also see a **Pull Requests** section in the thread sidebar.
 3. Search for the pull request you want to link
 4. Select it from the list
 
-When a linked pull request is merged on GitHub, the Agent follows up on the thread.
-
-## Agent follow-up on finished work
-
-The GitHub integration listens for events from your connected repositories. When either of these happens on a thread that is still open or in progress:
-
-- A **linked issue** is closed
-- A **linked pull request** is merged
-
-the Agent reads the outcome and compares it with the customer's request. When the work delivered what they asked for, it drafts or sends a closing reply and marks the thread as **Done**, depending on your autonomy settings. Declined or unclear outcomes always go to your team for review. A pull request closed without merging does not trigger a follow-up.
-
 ## Issue state stays with GitHub
 
-The sync runs one way. Resolving, closing or reopening a thread in FrontDesk never closes or reopens its linked GitHub issue. Engineering decides when an issue is done.
+The sync runs one way. What happens to a thread in FrontDesk never closes or reopens its linked GitHub issue. Engineering decides when an issue is done.
 
 ## Disabling the integration
 

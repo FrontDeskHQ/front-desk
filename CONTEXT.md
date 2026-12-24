@@ -279,10 +279,6 @@ An [organization](#organization)'s own secret for authenticating server-to-serve
 
 **Developer action**: A named operation exposed by developer tools to exercise or repair a supported workflow for a selected organization or [integration](#integration). Developer actions are explicit commands owned by the developer-tool surface, not [capabilities](#capability): they are not part of the connector's product-role vocabulary and are not discovered dynamically.
 
-**External entity replay**: A [developer action](#developer-action) against an existing mirrored [external issue](#external-issue) or [external pull request](#external-pull-request) that re-fetches current upstream state and re-runs an explicitly selected internal reaction. The first use is replaying PR matching for an existing pull request so the AI pipeline can be exercised without creating a new pull request. It is not a historical webhook replay and does not create or mutate the external entity. _Avoid_: "replay webhook" unless the original payload is actually stored.
-
-Replaying `entity_finished` does not require a new upstream transition: the selected entity must currently be finished, and replay fans out fresh runs to its linked live threads through the same reaction as a real transition.
-
 **Example dialogue**:
 
 > **Dev**: Can I run the GitHub backfill in production for Acme?

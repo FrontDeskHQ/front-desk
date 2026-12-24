@@ -54,9 +54,6 @@ bun run --filter github dev
 ### Testing
 
 ```bash
-# Run thread similarity evaluation (Worker)
-bun run --filter worker eval:similarity
-
 # Run the loop engine's evals: concerns, search, placement and the whole pipeline.
 # They call real models. Run them after changing a prompt, a model or the search.
 cd apps/loop-engine && bunx evalite run
@@ -73,18 +70,16 @@ User/Integration → API (Live-State) → PostgreSQL
                                     ↓
                               Redis (BullMQ)
                                     ↓
-                              Worker Pipeline
+                        Loop engine (thread pipeline)
                                     ↓
-                         Qdrant (vector embeddings)
-                                    ↓
-                         Suggestions → WebSocket → UI
+                  Concerns and loops → API → WebSocket → UI
 ```
 
 ### Apps
 
 - **api** (`apps/api`): Express server with Live-State real-time sync. Entry: `src/index.ts`
 - **web** (`apps/web`): TanStack Start frontend with file-based routing. Entry: `src/router.tsx`
-- **worker** (`apps/worker`): BullMQ job processor for thread ingestion pipeline. Entry: `src/worker.ts`
+- **worker** (`apps/worker`): BullMQ job processor that crawls documentation and indexes pull requests and issues in Qdrant. Entry: `src/worker.ts`
 - **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). For now the thread pipeline, one BullMQ job per thread read, recorded in `threadRun`. Entry: `src/index.ts`
 - **discord/slack/github** (`connectors/*`): Integration bots that sync external messages to FrontDesk threads
 
@@ -97,12 +92,13 @@ User/Integration → API (Live-State) → PostgreSQL
 
 ### Key Files
 
-- `apps/api/src/live-state/schema.ts` - Database schema (organization, thread, message, label, suggestion, etc.)
+- `apps/api/src/live-state/schema.ts` - Database schema (organization, thread, message, loop, concern, etc.)
 - `apps/api/src/live-state/router.ts` - API routes and mutations
 - `apps/api/src/lib/auth.ts` - Better-Auth configuration
 - `apps/api/src/lib/queue.ts` - BullMQ job enqueuing
 - `apps/web/src/lib/live-state.ts` - WebSocket client setup
-- `apps/worker/src/pipelines/ingest-thread.ts` - Thread processing pipeline (summarize → embed → find similar)
+- `apps/loop-engine/src/thread-pipeline/` - Works out a thread's concerns and places them in loops
+- `packages/schemas/src/loops.ts` - Loop and concern states, and the rules for when a loop or a thread is open
 
 ### Real-Time Sync (Live-State)
 
@@ -120,13 +116,9 @@ Live-State provides:
 - One-time token authentication (via Better-Auth plugin)
 - Reactive queries with local IndexedDB storage
 
-### Worker Pipeline
+### Thread status
 
-Thread ingestion runs in 3 stages:
-
-1. **Pre-processor**: LLM summarization → extracts title, keywords, entities
-2. **Processor**: Generate embeddings → store in Qdrant
-3. **Post-processor**: Similarity search → store related threads as suggestions
+A thread is **open** or **closed**, computed from its loops and never stored: it is open while any loop it has a concern in is unresolved or has an owed concern. Nothing sets it directly.
 
 ### Multi-Tenancy
 
@@ -151,11 +143,11 @@ Copy `apps/api/.env.local.example` to `apps/api/.env.local` and configure:
 
 - `DATABASE_URL` - PostgreSQL connection
 - `REDIS_URL` - Redis connection
-- `QDRANT_URL` - Vector database (hybrid search + thread similarity)
+- `QDRANT_URL` - Vector database (documentation, pull requests, issues, concerns)
 - `GOOGLE_GENERATIVE_AI_API_KEY` - Gemini API for embeddings
 - Auth provider credentials (Google OAuth, etc.)
 
-The loop engine has its own file: copy `apps/loop-engine/.env.local.example` to `apps/loop-engine/.env.local` and set `DISCORD_BOT_KEY` to the same value as in the API and `RESPAN_API_KEY` to the same value as in the worker.
+The loop engine has its own file: copy `apps/loop-engine/.env.local.example` to `apps/loop-engine/.env.local` and set `DISCORD_BOT_KEY` to the same value as in the API and `RESPAN_API_KEY` to the key for the LLM gateway.
 
 ## Agent skills
 

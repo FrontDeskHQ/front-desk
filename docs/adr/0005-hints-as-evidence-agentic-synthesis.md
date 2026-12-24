@@ -1,6 +1,6 @@
 # 0005 — Read hints are evidence; synthesis is a tool-using agent
 
-**Status:** Accepted **Date:** 2026-05-28 **Supersedes:** [ADR 0004](./0004-synthesis-candidate-persistence.md) **Amends:** [ADR 0002](./0002-two-track-candidate-pipeline.md)
+**Status:** Superseded by [ADR 0027](./0027-two-pipelines-one-action-funnel.md) **Date:** 2026-05-28 **Supersedes:** [ADR 0004](./0004-synthesis-candidate-persistence.md) **Amends:** [ADR 0002](./0002-two-track-candidate-pipeline.md)
 
 ## Context
 
