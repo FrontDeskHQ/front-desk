@@ -1,9 +1,19 @@
+import type { LoopEvent } from "@workspace/schemas/loops";
+
 import { toMessages } from "../../thread-pipeline/eval/conversation";
 import type { SnapshotInput } from "../build-snapshot";
 import type { SnapshotCase } from "./snapshot.dataset";
 
 const LABELS = ["Bug", "Feature request", "Question", "Billing"];
 const IDS_APART = 100;
+
+/** What the last message of a conversation did to its concern. */
+const triggerOf = (messages: string[]): LoopEvent["kind"] => {
+  if (messages.at(-1)?.startsWith("t:")) {
+    return "concern_current";
+  }
+  return messages.length > 1 ? "follow_up" : "concern_attached";
+};
 
 /** A case written out as what a run would gather. */
 export const toSnapshotInput = ({
@@ -16,9 +26,9 @@ export const toSnapshotInput = ({
     toMessages(messages, { customer, firstNumber: index * IDS_APART + 1 })
   );
   return {
-    events: threads.slice(-1).map(({ state }) => ({
+    events: threads.slice(-1).map(({ messages }) => ({
       concernId: `concern-${threads.length - 1}`,
-      kind: state === "current" ? "concern_current" : "concern_attached",
+      kind: triggerOf(messages),
       messageIds: (conversations.at(-1) ?? []).slice(-1).map(({ id }) => id),
     })),
     linkedWork: linked.map((work, index) => ({
@@ -30,11 +40,12 @@ export const toSnapshotInput = ({
       externalKey: `github:acme/app#${index + 1}`,
       isDraft: false,
       outcome: work.outcome ?? null,
+      replacedBy: work.replacedBy ?? null,
       state: work.state,
       threadIds: ["thread-0"],
       title: work.title,
       type: work.type ?? "issue",
-      url: `https://github.com/acme/app/issues/${index + 1}`,
+      url: `https://github.com/acme/app/${work.type === "pull_request" ? "pull" : "issues"}/${index + 1}`,
     })),
     loop: {
       concerns: threads.map(({ gist, state }, index) => ({

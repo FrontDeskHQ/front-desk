@@ -22,7 +22,9 @@ export interface SnapshotCase {
     title?: string[];
   };
   linked?: (Pick<LinkedWork, "state" | "title"> &
-    Partial<Pick<LinkedWork, "body" | "closedAt" | "outcome" | "type">>)[];
+    Partial<
+      Pick<LinkedWork, "body" | "closedAt" | "outcome" | "replacedBy" | "type">
+    >)[];
   name: string;
   relatedIssues?: { state: string; title: string }[];
   /** One concern each. `c:` is the customer, `t:` the team. */
@@ -137,6 +139,62 @@ export const snapshotCases: SnapshotCase[] = [
       },
     ],
     title: "Dashboard shows an error after login",
+  },
+
+  // Linked issue closed as a duplicate of another
+  {
+    expected: { owed: [0], resolution: "delivered" },
+    linked: [
+      {
+        outcome: "superseded",
+        replacedBy: {
+          outcome: "delivered",
+          state: "closed",
+          title: "Large CSV exports hit the 30s gateway timeout",
+        },
+        state: "closed",
+        title: "CSV export times out over 10k rows",
+      },
+    ],
+    name: "the linked issue is a duplicate of one that is done",
+    threads: [
+      {
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: Exporting our events report to CSV times out whenever it has more than 10k rows.",
+          "t: Thanks for reporting, engineering is looking into it. I'll let you know when it's fixed.",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT_BUG.title,
+  },
+  {
+    expected: { blocker: "engineering", owed: [], resolution: "unresolved" },
+    linked: [
+      {
+        outcome: "superseded",
+        replacedBy: {
+          outcome: "unknown",
+          state: "open",
+          title: "Large CSV exports hit the 30s gateway timeout",
+        },
+        state: "closed",
+        title: "CSV export times out over 10k rows",
+      },
+    ],
+    name: "the linked issue is a duplicate of one that is still open",
+    threads: [
+      {
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: Exporting our events report to CSV times out whenever it has more than 10k rows.",
+          "t: Thanks for reporting, engineering is looking into it. I'll let you know when it's fixed.",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT_BUG.title,
   },
 
   // Questions

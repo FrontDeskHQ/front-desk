@@ -4,17 +4,30 @@ import type { Loop } from "./build-snapshot";
 export type LinkedWork = Loop["linkedWork"][number] & {
   /** How finished work ended, when its provider could tell. */
   outcome: string | null;
+  /** The issue its provider says it is a duplicate of. */
+  replacedBy: { outcome: string; state: string; title: string } | null;
 };
 
 const outcomeOf = async (
   externalKey: string,
   organizationId: string
-): Promise<string | null> => {
+): Promise<Pick<LinkedWork, "outcome" | "replacedBy">> => {
   const read = await api.query.externalEntity.readOutcome({
     externalKey,
     organizationId,
   });
-  return read.status === "ok" ? read.result.outcome : null;
+  if (read.status !== "ok") {
+    return { outcome: null, replacedBy: null };
+  }
+  const { outcome, successor } = read.result;
+  return {
+    outcome,
+    replacedBy: successor && {
+      outcome: successor.outcome,
+      state: successor.state,
+      title: successor.title,
+    },
+  };
 };
 
 /**
@@ -25,9 +38,8 @@ export const readLinkedWork = (loop: Loop): Promise<LinkedWork[]> =>
   Promise.all(
     loop.linkedWork.map(async (work) => ({
       ...work,
-      outcome:
-        work.closedAt === null
-          ? null
-          : await outcomeOf(work.externalKey, loop.organizationId),
+      ...(work.closedAt === null
+        ? { outcome: null, replacedBy: null }
+        : await outcomeOf(work.externalKey, loop.organizationId)),
     }))
   );

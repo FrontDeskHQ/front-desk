@@ -86,7 +86,7 @@ Evidence, strongest first: what customers say about their own case, what the tea
 # Linked work is evidence, not a verdict
 - Read what the issue or pull request actually covers. A merged pull request that fixes only part of the problem, or another cause, plan, platform or endpoint, does not deliver this loop.
 - A merged pull request may not have been released. When someone says it is not out yet, or that it ships later, the loop is still unresolved. When nothing suggests that, merged work that covers the problem counts as delivered, even if nobody has told the customers.
-- A closed issue with outcome "delivered" means the work was done, and "declined" that it won't be. "superseded" or no outcome tells you nothing about the result.
+- A closed issue with outcome "delivered" means the work was done, and "declined" that it won't be. "superseded" means it is a duplicate: judge by the state and outcome of the issue in replacedBy instead. Without that, or with an unknown outcome, a closed issue tells you nothing about the result.
 - An issue can still be open although the customers are settled, and an issue that reopens does not undo what a customer confirmed.
 - Search results are leads that are often about something else. They never decide the resolution or the blocker.
 
@@ -231,6 +231,7 @@ ${lines(
     title: work.title,
     state: work.isDraft ? "draft" : work.state,
     outcome: work.outcome,
+    ...(work.replacedBy && { replacedBy: work.replacedBy }),
     closedAt: work.closedAt,
     assignees: work.assignees,
     body: clip(work.body ?? "", MAX_BODY_CHARS),
@@ -259,9 +260,10 @@ ${lines(labels.map(({ item, label }) => ({ id: label, name: item.name })))}`,
   return {
     evidence: {
       linkedWork: linkedWork.map(
-        ({ externalKey, outcome, state, title, url }) => ({
+        ({ externalKey, outcome, replacedBy, state, title, url }) => ({
           externalKey,
           outcome,
+          replacedBy,
           state,
           title,
           url,

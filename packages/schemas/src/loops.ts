@@ -121,6 +121,10 @@ export const loopSnapshotSchema = z.object({
       relatedEntitySchema.extend({
         /** How finished work ended, when its provider could tell. */
         outcome: z.string().nullable(),
+        /** The issue its provider says it is a duplicate of. */
+        replacedBy: z
+          .object({ outcome: z.string(), state: z.string(), title: z.string() })
+          .nullable(),
         state: z.string(),
       })
     ),
