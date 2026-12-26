@@ -39,6 +39,11 @@ const answerSchema = z.object({
           ),
         id: z.string().describe("The known concern's id, such as c1"),
         reason: z.string().describe("One sentence: why it is in this state"),
+        repliedIn: z
+          .array(z.string())
+          .describe(
+            "Ids of the new team messages about this concern, such as m4"
+          ),
         state: concernStateSchema,
         updatedGist: z
           .string()
@@ -89,6 +94,9 @@ A concern is one thing the customer needs settled: a question, a bug report, a r
 
 # Follow-ups
 List in followedUpIn the new customer messages that say something about a known concern: a detail, a correction, an answer, a complaint, "any update?", or that they no longer need it. A message that only thanks, greets or acknowledges is not a follow-up, and neither is a team message.
+
+# Replies
+List in repliedIn the new team messages that say something about a known concern: an answer, news, that it is fixed or released, a question, a refusal. List them also when the concern was current already and stays current, and list a message under every concern it is about. A message that only greets, thanks or says goodbye is not a reply, and neither is one about something else.
 
 # Gist
 - What the customer needs and the facts that identify it: the feature, what happens, exact error text, versions, limits, the conditions that trigger it. One to three plain sentences.
@@ -170,19 +178,27 @@ export const readConcerns = async (
     if (!verdict || concern.state === "withdrawn") {
       return [];
     }
+    const newMessagesFrom = (
+      side: "customer" | "team",
+      labels: string[]
+    ): string[] =>
+      thread.messages
+        .filter(
+          ({ from, id }, position) =>
+            from === side &&
+            newIds.has(id) &&
+            labels.some((label) => labelIndex(label, "m") === position)
+        )
+        .map(({ id }) => id);
     const gist = verdict.updatedGist?.trim() || concern.gist;
-    const followUpMessageIds = thread.messages
-      .filter(
-        ({ from, id }, position) =>
-          from === "customer" &&
-          newIds.has(id) &&
-          verdict.followedUpIn.some(
-            (label) => labelIndex(label, "m") === position
-          )
-      )
-      .map(({ id }) => id);
+    const followUpMessageIds = newMessagesFrom(
+      "customer",
+      verdict.followedUpIn
+    );
+    const replyMessageIds = newMessagesFrom("team", verdict.repliedIn);
     if (
       followUpMessageIds.length === 0 &&
+      replyMessageIds.length === 0 &&
       gist === concern.gist &&
       verdict.state === concern.state &&
       verdict.accountSpecific === concern.accountSpecific
@@ -196,6 +212,7 @@ export const readConcerns = async (
         followUpMessageIds,
         gist,
         reason: verdict.reason,
+        replyMessageIds,
         state: verdict.state,
       },
     ];

@@ -18,6 +18,8 @@ export interface ConcernCase {
     /** Known concerns that turn out to be about this one account, by position. */
     knownAccountSpecific?: number[];
     new: ExpectedConcern[];
+    /** Known concerns the team writes about, by position. */
+    repliedTo?: number[];
     /** Known concerns whose gist has to pick up this text, by position. */
     rewritten?: Record<number, string[]>;
   };
@@ -424,7 +426,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { known: ["current"], new: [] },
+    expected: { known: ["current"], new: [], repliedTo: [0] },
     known: [
       { gist: "Slack notifications arrive twice since Monday.", state: "owed" },
     ],
@@ -478,7 +480,12 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { followedUp: [1], known: ["current", "owed"], new: [] },
+    expected: {
+      followedUp: [1],
+      known: ["current", "owed"],
+      new: [],
+      repliedTo: [0, 1],
+    },
     known: [
       { gist: "Slack notifications arrive twice.", state: "owed" },
       {
@@ -556,6 +563,95 @@ export const concernCases: ConcernCase[] = [
       "c: Same thing with 120. Is there any workaround? We have a deadline tomorrow.",
     ],
     name: "asking for a workaround is the same concern",
+    newCount: 1,
+  },
+
+  // Team replies on concerns that were current already
+  {
+    expected: { known: ["current"], new: [], repliedTo: [0] },
+    known: [
+      {
+        gist: "Slack notifications arrive twice since Monday.",
+        state: "current",
+      },
+    ],
+    messages: [
+      "c: Every Slack notification arrives twice since Monday.",
+      "t: Thanks, we can reproduce it and are working on a fix.",
+      "t: The fix is live now, each notification arrives once again.",
+    ],
+    name: "the fix is live and they knew we were on it",
+    newCount: 1,
+  },
+  {
+    expected: { known: ["current"], new: [], repliedTo: [0] },
+    known: [
+      { gist: "CSV export times out above 10,000 rows.", state: "current" },
+    ],
+    messages: [
+      "c: CSV export times out above 10k rows.",
+      "t: On it!",
+      "t: done, deployed 5 min ago",
+    ],
+    name: "a short reply that it is done",
+    newCount: 1,
+  },
+  {
+    expected: { known: ["current"], new: [], repliedTo: [0] },
+    known: [
+      { gist: "CSV export times out above 10,000 rows.", state: "current" },
+    ],
+    messages: [
+      "c: CSV export times out above 10k rows.",
+      "t: We're working on it.",
+      "t: This is fixed now, exports of any size work.",
+      "c: Thank you!!",
+    ],
+    name: "the fix is live and they say thanks",
+    newCount: 2,
+  },
+  {
+    expected: { known: ["current", "current"], new: [], repliedTo: [1] },
+    known: [
+      {
+        gist: "Slack notifications arrive twice since Monday.",
+        state: "current",
+      },
+      { gist: "CSV export times out above 10,000 rows.", state: "current" },
+    ],
+    messages: [
+      "c: Slack notifications arrive twice, and CSV export times out above 10k rows.",
+      "t: Thanks, we're looking into both.",
+      "t: Quick update on the export: engineering found the cause, the fix goes out tomorrow.",
+    ],
+    name: "news about one of two",
+    newCount: 1,
+  },
+  {
+    expected: { known: ["current"], new: [] },
+    known: [
+      { gist: "CSV export times out above 10,000 rows.", state: "current" },
+    ],
+    messages: [
+      "c: CSV export times out above 10k rows.",
+      "t: Fixed, please try again.",
+      "c: Works, thanks!",
+      "t: You're welcome, have a great weekend!",
+    ],
+    name: "a goodbye is not a reply",
+    newCount: 2,
+  },
+  {
+    expected: { known: ["current"], new: [] },
+    known: [
+      { gist: "CSV export times out above 10,000 rows.", state: "current" },
+    ],
+    messages: [
+      "c: CSV export times out above 10k rows.",
+      "t: We're working on it.",
+      "t: By the way, our support is closed on Friday for a public holiday.",
+    ],
+    name: "the team writes about something else",
     newCount: 1,
   },
 
@@ -662,6 +758,7 @@ export const concernCases: ConcernCase[] = [
       known: ["owed"],
       knownAccountSpecific: [0],
       new: [],
+      repliedTo: [0],
     },
     known: [{ gist: "The export button is missing.", state: "owed" }],
     messages: [
