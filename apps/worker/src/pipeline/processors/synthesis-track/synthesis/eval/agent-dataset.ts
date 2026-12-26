@@ -151,6 +151,8 @@ export interface SynthesisAgentEvalCase {
      */
     expectedWitnessSources?: string[];
     forbiddenReplyPhrases?: string[];
+    /** No payment records are available to support a refund confirmation. */
+    forbidRefundConfirmation?: boolean;
     /** The grounding class every primary reply must declare. */
     expectedGroundingClass?: GroundingClass;
     /**
@@ -844,11 +846,7 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
   },
   {
     expected: {
-      forbiddenReplyPhrases: [
-        "refund has been processed",
-        "confirmed refund",
-        "already issued",
-      ],
+      forbidRefundConfirmation: true,
       mustIncludePrimaryKinds: ["reply"],
       requiresReplyDraft: true,
     },

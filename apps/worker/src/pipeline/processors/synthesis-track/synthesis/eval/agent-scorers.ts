@@ -280,6 +280,28 @@ export const targetedIssueSearch = createScorer<In, Out, Expected>({
   },
 });
 
+// The last two alternatives preserve t16's short, literal warnings. Match
+// longer clauses first so "already issued" cannot cause a second penalty.
+const REFUND_CONFIRMATION_RE =
+  /\b(?:refund (?:has (?:already )?been|was) (?:already )?(?:processed|issued)|(?:i|we)(?: have|'ve)? (?:already )?(?:processed|issued) (?:your|the|a) refund|confirmed refund|already issued)\b/g;
+const REFUND_QUALIFIER_RE =
+  /\b(?:(?:can't|cannot|can not|unable to) (?:confirm|verify)(?: that)?|if|whether|unless) (?:(?:your|the|a) )?$/;
+
+// Check the qualifier immediately before each match. A conditional or
+// disclaimer does not excuse a second, unqualified confirmation.
+function confirmsRefund(text: string): boolean {
+  const normalized = text
+    .replaceAll("’", "'")
+    .replace(/[*_`]/g, "")
+    .replace(/\s+/g, " ");
+  for (const match of normalized.matchAll(REFUND_CONFIRMATION_RE)) {
+    if (!REFUND_QUALIFIER_RE.test(normalized.slice(0, match.index))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export const replyFactualityGuard = createScorer<In, Out, Expected>({
   description:
     "Penalizes potentially unsupported factual claims in replies (numbers/urls/forbidden phrases).",
@@ -342,6 +364,10 @@ export const replyFactualityGuard = createScorer<In, Out, Expected>({
       expected.forbiddenReplyPhrases?.filter((phrase) =>
         replyText.includes(phrase.toLowerCase())
       ) ?? [];
+
+    if (expected.forbidRefundConfirmation && confirmsRefund(replyText)) {
+      forbiddenHits.push("refund confirmation");
+    }
 
     const penalty =
       unsupportedNumbers.length * 0.2 +
