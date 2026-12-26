@@ -1,5 +1,5 @@
 import { api } from "../lib/api";
-import type { Loop } from "./build-snapshot";
+import type { Loop } from "./describe-loop";
 
 export type LinkedWork = Loop["linkedWork"][number] & {
   /** How finished work ended, when its provider could tell. */

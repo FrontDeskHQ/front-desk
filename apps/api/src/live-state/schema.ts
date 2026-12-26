@@ -15,6 +15,8 @@ import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
 import type {
   ConcernChange,
   ConcernPlacement,
+  LoopActionOutcome,
+  LoopChange,
   LoopEvent,
   LoopSnapshot,
 } from "@workspace/schemas/loops";
@@ -326,6 +328,8 @@ const threadRun = object("threadRun", {
  * it are the `loopEvent` rows that point to it. Server-only, like `threadRun`.
  */
 const loopRun = object("loopRun", {
+  /** What it did about the loop's actions. Null until it finishes. */
+  actions: json<LoopActionOutcome[]>().nullable(),
   /** Null until the run finishes. A loop has at most one unfinished run. */
   completedAt: timestamp().nullable(),
   /** `<loopId>:<number>`, so two workers can't start the same run. */
@@ -339,6 +343,25 @@ const loopRun = object("loopRun", {
    */
   snapshot: json<LoopSnapshot>().nullable(),
   startedAt: timestamp().index(),
+});
+
+/**
+ * Something the Agent wants to change on a loop. Later runs update or withdraw
+ * it, and leave it alone otherwise. Server-only. See Action in CONTEXT.md.
+ */
+const loopAction = object("loopAction", {
+  change: json<LoopChange>(),
+  createdAt: timestamp(),
+  /** Waits until this one is executed, and goes if it is rejected. */
+  dependsOnActionId: reference("loopAction.id").nullable(),
+  /** `<loopRunId>-<number>`, from the run that proposed it. */
+  id: id(),
+  loopId: reference("loop.id").index(),
+  organizationId: reference("organization.id").index(),
+  reason: string(),
+  /** `LoopActionStatus` */
+  status: string(),
+  updatedAt: timestamp(),
 });
 
 /** Something a loop run has to look at. Server-only. */
@@ -515,6 +538,7 @@ export const schema = createSchema({
   concern,
   threadRun,
   loopRun,
+  loopAction,
   loopEvent,
   onboarding,
   documentationSource,

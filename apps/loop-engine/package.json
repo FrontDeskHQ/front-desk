@@ -11,6 +11,7 @@
     "eval:search": "evalite src/thread-pipeline/eval/search.eval.ts",
     "eval:placement": "evalite src/thread-pipeline/eval/placement.eval.ts",
     "eval:pipeline": "evalite src/thread-pipeline/eval/pipeline.eval.ts",
+    "eval:propose": "evalite src/loop-pipeline/eval/propose.eval.ts",
     "eval:snapshot": "evalite src/loop-pipeline/eval/snapshot.eval.ts"
   },
   "dependencies": {

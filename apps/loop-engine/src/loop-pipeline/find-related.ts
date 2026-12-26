@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { embedGists } from "../lib/model";
 import { qdrant } from "../lib/qdrant";
-import type { Loop } from "./build-snapshot";
+import type { Loop } from "./describe-loop";
 
 /** Filled by apps/worker, one point per issue, pull request or part of a page. */
 const DOCUMENTATION = "documentation-v1";

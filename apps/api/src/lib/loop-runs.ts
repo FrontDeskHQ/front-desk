@@ -1,6 +1,9 @@
 import type { ServerDB } from "@live-state/sync/server";
-import { loopSnapshotSchema } from "@workspace/schemas/loops";
-import type { LoopEvent } from "@workspace/schemas/loops";
+import {
+  loopActionOutcomeSchema,
+  loopSnapshotSchema,
+} from "@workspace/schemas/loops";
+import type { LoopActionOutcome, LoopEvent } from "@workspace/schemas/loops";
 import { ulid } from "ulid";
 import { z } from "zod";
 
@@ -10,6 +13,7 @@ import { areWorkerJobsEnabled } from "./feature-flag";
 
 export const startLoopRunInputSchema = z.object({ loopId: z.string() });
 export const finishLoopRunInputSchema = z.object({
+  actions: z.array(loopActionOutcomeSchema),
   runId: z.string(),
   /** Null when every thread of the loop is deleted. */
   snapshot: loopSnapshotSchema.nullable(),
@@ -79,6 +83,7 @@ export const runStartLoopRun = async (
           return skipped("nothing_new");
         }
         await trx.loopRun.insert({
+          actions: null,
           completedAt: null,
           id: runId,
           loopId,
@@ -112,20 +117,99 @@ export const runStartLoopRun = async (
   }
 };
 
-export const runFinishLoopRun = async (
-  db: Db,
-  { runId, snapshot }: z.infer<typeof finishLoopRunInputSchema>
-): Promise<{ outcome: "already_finished" | "finished" }> => {
-  const run = await db.loopRun.one(runId).get();
-  if (!run) {
-    throw errors.notFound("loop run", { id: runId });
+/**
+ * An action can be rejected while the run is deciding about it. The save is then
+ * refused, and the retry decides with the actions as they are now.
+ */
+const requireWaitingAction = async (
+  trx: Db,
+  { actionId, loopId }: { actionId: string; loopId: string }
+): Promise<void> => {
+  const action = await trx.loopAction.one(actionId).get();
+  if (action?.loopId !== loopId) {
+    throw errors.notFound("loop action", { id: actionId });
   }
-  if (run.completedAt) {
-    return { outcome: "already_finished" };
+  if (action.status !== "waiting") {
+    throw errors.conflict(
+      "LOOP_ACTION_CHANGED",
+      "This action stopped waiting during the run"
+    );
   }
-  await db.loopRun.update(runId, { completedAt: new Date(), snapshot });
-  return { outcome: "finished" };
 };
+
+const applyActionOutcome = async (
+  trx: Db,
+  action: LoopActionOutcome,
+  { loopId, organizationId }: { loopId: string; organizationId: string }
+): Promise<void> => {
+  const { actionId: id, change, outcome, reason } = action;
+  const updatedAt = new Date();
+  if ("dependsOnActionId" in action && action.dependsOnActionId) {
+    await requireWaitingAction(trx, {
+      actionId: action.dependsOnActionId,
+      loopId,
+    });
+  }
+  switch (outcome) {
+    case "proposed": {
+      await trx.loopAction.insert({
+        change,
+        createdAt: updatedAt,
+        dependsOnActionId: action.dependsOnActionId,
+        id,
+        loopId,
+        organizationId,
+        reason,
+        status: "waiting",
+        updatedAt,
+      });
+      break;
+    }
+    case "updated": {
+      await requireWaitingAction(trx, { actionId: id, loopId });
+      await trx.loopAction.update(id, {
+        change,
+        dependsOnActionId: action.dependsOnActionId,
+        reason,
+        updatedAt,
+      });
+      break;
+    }
+    case "withdrawn": {
+      await requireWaitingAction(trx, { actionId: id, loopId });
+      await trx.loopAction.update(id, { status: "withdrawn", updatedAt });
+      break;
+    }
+    default: {
+      // `kept` and `still_rejected` leave the action as it is.
+      break;
+    }
+  }
+};
+
+/** Saves a run's snapshot and its actions together, once. */
+export const runFinishLoopRun = (
+  db: Db,
+  { actions, runId, snapshot }: z.infer<typeof finishLoopRunInputSchema>
+): Promise<{ outcome: "already_finished" | "finished" }> =>
+  db.transaction(async ({ trx }) => {
+    const run = await trx.loopRun.one(runId).get();
+    if (!run) {
+      throw errors.notFound("loop run", { id: runId });
+    }
+    if (run.completedAt) {
+      return { outcome: "already_finished" };
+    }
+    for (const action of actions) {
+      await applyActionOutcome(trx, action, run);
+    }
+    await trx.loopRun.update(runId, {
+      actions,
+      completedAt: new Date(),
+      snapshot,
+    });
+    return { outcome: "finished" };
+  });
 
 /**
  * Loops with a recent event no run has picked up, or a recent run that never
