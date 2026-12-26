@@ -3,6 +3,7 @@ import {
   concernStateSchema,
   isLoopOpen,
   loopResolutionSchema,
+  withoutDeletedThreads,
 } from "@workspace/schemas/loops";
 import { z } from "zod";
 
@@ -35,15 +36,18 @@ export const runLoopsOfConcerns = async (
   }
   const found = await db.concern
     .where({ id: { $in: concernIds }, organizationId })
+    .include({ thread: true })
     .get();
-  const matched = found.filter((concern) => !concern.accountSpecific);
+  const matched = withoutDeletedThreads(found).filter(
+    (concern) => !concern.accountSpecific
+  );
   const loopIds = [...new Set(matched.map((concern) => concern.loopId))];
   if (loopIds.length === 0) {
     return [];
   }
   const loops = await db.loop
     .where({ id: { $in: loopIds }, organizationId })
-    .include({ concerns: true })
+    .include({ concerns: { include: { thread: true } } })
     .get();
 
   return loops.map((loop) => ({
@@ -51,17 +55,14 @@ export const runLoopsOfConcerns = async (
       .filter((concern) => concern.loopId === loop.id)
       .map(({ gist, id }) => ({ gist, id })),
     id: loop.id,
-    isOpen: isLoopOpen(
-      loop.resolution,
-      loop.concerns.map((concern) => concern.state)
-    ),
+    isOpen: isLoopOpen(loop),
     title: loop.title,
   }));
 };
 
 /**
  * A loop as it stands: its concerns, the conversations they come from, and the
- * issues and pull requests linked on those threads.
+ * issues and pull requests linked on those threads. Nothing of deleted threads.
  */
 export const runReadLoop = async (
   db: Db,
@@ -70,22 +71,25 @@ export const runReadLoop = async (
   const [loop, concernRows] = await Promise.all([
     db.loop.one(loopId).get(),
     // Not included in the loop: Live-State leaves dates of included rows as text.
-    db.concern.where({ loopId }).get(),
+    db.concern.where({ loopId }).include({ thread: true }).get(),
   ]);
   if (!loop) {
     throw errors.notFound("loop", { id: loopId });
   }
   const { organizationId } = loop;
-  const concerns = concernRows.toSorted(
+  const concerns = withoutDeletedThreads(concernRows).toSorted(
     (a, b) => a.createdAt.getTime() - b.createdAt.getTime()
   );
-  const threadIds = [...new Set(concerns.map((concern) => concern.threadId))];
-  const [labels, regressionOf, threadRows] = await Promise.all([
+  const threadRows = [
+    ...new Map(
+      concerns.map((concern) => [concern.threadId, concern.thread])
+    ).values(),
+  ];
+  const [labels, regressionOf] = await Promise.all([
     db.label.where({ enabled: true, organizationId }).get(),
     loop.regressionOfLoopId
       ? db.loop.one(loop.regressionOfLoopId).get()
       : undefined,
-    db.thread.where({ deletedAt: null, id: { $in: threadIds } }).get(),
   ]);
 
   const linkedKeys = threadRows.flatMap((thread) =>

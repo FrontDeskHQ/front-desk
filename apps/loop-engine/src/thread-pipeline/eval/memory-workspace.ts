@@ -96,10 +96,7 @@ export class MemoryWorkspace {
             {
               concerns: matched,
               id,
-              isOpen: isLoopOpen(
-                resolution,
-                inLoop.map((concern) => concern.state)
-              ),
+              isOpen: isLoopOpen({ concerns: inLoop, resolution }),
               title,
             },
           ]
