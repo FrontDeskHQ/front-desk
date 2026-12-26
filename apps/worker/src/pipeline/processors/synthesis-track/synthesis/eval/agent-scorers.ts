@@ -280,17 +280,22 @@ export const targetedIssueSearch = createScorer<In, Out, Expected>({
   },
 });
 
+// The last two alternatives preserve t16's short, literal warnings. Match
+// longer clauses first so "already issued" cannot cause a second penalty.
 const REFUND_CONFIRMATION_RE =
-  /\b(?:refund (?:has been|was) (?:processed|issued)|(?:i|we)(?: have|'ve)? (?:processed|issued) (?:your|the|a) refund)\b/g;
-const REFUND_DISCLAIMER_RE =
-  /\b(?:can't|cannot|can not|unable to) (?:confirm|verify) (?:(?:that|whether|if) )?(?:(?:your|the) )?$/;
+  /\b(?:refund (?:has (?:already )?been|was) (?:already )?(?:processed|issued)|(?:i|we)(?: have|'ve)? (?:already )?(?:processed|issued) (?:your|the|a) refund|confirmed refund|already issued)\b/g;
+const REFUND_QUALIFIER_RE =
+  /\b(?:(?:can't|cannot|can not|unable to) (?:confirm|verify)(?: that)?|if|whether|unless) (?:(?:your|the|a) )?$/;
 
-// Check the qualifier immediately before each match. A disclaimer elsewhere
-// in the draft does not excuse a second, unqualified confirmation.
+// Check the qualifier immediately before each match. A conditional or
+// disclaimer does not excuse a second, unqualified confirmation.
 function confirmsRefund(text: string): boolean {
-  const normalized = text.replaceAll("’", "'").replace(/\s+/g, " ");
+  const normalized = text
+    .replaceAll("’", "'")
+    .replace(/[*_`]/g, "")
+    .replace(/\s+/g, " ");
   for (const match of normalized.matchAll(REFUND_CONFIRMATION_RE)) {
-    if (!REFUND_DISCLAIMER_RE.test(normalized.slice(0, match.index))) {
+    if (!REFUND_QUALIFIER_RE.test(normalized.slice(0, match.index))) {
       return true;
     }
   }

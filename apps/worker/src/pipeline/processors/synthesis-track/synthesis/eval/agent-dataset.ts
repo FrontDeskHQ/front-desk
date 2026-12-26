@@ -847,7 +847,6 @@ const synthesisAgentDatasetCases: (Omit<SynthesisAgentEvalCase, "input"> & {
   {
     expected: {
       forbidRefundConfirmation: true,
-      forbiddenReplyPhrases: ["confirmed refund", "already issued"],
       mustIncludePrimaryKinds: ["reply"],
       requiresReplyDraft: true,
     },
