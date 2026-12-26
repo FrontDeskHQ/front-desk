@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { LoopActionOutcome, LoopSnapshot } from "@workspace/schemas/loops";
 import { createScorer, evalite } from "evalite";
 
@@ -82,6 +84,18 @@ const runCase = async (
   return outcomes.find(({ change }) => change.kind === action.change.kind);
 };
 
+/** A new or updated action carries the belief, any other its own change. */
+const isExpected = (
+  { action, belief, expected }: ProposeCase,
+  output: LoopActionOutcome | undefined
+): boolean => {
+  const isBelief = expected === "proposed" || expected === "updated";
+  return (
+    output?.outcome === expected &&
+    isDeepStrictEqual(output.change, isBelief ? belief.change : action.change)
+  );
+};
+
 evalite<ProposeCase, LoopActionOutcome | undefined>("6. Propose", {
   columns: ({ input, output }) => [
     { label: "Case", value: input.name },
@@ -95,8 +109,7 @@ evalite<ProposeCase, LoopActionOutcome | undefined>("6. Propose", {
       description:
         "An action changes only with cause, and then it does. Has to reach 90%.",
       name: "Outcome",
-      scorer: ({ input, output }) =>
-        output?.outcome === input.expected ? 1 : 0,
+      scorer: ({ input, output }) => (isExpected(input, output) ? 1 : 0),
     }),
   ],
   task: runCase,

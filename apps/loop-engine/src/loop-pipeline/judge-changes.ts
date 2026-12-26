@@ -62,8 +62,11 @@ export const judgeChanges = async (
       )
       .refine(
         (verdicts) =>
-          asked.every(({ label }) => verdicts.some(({ id }) => id === label)),
-        "every suggestion needs a verdict"
+          asked.every(
+            ({ label }) =>
+              verdicts.filter(({ id }) => id === label).length === 1
+          ),
+        "every suggestion needs exactly one verdict"
       ),
   });
   const { verdicts } = await generateObject({
