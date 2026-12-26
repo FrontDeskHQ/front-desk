@@ -52,6 +52,42 @@ const storedAt = (message: { createdAt: Date; id: string }): number =>
 const skipped = (reason: SkipReason) =>
   ({ outcome: "skipped", reason }) as const;
 
+/** The thread's messages, oldest first, with which side wrote each. */
+export const readThreadMessages = async (
+  db: Db,
+  { id: threadId, organizationId }: { id: string; organizationId: string }
+) => {
+  const rows = await db.message
+    .where({ threadId })
+    .include({ author: true })
+    .get();
+  const memberIds = await organizationMemberUserIds(
+    db,
+    organizationId,
+    rows.map((message) => message.author.userId)
+  );
+  return (
+    rows
+      // Imported messages can share a time, so the id settles their order.
+      .toSorted(
+        (a, b) =>
+          a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.id.localeCompare(b.id)
+      )
+      .map(({ author, content, createdAt, id }) => ({
+        authorName: author.name,
+        content,
+        // Only workspace members are known teammates (ADR 0017).
+        from:
+          author.userId && memberIds.has(author.userId)
+            ? ("team" as const)
+            : ("customer" as const),
+        id,
+        sentAt: createdAt.toISOString(),
+      }))
+  );
+};
+
 /**
  * What the thread's next run has to cover, every message no saved run has, and
  * the thread as it stands. Writes nothing; the run exists once
@@ -72,15 +108,10 @@ export const runNextThreadRun = async (
   // Runs first: a run saved between the two reads then only makes this number
   // stale, and saving it is refused.
   const runs = await db.threadRun.where({ threadId }).get();
-  const [concerns, rows] = await Promise.all([
+  const [concerns, messages] = await Promise.all([
     db.concern.where({ threadId }).get(),
-    db.message.where({ threadId }).include({ author: true }).get(),
+    readThreadMessages(db, thread),
   ]);
-  // Imported messages can share a time, so the id settles their order.
-  const messages = rows.toSorted(
-    (a, b) =>
-      a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)
-  );
   const covered = new Set(runs.flatMap((run) => run.messageIds));
   const messageIds = messages
     .map((message) => message.id)
@@ -89,11 +120,6 @@ export const runNextThreadRun = async (
     return skipped("nothing_new");
   }
 
-  const memberIds = await organizationMemberUserIds(
-    db,
-    thread.organizationId,
-    messages.map((message) => message.author.userId)
-  );
   return {
     concerns: concerns
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
@@ -105,16 +131,7 @@ export const runNextThreadRun = async (
         state: concernStateSchema.parse(state),
       })),
     messageIds,
-    messages: messages.map(({ author, content, id }) => ({
-      authorName: author.name,
-      content,
-      // Only workspace members are known teammates (ADR 0017).
-      from:
-        author.userId && memberIds.has(author.userId)
-          ? ("team" as const)
-          : ("customer" as const),
-      id,
-    })),
+    messages,
     number: runs.length + 1,
     organizationId: thread.organizationId,
     outcome: "ready",
@@ -152,7 +169,10 @@ const requireLoop = async (
 /** What a change to a known concern means for its loop. */
 const loopEventsOfChange = (
   { concernId, followUpMessageIds, state }: ConcernChange,
-  stateBefore: string
+  {
+    newMessageIds,
+    stateBefore,
+  }: { newMessageIds: string[]; stateBefore: string }
 ): LoopEvent[] => {
   const events: LoopEvent[] = [];
   const isNewState = state !== stateBefore;
@@ -165,7 +185,11 @@ const loopEventsOfChange = (
     });
   }
   if (isNewState && state === "current") {
-    events.push({ concernId, kind: "concern_current" });
+    events.push({
+      concernId,
+      kind: "concern_current",
+      messageIds: newMessageIds,
+    });
   }
   return events;
 };
@@ -257,7 +281,7 @@ export const runSaveThreadRun = async (
           updatedAt: now,
         });
         await recordLoopEvent(trx, {
-          event: { concernId, kind: "concern_attached" },
+          event: { concernId, kind: "concern_attached", messageIds },
           loopId: loop.id,
           organizationId,
         });
@@ -276,7 +300,10 @@ export const runSaveThreadRun = async (
           state,
           updatedAt: now,
         });
-        for (const event of loopEventsOfChange(change, concern.state)) {
+        for (const event of loopEventsOfChange(change, {
+          newMessageIds: messageIds,
+          stateBefore: concern.state,
+        })) {
           await recordLoopEvent(trx, {
             event,
             loopId: concern.loopId,

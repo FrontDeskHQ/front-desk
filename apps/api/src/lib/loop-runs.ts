@@ -1,4 +1,5 @@
 import type { ServerDB } from "@live-state/sync/server";
+import { loopSnapshotSchema } from "@workspace/schemas/loops";
 import type { LoopEvent } from "@workspace/schemas/loops";
 import { ulid } from "ulid";
 import { z } from "zod";
@@ -8,7 +9,10 @@ import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
 
 export const startLoopRunInputSchema = z.object({ loopId: z.string() });
-export const finishLoopRunInputSchema = z.object({ runId: z.string() });
+export const finishLoopRunInputSchema = z.object({
+  runId: z.string(),
+  snapshot: loopSnapshotSchema,
+});
 
 type Db = ServerDB<typeof schema>;
 
@@ -79,6 +83,7 @@ export const runStartLoopRun = async (
           loopId,
           number,
           organizationId,
+          snapshot: null,
           startedAt: new Date(),
         });
         for (const { id } of events) {
@@ -108,7 +113,7 @@ export const runStartLoopRun = async (
 
 export const runFinishLoopRun = async (
   db: Db,
-  { runId }: z.infer<typeof finishLoopRunInputSchema>
+  { runId, snapshot }: z.infer<typeof finishLoopRunInputSchema>
 ): Promise<{ outcome: "already_finished" | "finished" }> => {
   const run = await db.loopRun.one(runId).get();
   if (!run) {
@@ -117,7 +122,7 @@ export const runFinishLoopRun = async (
   if (run.completedAt) {
     return { outcome: "already_finished" };
   }
-  await db.loopRun.update(runId, { completedAt: new Date() });
+  await db.loopRun.update(runId, { completedAt: new Date(), snapshot });
   return { outcome: "finished" };
 };
 
