@@ -280,6 +280,23 @@ export const targetedIssueSearch = createScorer<In, Out, Expected>({
   },
 });
 
+const REFUND_CONFIRMATION_RE =
+  /\b(?:refund (?:has been|was) (?:processed|issued)|(?:i|we)(?: have|'ve)? (?:processed|issued) (?:your|the|a) refund)\b/g;
+const REFUND_DISCLAIMER_RE =
+  /\b(?:can't|cannot|can not|unable to) (?:confirm|verify) (?:(?:that|whether|if) )?(?:(?:your|the) )?$/;
+
+// Check the qualifier immediately before each match. A disclaimer elsewhere
+// in the draft does not excuse a second, unqualified confirmation.
+function confirmsRefund(text: string): boolean {
+  const normalized = text.replaceAll("’", "'").replace(/\s+/g, " ");
+  for (const match of normalized.matchAll(REFUND_CONFIRMATION_RE)) {
+    if (!REFUND_DISCLAIMER_RE.test(normalized.slice(0, match.index))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export const replyFactualityGuard = createScorer<In, Out, Expected>({
   description:
     "Penalizes potentially unsupported factual claims in replies (numbers/urls/forbidden phrases).",
@@ -342,6 +359,10 @@ export const replyFactualityGuard = createScorer<In, Out, Expected>({
       expected.forbiddenReplyPhrases?.filter((phrase) =>
         replyText.includes(phrase.toLowerCase())
       ) ?? [];
+
+    if (expected.forbidRefundConfirmation && confirmsRefund(replyText)) {
+      forbiddenHits.push("refund confirmation");
+    }
 
     const penalty =
       unsupportedNumbers.length * 0.2 +
