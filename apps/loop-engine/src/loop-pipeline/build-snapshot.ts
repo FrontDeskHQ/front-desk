@@ -74,6 +74,7 @@ Evidence, strongest first: what customers say about their own case, what the tea
 - "We're looking into it", "we'll let you know", "it's on our list" and a question back to the customer settle nothing: unresolved.
 - A workaround does not resolve a bug, unless the customer says it is all they needed.
 - An answer counts as the resolution without the customer confirming it. When a customer says the answer or the fix did not work for them, the loop is unresolved again.
+- The latest word counts, across all conversations: compare sentAt. "Still fails" is about what was released before it. When the team says after it, to any customer, that it is fixed now, that is a new fix and the loop is delivered, however many earlier attempts failed, until a customer says later that this one fails too.
 - Silence or "thanks" does not change a resolution by itself.
 - With several customers, judge the thing they share. One customer still waiting to hear about a fix does not make the fix undone. One customer for whom the fix does not work does.
 
@@ -96,7 +97,7 @@ Who has to move next for the loop to get resolved. Null once it is resolved.
 Every concern is recorded as owed (we owe them a message), current (they know where things stand) or withdrawn. Concerns that are owed stay owed, so leave those out. List only current concerns that are due an update because something changed that matters to them and nobody has told them in their own conversation:
 - the loop was resolved and they have not been told that outcome;
 - a workaround or a cause was found, in another conversation or in linked work, and it helps them too.
-Never list a concern whose customer was already told this, in whatever words. The team's answer in a conversation tells that customer the outcome. An issue being opened, assigned or worked on is not worth a message. If in doubt, leave it out.
+Never list a concern whose customer was already told this, in whatever words. The team's answer in a conversation tells that customer the outcome. An issue being opened, assigned or worked on is not worth a message, and neither is that the fix failed for another customer. If in doubt, leave it out.
 
 # Title
 A short name for the thing itself, such as "Booking page shows the wrong time zone". Return the recorded title unchanged unless it is wrong, or it now misses what the loop is really about. Better wording is no reason to change it. No names of customers, no "Customer reports".

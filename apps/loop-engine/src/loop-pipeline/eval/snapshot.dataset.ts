@@ -32,6 +32,8 @@ export interface SnapshotCase {
     customer?: string;
     gist: string;
     messages: string[];
+    /** Hours between the start of the first conversation and this one. */
+    startsAfter?: number;
     state: ConcernState;
   }[];
   title: string;
@@ -616,6 +618,92 @@ export const snapshotCases: SnapshotCase[] = [
           "t: This is fixed now, exports of any size work.",
           "c: Just tried again, still times out on our 60k row report.",
         ],
+        state: "owed",
+      },
+    ],
+    title: EXPORT_BUG.title,
+  },
+  {
+    expected: { owed: [1], resolution: "delivered" },
+    name: "live after two failed attempts",
+    threads: [
+      {
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: Exporting our billing history to CSV fails with EXPORT_TIMEOUT every time.",
+          "c: Hi again, any news on the export? Still EXPORT_TIMEOUT.",
+          "t: Hi Priya, we reproduced this and our engineers are working on a fix.",
+          "t: The fix for the billing history export is live for everyone. It works again, sorry for the trouble.",
+          "c: I just tried and it still fails with the same EXPORT_TIMEOUT.",
+          "t: Found the last piece and released it just now: billing history exports work again for every customer. Sorry for the trouble!",
+          "c: Sorry, I just tried and it still fails with EXPORT_TIMEOUT.",
+          "t: Sorry Priya. The last part of the fix only went live a minute ago, exports now work for every customer.",
+        ],
+        state: "current",
+      },
+      {
+        customer: "Marcus",
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: Billing history CSV export gives me EXPORT_TIMEOUT, same error every time.",
+          "t: Hi Marcus, sorry about that. Our engineers are working on a fix.",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT_BUG.title,
+  },
+  {
+    expected: { owed: [1], resolution: "delivered" },
+    name: "released after the other customer's complaint",
+    threads: [
+      {
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: CSV export times out on our 40k row report.",
+          "t: Thanks, we're on it.",
+          "c: Any news?",
+          "t: It took us two attempts, but the export is fixed for everyone as of a few minutes ago.",
+        ],
+        startsAfter: 6,
+        state: "current",
+      },
+      {
+        customer: "Marcus",
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: Large CSV exports time out for us.",
+          "t: We released a fix, could you try again?",
+          "c: Still times out on our 60k row report.",
+        ],
+        state: "owed",
+      },
+    ],
+    title: EXPORT_BUG.title,
+  },
+  {
+    expected: { blocker: "us", owed: [1], resolution: "unresolved" },
+    name: "the other customer's complaint came after the release",
+    threads: [
+      {
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: CSV export times out on our 40k row report.",
+          "t: Thanks, we're on it.",
+          "c: Any news?",
+          "t: The export is fixed for everyone now.",
+        ],
+        state: "current",
+      },
+      {
+        customer: "Marcus",
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: Large CSV exports time out for us.",
+          "t: A fix is out, could you try again?",
+          "c: Still times out on our 60k row report.",
+        ],
+        startsAfter: 6,
         state: "owed",
       },
     ],

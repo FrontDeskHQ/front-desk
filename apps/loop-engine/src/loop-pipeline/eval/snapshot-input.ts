@@ -22,8 +22,13 @@ export const toSnapshotInput = ({
   threads,
   title,
 }: SnapshotCase): SnapshotInput => {
-  const conversations = threads.map(({ customer, messages }, index) =>
-    toMessages(messages, { customer, firstNumber: index * IDS_APART + 1 })
+  const conversations = threads.map(
+    ({ customer, messages, startsAfter }, index) =>
+      toMessages(messages, {
+        customer,
+        firstNumber: index * IDS_APART + 1,
+        startsAfter,
+      })
   );
   return {
     events: threads.slice(-1).map(({ messages }) => ({
