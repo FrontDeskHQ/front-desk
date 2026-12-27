@@ -126,6 +126,22 @@ for (const [name, cases] of Object.entries(suites)) {
           )
       ),
       scorer(
+        "Replies",
+        "Known concerns the team writes about, and no others. They wake the loop.",
+        ({ expected, known = [] }, { changes }) =>
+          share(
+            known.map((_, index) => {
+              const change = changes.find(
+                ({ concernId }) => concernId === `known-${index}`
+              );
+              return (
+                (change?.replyMessageIds ?? []).length > 0 ===
+                (expected.repliedTo ?? []).includes(index)
+              );
+            })
+          )
+      ),
+      scorer(
         "Gist keeps the facts",
         "Error texts, versions and limits that identify the concern survive.",
         ({ expected, known = [] }, { changes, matches, newConcerns }) =>

@@ -171,7 +171,7 @@ const requireLoop = async (
 
 /** What a change to a known concern means for its loop. */
 const loopEventsOfChange = (
-  { concernId, followUpMessageIds, state }: ConcernChange,
+  { concernId, followUpMessageIds, replyMessageIds, state }: ConcernChange,
   {
     newMessageIds,
     stateBefore,
@@ -187,11 +187,14 @@ const loopEventsOfChange = (
       messageIds: followUpMessageIds,
     });
   }
-  if (isNewState && state === "current") {
+  // The customer can know where things stand already, and the reply still says
+  // something new about the loop, such as that the fix is live.
+  if (state === "current" && (isNewState || replyMessageIds.length > 0)) {
     events.push({
       concernId,
       kind: "concern_current",
-      messageIds: newMessageIds,
+      // Other new messages can be about another loop.
+      messageIds: replyMessageIds.length > 0 ? replyMessageIds : newMessageIds,
     });
   }
   return events;

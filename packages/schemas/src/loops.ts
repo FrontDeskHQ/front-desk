@@ -74,6 +74,8 @@ export const concernChangeSchema = z.object({
   followUpMessageIds: z.array(z.string()),
   gist: z.string().min(1),
   reason: z.string(),
+  /** New team messages about it, even when they leave it as it was. */
+  replyMessageIds: z.array(z.string()),
   state: concernStateSchema,
 });
 export type ConcernChange = z.infer<typeof concernChangeSchema>;
