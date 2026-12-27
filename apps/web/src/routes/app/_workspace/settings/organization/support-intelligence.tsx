@@ -1,10 +1,7 @@
 import { useLiveQuery } from "@live-state/sync/client";
 import { createFileRoute } from "@tanstack/react-router";
-import { safeParseOrgSettings } from "@workspace/schemas/organization";
-import {
-  AUTO_CAPABLE_ACTIONS,
-  getDefaultActionAutonomy,
-} from "@workspace/schemas/signals";
+import { readActionAutonomy } from "@workspace/schemas/organization";
+import { AUTO_CAPABLE_ACTIONS } from "@workspace/schemas/signals";
 import type { ActionKind, AutonomyLevel } from "@workspace/schemas/signals";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -131,7 +128,7 @@ const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
   },
   set_resolution: {
     description:
-      "Marks something as answered, delivered or declined, and reopens it when it still fails for a customer. On auto, it needs a customer's confirmation or finished linked work.",
+      "Marks something as answered, delivered or declined, and reopens it when it still fails for a customer. On auto, it needs a customer's confirmation or finished linked work, and declining always waits for your team.",
     label: "Resolving",
   },
   set_title: {
@@ -170,10 +167,7 @@ function AutomationCard({
   settings: unknown;
   isUserOwner: boolean;
 }) {
-  const initial = useMemo(() => {
-    const parsed = safeParseOrgSettings(settings);
-    return { ...getDefaultActionAutonomy(), ...parsed.actionAutonomy };
-  }, [settings]);
+  const initial = useMemo(() => readActionAutonomy(settings), [settings]);
 
   const [pending, setPending] = useState<
     Partial<Record<ActionKind, AutonomyLevel>>

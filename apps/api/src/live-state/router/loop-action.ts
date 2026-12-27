@@ -1,4 +1,5 @@
 import type { ServerDB } from "@live-state/sync/server";
+import type { z } from "zod";
 
 import { accessDenied, authorize } from "../../lib/authorize";
 import type { AuthorizeReq } from "../../lib/authorize";
@@ -17,10 +18,11 @@ const decide = async (
     req,
   }: {
     db: ServerDB<typeof schema>;
-    req: AuthorizeReq & { input: { actionId: string } };
+    req: AuthorizeReq & { input: z.infer<typeof loopActionInputSchema> };
   }
 ) => {
-  const action = await requireLoopAction(db, req.input);
+  const { actionId, updatedAt } = req.input;
+  const action = await requireLoopAction(db, actionId);
   authorize(req, {
     allowInternalApiKey: false,
     organizationId: action.organizationId,
@@ -29,7 +31,7 @@ const decide = async (
   if (!userId) {
     throw accessDenied(req.context);
   }
-  return runDecideLoopAction(action, { decision, userId });
+  return runDecideLoopAction(action, { decision, updatedAt, userId });
 };
 
 /** Decisions about what the Agent wants to change on a loop. People only. */

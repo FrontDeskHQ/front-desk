@@ -72,13 +72,15 @@ export const runReadLoop = async (
   db: Db,
   { loopId }: z.infer<typeof readLoopInputSchema>
 ) => {
-  const [loop, concernRows, actions] = await Promise.all([
+  // First: when somebody decides about one while the rest is read, the run is
+  // refused at the end instead of missing what that changed.
+  const actions = await db.loopAction
+    .where({ loopId, status: { $in: ["waiting", "executed", "rejected"] } })
+    .get();
+  const [loop, concernRows] = await Promise.all([
     db.loop.one(loopId).get(),
     // Not included in the loop: Live-State leaves dates of included rows as text.
     db.concern.where({ loopId }).include({ thread: true }).get(),
-    db.loopAction
-      .where({ loopId, status: { $in: ["waiting", "executed", "rejected"] } })
-      .get(),
   ]);
   if (!loop) {
     throw errors.notFound("loop", { id: loopId });

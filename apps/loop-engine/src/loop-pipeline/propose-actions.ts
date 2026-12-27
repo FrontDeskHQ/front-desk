@@ -16,7 +16,6 @@ import type {
 import type { Loop } from "./describe-loop";
 import { judgeChanges } from "./judge-changes";
 import type { Conflict } from "./judge-changes";
-import { isDelivered } from "./linked-work";
 import type { LinkedWork } from "./linked-work";
 
 type Action = Loop["actions"][number];
@@ -326,17 +325,12 @@ const conflictOf = (
   };
 };
 
-/** Whether what a witness points to is still there and still says so. */
-const isWitnessStanding = (
-  witness: LoopWitness,
-  { linkedWork, loop }: { linkedWork: LinkedWork[]; loop: Loop }
-): boolean =>
+/** Whether what a witness points to is still there, and not reopened since. */
+const isWitnessStanding = (witness: LoopWitness, loop: Loop): boolean =>
   witness.kind === "entity_settled"
-    ? linkedWork.some(
-        (work) =>
-          work.externalKey === witness.externalKey &&
-          work.closedAt === witness.closedAt &&
-          isDelivered(work)
+    ? loop.linkedWork.some(
+        ({ closedAt, externalKey }) =>
+          externalKey === witness.externalKey && closedAt === witness.closedAt
       )
     : loop.threads.some(({ messages }) =>
         messages.some(({ id }) => id === witness.messageId)
@@ -346,7 +340,7 @@ const isWitnessStanding = (
 const needsNewWitness = (
   want: Wanted,
   current: Action,
-  facts: { linkedWork: LinkedWork[]; loop: Loop }
+  loop: Loop
 ): boolean => {
   if (want.change.kind !== RESOLUTION || current.change.kind !== RESOLUTION) {
     return false;
@@ -355,7 +349,7 @@ const needsNewWitness = (
   return (
     (isConclusiveWitness(want.change.witness) &&
       !isConclusiveWitness(witness)) ||
-    (witness !== undefined && !isWitnessStanding(witness, facts))
+    (witness !== undefined && !isWitnessStanding(witness, loop))
   );
 };
 
@@ -474,12 +468,7 @@ export const proposeActions = async ({
       }
       return current ?? null;
     }
-    if (
-      want &&
-      (!current ||
-        verdict ||
-        needsNewWitness(want, current, { linkedWork, loop }))
-    ) {
+    if (want && (!current || verdict || needsNewWitness(want, current, loop))) {
       return { change: want.change, id: save(want, current) };
     }
     if (current && verdict) {

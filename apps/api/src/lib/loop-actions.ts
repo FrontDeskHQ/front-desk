@@ -10,7 +10,6 @@ import type {
   LoopActionExecution,
   LoopActionStatus,
   LoopChange,
-  LoopWitness,
 } from "@workspace/schemas/loops";
 import { readActionAutonomy } from "@workspace/schemas/organization";
 import { z } from "zod";
@@ -19,7 +18,11 @@ import { withLockedLoop } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors } from "./errors";
 
-export const loopActionInputSchema = z.object({ actionId: z.string() });
+export const loopActionInputSchema = z.object({
+  actionId: z.string(),
+  /** The action's `updatedAt` when the person decided: a run can change it. */
+  updatedAt: z.coerce.date(),
+});
 
 type Db = ServerDB<typeof schema>;
 type ResolutionChange = Extract<LoopChange, { kind: "set_resolution" }>;
@@ -36,16 +39,25 @@ const concernsOf = async (trx: Db, { loopId }: LoopRef) =>
     await trx.concern.where({ loopId }).include({ thread: true }).get()
   );
 
-/** Whether what the witness points to is still there and still says it. */
-const isWitnessStanding = async (
+/**
+ * When the witness of a resolution came about. Null without one, or when what it
+ * points to is gone, was reopened, or is no longer on a thread of the loop.
+ */
+const witnessedAt = async (
   trx: Db,
-  witness: LoopWitness,
+  { witness }: ResolutionChange,
   loop: LoopRef
-): Promise<boolean> => {
+): Promise<Date | null> => {
+  if (!witness) {
+    return null;
+  }
   const concerns = await concernsOf(trx, loop);
   if (witness.kind !== "entity_settled") {
     const message = await trx.message.one(witness.messageId).get();
-    return concerns.some(({ threadId }) => threadId === message?.threadId);
+    return message &&
+      concerns.some(({ threadId }) => threadId === message.threadId)
+      ? message.createdAt
+      : null;
   }
   const { closedAt, externalKey } = witness;
   const entity = await trx.externalEntity
@@ -55,29 +67,19 @@ const isWitnessStanding = async (
       organizationId: loop.organizationId,
     })
     .get();
-  if (!entity) {
-    return false;
-  }
-  const isFinished =
-    entity.merged ||
-    (entity.closedAt !== null && entity.closedAt.toISOString() === closedAt);
-  return (
-    isFinished &&
-    concerns.some(
-      ({ thread }) =>
-        thread.externalIssueId === externalKey ||
-        thread.externalPrId === externalKey
-    )
+  const isLinked = concerns.some(
+    ({ thread }) =>
+      thread.externalIssueId === externalKey ||
+      thread.externalPrId === externalKey
   );
+  if (!entity || !isLinked) {
+    return null;
+  }
+  const finishedAt = entity.mergedAt ?? entity.closedAt;
+  return entity.merged || entity.closedAt?.toISOString() === closedAt
+    ? finishedAt
+    : null;
 };
-
-/** The change's witness, unless it no longer stands. */
-const standingWitness = async (
-  trx: Db,
-  { witness }: ResolutionChange,
-  loop: LoopRef
-): Promise<LoopWitness | null> =>
-  witness && (await isWitnessStanding(trx, witness, loop)) ? witness : null;
 
 /**
  * Whether the team told this customer something that no finished run has looked
@@ -116,7 +118,7 @@ const gateFailure = async (
   switch (change.kind) {
     case "set_resolution": {
       if (change.value === "delivered") {
-        return (await standingWitness(trx, change, loop))
+        return (await witnessedAt(trx, change, loop))
           ? null
           : "Nothing shows that it was delivered.";
       }
@@ -151,8 +153,13 @@ const gateFailure = async (
         ? "The team has just written to this customer."
         : null;
     }
-    default: {
+    case "set_title":
+    case "set_priority":
+    case "remove_label": {
       return null;
+    }
+    default: {
+      return change satisfies never;
     }
   }
 };
@@ -163,11 +170,11 @@ const holdReason = async (
   change: LoopChange,
   loop: LoopRef
 ): Promise<string | null> => {
-  const decided = (await trx.loopAction.where({ loopId: loop.loopId }).get())
-    .filter(({ decidedByUserId }) => decidedByUserId !== null)
-    .toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+  const actions = (
+    await trx.loopAction.where({ loopId: loop.loopId }).get()
+  ).toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
   if (
-    decided.some(
+    actions.some(
       (action) =>
         action.status === "rejected" &&
         isRejectedLoopChange(action.change, change)
@@ -183,13 +190,16 @@ const holdReason = async (
   if (readActionAutonomy(organization?.settings)[kind] !== "auto") {
     return "The team decides about this kind of action.";
   }
-  if (
-    decided.some(
-      (action) =>
-        action.status === "executed" &&
-        loopChangeTarget(action.change) === loopChangeTarget(change)
-    )
-  ) {
+  const last = actions.findLast(
+    (action) =>
+      action.status === "executed" &&
+      loopChangeTarget(action.change) === loopChangeTarget(change)
+  );
+  const isReopened =
+    last?.change.kind === "set_resolution" &&
+    last.change.value === "unresolved";
+  // Resolving a loop that somebody agreed to reopen is what they wait for.
+  if (last?.decidedByUserId && !isReopened) {
     return "It goes against what somebody accepted.";
   }
   if (change.kind !== "set_resolution") {
@@ -202,9 +212,13 @@ const holdReason = async (
     }
     case "answered":
     case "delivered": {
-      return isConclusiveWitness(await standingWitness(trx, change, loop))
-        ? null
-        : "Neither a customer nor finished linked work confirms it.";
+      const at = await witnessedAt(trx, change, loop);
+      if (!at || !isConclusiveWitness(change.witness)) {
+        return "Neither a customer nor finished linked work confirms it.";
+      }
+      return isReopened && at <= last.updatedAt
+        ? "What confirms it is from before the loop was reopened."
+        : null;
     }
     default: {
       return "Only a person closes a loop this way.";
@@ -245,7 +259,8 @@ const applyChange = async (
       await trx.concern.update(change.concernId, { state: "owed", updatedAt });
       break;
     }
-    default: {
+    case "add_label":
+    case "remove_label": {
       const enabled = change.kind === "add_label";
       const id = `${loopId}:${change.label.id}`;
       if (await trx.loopLabel.one(id).get()) {
@@ -258,6 +273,10 @@ const applyChange = async (
           loopId,
         });
       }
+      break;
+    }
+    default: {
+      change satisfies never;
     }
   }
 };
@@ -343,10 +362,9 @@ export const executeWaitingActions = async (
   return executions;
 };
 
-/** The loop an action is on, for the caller to check access to. */
 export const requireLoopAction = async (
   db: Db,
-  { actionId }: z.infer<typeof loopActionInputSchema>
+  actionId: string
 ): Promise<LoopAction> => {
   const action = await db.loopAction.one(actionId).get();
   if (!action) {
@@ -362,16 +380,23 @@ export const requireLoopAction = async (
  */
 export const runDecideLoopAction = (
   { id: actionId, loopId, organizationId }: LoopAction,
-  { decision, userId }: { decision: "accept" | "reject"; userId: string }
+  {
+    decision,
+    updatedAt,
+    userId,
+  }: { decision: "accept" | "reject"; updatedAt: Date; userId: string }
 ): Promise<{ reason: string; status: LoopActionStatus }> =>
   withLockedLoop(loopId, async (trx) => {
     const loop = { loopId, organizationId };
     // Read again: it can have changed while this waited for the loop.
-    const action = await requireLoopAction(trx, { actionId });
-    if (action.status !== "waiting") {
+    const action = await requireLoopAction(trx, actionId);
+    if (
+      action.status !== "waiting" ||
+      action.updatedAt.getTime() !== updatedAt.getTime()
+    ) {
       throw errors.conflict(
         "LOOP_ACTION_CHANGED",
-        "This action isn't waiting for a decision any more"
+        "This action changed or was decided in the meantime"
       );
     }
     let decided: { reason: string; status: LoopActionStatus };
