@@ -296,13 +296,13 @@ const conflictOf = (
   { current, want }: { current?: Action; want?: Wanted },
   { loop, snapshot }: { loop: Loop; snapshot: LoopSnapshot }
 ): Omit<Conflict, "target"> | null => {
+  const rejected = want && rejectionOf(loop, want.change);
   if (
-    isWithdrawal(want?.change) ||
+    (isWithdrawal(want?.change) && !rejected) ||
     (current && want && isSameLoopChange(want.change, current.change))
   ) {
     return null;
   }
-  const rejected = want && rejectionOf(loop, want.change);
   const action = current ?? rejected;
   if (!action) {
     const record = want && recordOf(loop, want.change);

@@ -122,11 +122,15 @@ const gateFailure = async (
           ? null
           : "Nothing shows that it was delivered.";
       }
-      if (change.value === "withdrawn") {
+      if (change.value === "withdrawn" || change.value === "unresolved") {
         const concerns = await concernsOf(trx, loop);
-        return concerns.every(({ state }) => state === "withdrawn")
-          ? null
-          : "A customer still needs it.";
+        const isWithdrawn = concerns.every(
+          ({ state }) => state === "withdrawn"
+        );
+        if (change.value === "withdrawn") {
+          return isWithdrawn ? null : "A customer still needs it.";
+        }
+        return isWithdrawn ? "No customer needs it any more." : null;
       }
       return null;
     }
