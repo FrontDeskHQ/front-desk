@@ -1,6 +1,5 @@
 import {
   autonomyKindOf,
-  hasCustomerFollowedUp,
   isConclusiveWitness,
   isRejectedLoopChange,
   isSameLoopChange,
@@ -34,14 +33,8 @@ const isWithdrawal = (change: LoopChange | undefined): boolean =>
   change?.kind === RESOLUTION && change.value === "withdrawn";
 
 /** Whether the team told the Agent to leave this kind of change alone. */
-const isOff = (
-  loop: Loop,
-  change: LoopChange,
-  events: LoopEvent[]
-): boolean => {
-  const kind = autonomyKindOf(change, {
-    isForCustomer: hasCustomerFollowedUp(events, loop.concerns),
-  });
+const isOff = (loop: Loop, change: LoopChange): boolean => {
+  const kind = autonomyKindOf(change);
   return kind !== null && loop.autonomy[kind] === "off";
 };
 
@@ -51,8 +44,7 @@ const hasLabel = (loop: Loop, { id }: { id: string }): boolean =>
 /** Everything in the snapshot that the loop doesn't say yet. */
 const wantedChanges = (
   loop: Loop,
-  { labels, owed, priority, resolution, title }: LoopSnapshot,
-  events: LoopEvent[]
+  { labels, owed, priority, resolution, title }: LoopSnapshot
 ): Wanted[] => {
   const wanted: Wanted[] = [
     ...labels.value
@@ -105,16 +97,12 @@ const wantedChanges = (
       reason: resolution.blocker.reason,
     });
   }
-  return wanted.filter(({ change }) => !isOff(loop, change, events));
+  return wanted.filter(({ change }) => !isOff(loop, change));
 };
 
 /** Why a waiting action makes no sense any more, whatever anyone believes. */
-const obsoleteReason = (
-  change: LoopChange,
-  loop: Loop,
-  events: LoopEvent[]
-): string | null => {
-  if (isOff(loop, change, events)) {
+const obsoleteReason = (change: LoopChange, loop: Loop): string | null => {
+  if (isOff(loop, change)) {
     return "The team turned this kind of action off.";
   }
   switch (change.kind) {
@@ -408,7 +396,7 @@ export const proposeActions = async ({
   const waiting = new Map<string, Action>();
   for (const action of loop.actions) {
     if (action.status === "waiting") {
-      const obsolete = obsoleteReason(action.change, loop, events);
+      const obsolete = obsoleteReason(action.change, loop);
       if (obsolete) {
         leave(action, "withdrawn", obsolete);
       } else {
@@ -417,7 +405,7 @@ export const proposeActions = async ({
     }
   }
   const wanted = new Map(
-    wantedChanges(loop, snapshot, events).map((want) => [
+    wantedChanges(loop, snapshot).map((want) => [
       loopChangeTarget(want.change),
       want,
     ])

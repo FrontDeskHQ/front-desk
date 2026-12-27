@@ -128,7 +128,7 @@ const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
   },
   set_resolution: {
     description:
-      "Marks something as answered, delivered or declined. On auto, it needs a customer's confirmation or finished linked work, and declining always waits for your team. Whatever you choose, it reopens when a customer says it still fails.",
+      "Marks something as answered, delivered or declined. On auto, it needs a customer's confirmation or finished linked work, and declining always waits for your team. Whatever you choose, it reopens when a customer or your team says it still fails.",
     label: "Resolving",
   },
   set_title: {

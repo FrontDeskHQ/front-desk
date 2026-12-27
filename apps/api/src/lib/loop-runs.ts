@@ -218,9 +218,7 @@ export const runFinishLoopRun = async (
     });
     await trx.loopRun.update(runId, {
       // Nothing to act on while every thread of the loop is deleted.
-      execution: snapshot
-        ? await executeWaitingActions(trx, { ...run, snapshot })
-        : [],
+      execution: snapshot ? await executeWaitingActions(trx, run) : [],
     });
     return { outcome: "finished" };
   });
