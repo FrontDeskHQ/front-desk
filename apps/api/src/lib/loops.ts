@@ -1,11 +1,14 @@
 import type { ServerDB } from "@live-state/sync/server";
 import {
   concernStateSchema,
-  loopActionStatusSchema,
   isLoopOpen,
+  loopActionStatusSchema,
+  loopBlockerSchema,
+  loopPrioritySchema,
   loopResolutionSchema,
   withoutDeletedThreads,
 } from "@workspace/schemas/loops";
+import { readActionAutonomy } from "@workspace/schemas/organization";
 import { z } from "zod";
 
 import type { schema } from "../live-state/schema";
@@ -74,7 +77,7 @@ export const runReadLoop = async (
     // Not included in the loop: Live-State leaves dates of included rows as text.
     db.concern.where({ loopId }).include({ thread: true }).get(),
     db.loopAction
-      .where({ loopId, status: { $in: ["waiting", "rejected"] } })
+      .where({ loopId, status: { $in: ["waiting", "executed", "rejected"] } })
       .get(),
   ]);
   if (!loop) {
@@ -89,12 +92,15 @@ export const runReadLoop = async (
       concerns.map((concern) => [concern.threadId, concern.thread])
     ).values(),
   ];
-  const [labels, regressionOf] = await Promise.all([
-    db.label.where({ enabled: true, organizationId }).get(),
-    loop.regressionOfLoopId
-      ? db.loop.one(loop.regressionOfLoopId).get()
-      : undefined,
-  ]);
+  const [workspaceLabels, loopLabels, organization, regressionOf] =
+    await Promise.all([
+      db.label.where({ enabled: true, organizationId }).get(),
+      db.loopLabel.where({ enabled: true, loopId }).get(),
+      db.organization.one(organizationId).get(),
+      loop.regressionOfLoopId
+        ? db.loop.one(loop.regressionOfLoopId).get()
+        : undefined,
+    ]);
 
   const linkedKeys = threadRows.flatMap((thread) =>
     [thread.externalIssueId, thread.externalPrId].filter((key) => key !== null)
@@ -119,9 +125,9 @@ export const runReadLoop = async (
   ]);
 
   return {
-    /** The ones that wait, and the ones a person rejected. Oldest first. */
+    /** The ones that wait, were executed or a person rejected. Oldest first. */
     actions: actions
-      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())
       .map(({ change, dependsOnActionId, id, reason, status, updatedAt }) => ({
         change,
         dependsOnActionId,
@@ -130,6 +136,8 @@ export const runReadLoop = async (
         status: loopActionStatusSchema.parse(status),
         updatedAt: updatedAt.toISOString(),
       })),
+    autonomy: readActionAutonomy(organization?.settings),
+    blocker: loopBlockerSchema.nullable().parse(loop.blocker),
     concerns: concerns.map(
       ({ accountSpecific, gist, id, state, threadId }) => ({
         accountSpecific,
@@ -140,7 +148,10 @@ export const runReadLoop = async (
       })
     ),
     id: loopId,
-    labels: labels.map(({ id, name }) => ({ id, name })),
+    /** The ones it has. Those the workspace no longer uses are left out. */
+    labels: workspaceLabels
+      .filter(({ id }) => loopLabels.some(({ labelId }) => labelId === id))
+      .map(({ id, name }) => ({ id, name })),
     linkedWork: linkedRows.map((entity) => ({
       assignees: entity.assignees,
       body: entity.body,
@@ -160,9 +171,12 @@ export const runReadLoop = async (
       url: entity.url,
     })),
     organizationId,
+    priority: loopPrioritySchema.nullable().parse(loop.priority),
     regressionOf: regressionOf ? { title: regressionOf.title } : null,
     resolution: loopResolutionSchema.parse(loop.resolution),
     threads,
     title: loop.title,
+    /** The ones it can get. */
+    workspaceLabels: workspaceLabels.map(({ id, name }) => ({ id, name })),
   };
 };

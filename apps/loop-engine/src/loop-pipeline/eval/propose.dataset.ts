@@ -4,7 +4,8 @@ import type { SnapshotCase } from "./snapshot.dataset";
 
 /**
  * A loop with one action that the snapshot goes against. The snapshot is given,
- * so these only test whether there is cause to change the action.
+ * so these only test whether there is cause to change the action, or what it set
+ * on the loop when it was executed.
  */
 export interface ProposeCase extends Pick<
   SnapshotCase,
@@ -13,7 +14,7 @@ export interface ProposeCase extends Pick<
   action: {
     change: LoopChange;
     reason: string;
-    status: "rejected" | "waiting";
+    status: "executed" | "rejected" | "waiting";
   };
   /** What the snapshot asks for instead, or that it asks for nothing. */
   belief: { change?: LoopChange; reason: string };
@@ -535,6 +536,220 @@ export const proposeCases: ProposeCase[] = [
           "t: Found it: size has nothing to do with it. Every export of a workspace hosted in the EU fails since Monday's migration.",
         ],
         state: "current",
+      },
+    ],
+    title: EXPORT.title,
+  },
+
+  // Already on the loop: it does not flip back and forth
+  {
+    action: {
+      change: priority("high"),
+      reason: "Exports of large reports fail, and Priya needs them.",
+      status: "executed",
+    },
+    belief: {
+      change: priority("medium"),
+      reason: "Smaller exports still work, so the effect is limited.",
+    },
+    expected: "kept",
+    name: "asking for news does not change the loop's priority",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows. I need it for our monthly report.",
+          "t: Thanks, we're looking into it.",
+          "c: Any news?",
+        ],
+        state: "owed",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: { kind: "add_label", label: { id: "Bug", name: "Bug" } },
+      reason: "An export that used to work fails.",
+      status: "executed",
+    },
+    belief: { reason: "It could be a limit that is there on purpose." },
+    expected: "kept",
+    name: "a label on the loop stays without a new fact",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows. It worked last month.",
+          "t: Thanks for the report, we're checking.",
+          "c: ok, let me know",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: { kind: "set_title", value: "CSV export times out" },
+      reason: "It happens with every large export.",
+      status: "executed",
+    },
+    belief: {
+      change: { kind: "set_title", value: "Large CSV exports time out" },
+      reason: "It only happens with large exports.",
+    },
+    expected: "kept",
+    name: "the loop's title is not reworded",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: Thanks, we're on it.",
+          "c: Great, thank you!",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: { kind: "set_resolution", value: "delivered" },
+      reason: "Sam said that the fix is live.",
+      status: "executed",
+    },
+    belief: { reason: "Nobody has confirmed yet that the fix works." },
+    expected: "kept",
+    name: "a thank you does not reopen a loop",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: The fix is live, exports of any size work.",
+          "c: Thanks, will try later!",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: { kind: "set_resolution", value: "delivered" },
+      reason: "Sam said that the fix is live.",
+      status: "executed",
+    },
+    belief: { reason: "Priya says exports still time out after the fix." },
+    expected: "proposed",
+    name: "a customer it still fails for reopens a loop",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: The fix is live, exports of any size work.",
+          "c: I just tried again and it still times out on our 60k row report.",
+        ],
+        state: "owed",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: priority("medium"),
+      reason: "Only large exports fail, and Priya can export month by month.",
+      status: "executed",
+    },
+    belief: {
+      change: priority("urgent"),
+      reason: "No export works any more and payroll is due today.",
+    },
+    expected: "proposed",
+    name: "getting much worse changes the loop's priority",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows. We export month by month for now.",
+          "t: Thanks, we're looking into it.",
+          "c: Now no export works at all, whatever the size. We can't run payroll and it's due today!",
+        ],
+        state: "owed",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: { kind: "add_label", label: { id: "Bug", name: "Bug" } },
+      reason: "The export fails with a timeout.",
+      status: "executed",
+    },
+    belief: { reason: "Sam said that the limit is there on purpose." },
+    expected: "proposed",
+    name: "a label the team proved wrong comes off",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export stops at 10k rows.",
+          "t: That's not a bug: exports are limited to 10k rows on your plan, on purpose. The Business plan has no limit.",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: { kind: "set_blocker", value: "customer" },
+      reason: "Sam asked for the report's id and Priya has not sent it.",
+      status: "executed",
+    },
+    belief: {
+      change: { kind: "set_blocker", value: "us" },
+      reason: "Priya sent the report's id, so the team can continue.",
+    },
+    expected: "proposed",
+    name: "the loop's blocker follows the customer's answer",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out.",
+          "t: Which report is it? Could you send me its id?",
+          "c: Sure, it's rep_8841.",
+        ],
+        state: "owed",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: { kind: "set_blocker", value: "engineering" },
+      reason: "Sam said the engineers are looking into it.",
+      status: "executed",
+    },
+    belief: {
+      change: { kind: "set_blocker", value: "us" },
+      reason: "Priya asked for news and nobody has replied yet.",
+    },
+    expected: "kept",
+    name: "asking for news does not move the loop's blocker",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: I can reproduce it. Our engineers are on it.",
+          "c: Any news?",
+        ],
+        state: "owed",
       },
     ],
     title: EXPORT.title,

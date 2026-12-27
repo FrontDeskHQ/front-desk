@@ -22,7 +22,10 @@ export const lines = (items: object[]): string =>
 export const labeled = <T>(items: T[], prefix: string) =>
   items.map((item, index) => ({ item, label: `${prefix}${index + 1}` }));
 
-/** The loop, its conversations and its linked work, as every prompt shows them. */
+/**
+ * The loop, its conversations and its linked work, as every prompt shows them,
+ * with the messages and the linked work behind the ids it uses.
+ */
 export const describeLoop = ({
   events,
   linkedWork,
@@ -37,6 +40,14 @@ export const describeLoop = ({
   const threadLabels = new Map(
     labeled(loop.threads, "t").map(({ item, label }) => [item.id, label])
   );
+  const messages = labeled(
+    loop.threads.flatMap((thread) => thread.messages),
+    "m"
+  );
+  const messageLabels = new Map(
+    messages.map(({ item, label }) => [item.id, label])
+  );
+  const work = labeled(linkedWork, "w");
   const concernLabels = new Map(
     concerns.map(({ item, label }) => [item.id, label])
   );
@@ -75,6 +86,7 @@ ${loop.threads
     ) => `## ${threadLabels.get(thread.id)}: ${JSON.stringify(thread.title)}
 ${lines(
   thread.messages.map((message) => ({
+    id: messageLabels.get(message.id),
     from: message.from,
     author: message.authorName,
     sentAt: message.sentAt,
@@ -88,17 +100,18 @@ ${lines(
 
 # Issues and pull requests linked to these conversations
 ${lines(
-  linkedWork.map((work) => ({
-    type: work.type,
-    conversations: work.threadIds.map((id) => threadLabels.get(id)),
-    title: work.title,
-    state: work.isDraft ? "draft" : work.state,
-    outcome: work.outcome,
-    ...(work.replacedBy && { replacedBy: work.replacedBy }),
-    closedAt: work.closedAt,
-    assignees: work.assignees,
-    body: clip(work.body ?? "", MAX_BODY_CHARS),
+  work.map(({ item, label }) => ({
+    id: label,
+    type: item.type,
+    conversations: item.threadIds.map((id) => threadLabels.get(id)),
+    title: item.title,
+    state: item.isDraft ? "draft" : item.state,
+    outcome: item.outcome,
+    ...(item.replacedBy && { replacedBy: item.replacedBy }),
+    closedAt: item.closedAt,
+    assignees: item.assignees,
+    body: clip(item.body ?? "", MAX_BODY_CHARS),
   }))
 )}`;
-  return { concerns, description };
+  return { concerns, description, messages, work };
 };

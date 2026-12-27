@@ -1,6 +1,6 @@
 # 0027 — Two pipelines, one action funnel
 
-**Status:** Accepted (thread pipeline built, loop pipeline has its trigger, snapshot and propose blocks, the last one only for changes to the loop itself and to who is owed) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
+**Status:** Accepted (thread pipeline built, loop pipeline has all four blocks, but only for changes to the loop itself and to who is owed) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
 
 ## Context
 
@@ -33,5 +33,5 @@ Timers are fixed product rules, not chosen by the Agent.
 - The thread read, its wholesale replacement and its partial-execution republishing retire. The feed shows proposed actions, and "needs you" becomes computable: an action waits for a human, or the blocker is us and there is nothing to propose.
 - Run records exist per thread (thread pipeline) and per loop (loop pipeline).
 - Autonomy reduces to one question per action at one point (block 4). It gets its own design session.
-- Outbound messages trigger runs again, as bookkeeping. This partly supersedes [ADR 0017](./0017-inbound-only-trigger-causality.md): the thread run marks the concerns a reply addressed as current, and the loop run reconciles the actions it affects. Reading what the team said never makes the Agent act.
-- In the glossary, Thread read, Synthesis, Autonomy stage, Inline suggestion and Entity finished retire. Run, Run record, Trigger, Read hint and Action gate are rewritten for both pipelines, and Action is a new entry. Grounding and Witness become inputs to autonomy, not gates: they decide whether an action may run on its own, not whether it is safe at all.
+- Outbound messages trigger runs again, as bookkeeping. This partly supersedes [ADR 0017](./0017-inbound-only-trigger-causality.md): the thread run marks the concerns a reply addressed as current, and the loop run reconciles the actions it affects. What the team said can change what the Agent believes about the loop, so it can lead to new actions.
+- In the glossary, Thread read, Synthesis, Autonomy stage, Inline suggestion and Entity finished retire. Run, Run record, Trigger, Read hint and Action gate are rewritten for both pipelines, and Action is a new entry. Grounding and Witness become inputs to autonomy, not gates: they decide whether an action may run on its own, not whether it is safe at all. The one exception: a loop is never set to delivered without any witness.

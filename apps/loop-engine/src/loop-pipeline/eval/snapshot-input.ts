@@ -1,4 +1,5 @@
 import type { LoopEvent } from "@workspace/schemas/loops";
+import { getDefaultActionAutonomy } from "@workspace/schemas/signals";
 
 import { toMessages } from "../../thread-pipeline/eval/conversation";
 import type { SnapshotInput } from "../build-snapshot";
@@ -54,6 +55,8 @@ export const toSnapshotInput = ({
     })),
     loop: {
       actions: [],
+      autonomy: getDefaultActionAutonomy(),
+      blocker: null,
       concerns: threads.map(({ gist, state }, index) => ({
         accountSpecific: false,
         gist,
@@ -62,9 +65,10 @@ export const toSnapshotInput = ({
         threadId: `thread-${index}`,
       })),
       id: "loop",
-      labels: LABELS.map((name) => ({ id: name, name })),
+      labels: [],
       linkedWork: [],
       organizationId: "eval",
+      priority: null,
       regressionOf: null,
       resolution: "unresolved",
       threads: conversations.map((messages, index) => ({
@@ -73,6 +77,7 @@ export const toSnapshotInput = ({
         title: "",
       })),
       title,
+      workspaceLabels: LABELS.map((name) => ({ id: name, name })),
     },
     now: new Date("2026-12-18T09:00:00.000Z"),
     related: {

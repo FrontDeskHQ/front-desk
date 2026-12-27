@@ -6,19 +6,25 @@ import { describeLoop, labeled, lines } from "./describe-loop";
 import type { Loop } from "./describe-loop";
 import type { LinkedWork } from "./linked-work";
 
-/** An action a person can see or has rejected, that the snapshot disagrees with. */
+/**
+ * Something the snapshot disagrees with: an action a person can see or has
+ * rejected, or what the loop already says.
+ */
 export interface Conflict {
   /** What the Agent believes now, in words. */
   belief: string;
   beliefReason: string;
-  /** The action's change, in words. */
+  /** The action's change, in words. For a recorded one, what the loop says. */
   proposal: string;
-  proposalReason: string;
+  proposalReason: string | null;
   /** What a person said no to that resembles what the Agent believes now. */
   rejected: { at: string; suggestion: string } | null;
-  /** When the action was proposed or last updated, or when it was rejected. */
-  since: string;
-  status: "rejected" | "waiting";
+  /**
+   * When the action was proposed or last updated, was rejected, or was executed.
+   * Null when the loop was opened with it.
+   */
+  since: string | null;
+  status: "recorded" | "rejected" | "waiting";
   target: string;
 }
 
@@ -40,6 +46,9 @@ Answer false when both are defensible and nothing new bears on it. A person may 
 # A suggestion that is "rejected"
 A person on the team said no to it, and the Agent wants to suggest it again, sometimes in other words. "change": true means they are asked again. Answer true only when something that happened after the rejection makes a real difference to this point: a message marked new or linked work that closed since, which the person could not have known. The Agent being sure, the old arguments, or a customer repeating themselves are no cause.
 A waiting suggestion can have "alreadyRejected": a person said no to that before. If the new belief comes down to the same, these rules apply to it too.
+
+# A suggestion that is "recorded"
+It was carried out, or the loop started with it: the loop says this now, and the Agent wants to change it. "change": true means the loop is changed. The rules for a waiting suggestion apply. The team works with what is recorded, so it must not flip back and forth either: when both are defensible and nothing new bears on it, answer false.
 
 Reason first: name the new fact and who said it or where it is recorded, or say that there is none. One sentence. Refer to customers by name, never by ids such as t1.
 

@@ -11,6 +11,7 @@ import type { ConcernChange, LoopEvent } from "@workspace/schemas/loops";
 import { decodeTime, encodeTime, isValid } from "ulid";
 import { z } from "zod";
 
+import { withLockedRows } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
@@ -171,11 +172,14 @@ const requireLoop = async (
 
 /** What a change to a known concern means for its loop. */
 const loopEventsOfChange = (
-  { concernId, followUpMessageIds, replyMessageIds, state }: ConcernChange,
   {
-    newMessageIds,
+    concernId,
+    followUpMessageIds,
+    replyMessageIds,
+    state,
     stateBefore,
-  }: { newMessageIds: string[]; stateBefore: string }
+  }: ConcernChange,
+  newMessageIds: string[]
 ): LoopEvent[] => {
   const events: LoopEvent[] = [];
   const isNewState = state !== stateBefore;
@@ -219,106 +223,116 @@ export const runSaveThreadRun = async (
   const wokenLoopIds = new Set<string>();
 
   try {
-    await db.transaction(async ({ trx }) => {
-      // First, so a run that lost the race stops here.
-      await trx.threadRun.insert({
-        completedAt: now,
-        concernChanges,
-        id: `${threadId}:${number}`,
-        messageIds,
-        number,
-        organizationId,
-        placements,
-        startedAt: run.startedAt,
-        threadId,
-      });
+    await withLockedRows(
+      [{ column: "threadId", table: "concern", value: threadId }],
+      async (trx) => {
+        // First, so a run that lost the race stops here.
+        await trx.threadRun.insert({
+          completedAt: now,
+          concernChanges,
+          id: `${threadId}:${number}`,
+          messageIds,
+          number,
+          organizationId,
+          placements,
+          startedAt: run.startedAt,
+          threadId,
+        });
 
-      // Before the changes, so loops are checked as the run saw them. A change
-      // can close the loop a new concern joins, when the customer withdraws and
-      // asks again in one run, and every retry would be refused the same way.
-      // Whether a concern is account-specific does count as this run judged it.
-      const judged = new Map(
-        concernChanges.map((change) => [change.concernId, change])
-      );
-      for (const placement of placements) {
-        const { accountSpecific, concernId, gist, loop, state } = placement;
-        if (loop.kind === "opened") {
-          if (loop.regressionOfLoopId) {
-            await requireLoop(trx, {
-              id: loop.regressionOfLoopId,
-              isOpen: false,
+        // Before the changes, so loops are checked as the run saw them. A change
+        // can close the loop a new concern joins, when the customer withdraws and
+        // asks again in one run, and every retry would be refused the same way.
+        // Whether a concern is account-specific does count as this run judged it.
+        const judged = new Map(
+          concernChanges.map((change) => [change.concernId, change])
+        );
+        for (const placement of placements) {
+          const { accountSpecific, concernId, gist, loop, state } = placement;
+          if (loop.kind === "opened") {
+            if (loop.regressionOfLoopId) {
+              await requireLoop(trx, {
+                id: loop.regressionOfLoopId,
+                isOpen: false,
+                organizationId,
+              });
+            }
+            await trx.loop.insert({
+              blocker: null,
+              createdAt: now,
+              id: loop.id,
+              organizationId,
+              priority: null,
+              regressionOfLoopId: loop.regressionOfLoopId,
+              resolution: "unresolved",
+              title: loop.title,
+              updatedAt: now,
+            });
+          } else {
+            const { concerns } = await requireLoop(trx, {
+              id: loop.id,
+              isOpen: true,
               organizationId,
             });
+            const isShareable = isLoopShareable(
+              concerns.map((concern) => judged.get(concern.id) ?? concern)
+            );
+            if (accountSpecific || !isShareable) {
+              throw errors.conflict(
+                "LOOP_NOT_SHAREABLE",
+                "One customer's own request never shares a loop"
+              );
+            }
           }
-          await trx.loop.insert({
+          await trx.concern.insert({
+            accountSpecific,
             createdAt: now,
-            id: loop.id,
+            gist,
+            id: concernId,
+            loopId: loop.id,
             organizationId,
-            regressionOfLoopId: loop.regressionOfLoopId,
-            resolution: "unresolved",
-            title: loop.title,
+            state,
+            threadId,
             updatedAt: now,
           });
-        } else {
-          const { concerns } = await requireLoop(trx, {
-            id: loop.id,
-            isOpen: true,
+          await recordLoopEvent(trx, {
+            event: { concernId, kind: "concern_attached", messageIds },
+            loopId: loop.id,
             organizationId,
           });
-          const isShareable = isLoopShareable(
-            concerns.map((concern) => judged.get(concern.id) ?? concern)
-          );
-          if (accountSpecific || !isShareable) {
+          wokenLoopIds.add(loop.id);
+        }
+
+        for (const change of concernChanges) {
+          const { accountSpecific, concernId, gist, state, stateBefore } =
+            change;
+          const concern = await trx.concern.one(concernId).get();
+          if (concern?.threadId !== threadId) {
+            throw errors.notFound("concern", { id: concernId });
+          }
+          // A loop run can mark it as owed meanwhile, and that must not be undone.
+          if (concern.state !== stateBefore) {
             throw errors.conflict(
-              "LOOP_NOT_SHAREABLE",
-              "One customer's own request never shares a loop"
+              "CONCERN_CHANGED",
+              "The state of a concern changed during the run"
             );
           }
-        }
-        await trx.concern.insert({
-          accountSpecific,
-          createdAt: now,
-          gist,
-          id: concernId,
-          loopId: loop.id,
-          organizationId,
-          state,
-          threadId,
-          updatedAt: now,
-        });
-        await recordLoopEvent(trx, {
-          event: { concernId, kind: "concern_attached", messageIds },
-          loopId: loop.id,
-          organizationId,
-        });
-        wokenLoopIds.add(loop.id);
-      }
-
-      for (const change of concernChanges) {
-        const { accountSpecific, concernId, gist, state } = change;
-        const concern = await trx.concern.one(concernId).get();
-        if (concern?.threadId !== threadId) {
-          throw errors.notFound("concern", { id: concernId });
-        }
-        await trx.concern.update(concernId, {
-          accountSpecific,
-          gist,
-          state,
-          updatedAt: now,
-        });
-        for (const event of loopEventsOfChange(change, {
-          newMessageIds: messageIds,
-          stateBefore: concern.state,
-        })) {
-          await recordLoopEvent(trx, {
-            event,
-            loopId: concern.loopId,
-            organizationId,
+          await trx.concern.update(concernId, {
+            accountSpecific,
+            gist,
+            state,
+            updatedAt: now,
           });
-          wokenLoopIds.add(concern.loopId);
+          for (const event of loopEventsOfChange(change, messageIds)) {
+            await recordLoopEvent(trx, {
+              event,
+              loopId: concern.loopId,
+              organizationId,
+            });
+            wokenLoopIds.add(concern.loopId);
+          }
         }
       }
-    });
+    );
     // Only after the commit: an earlier job could run before the events exist.
     for (const loopId of wokenLoopIds) {
       enqueueLoopRun(loopId).catch((error) => {

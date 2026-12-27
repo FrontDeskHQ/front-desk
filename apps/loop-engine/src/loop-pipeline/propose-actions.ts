@@ -1,4 +1,10 @@
-import { loopChangeTarget } from "@workspace/schemas/loops";
+import {
+  autonomyKindOf,
+  isConclusiveWitness,
+  isRejectedLoopChange,
+  isSameLoopChange,
+  loopChangeTarget,
+} from "@workspace/schemas/loops";
 import type {
   LoopActionOutcome,
   LoopChange,
@@ -21,9 +27,14 @@ interface Wanted {
 const RESOLUTION = "set_resolution";
 const BLOCKER = "set_blocker";
 
-const isSameChange = (a: LoopChange, b: LoopChange): boolean =>
-  loopChangeTarget(a) === loopChangeTarget(b) &&
-  ("value" in a && "value" in b ? a.value === b.value : true);
+/** Whether the team told the Agent to leave this kind of change alone. */
+const isOff = (loop: Loop, change: LoopChange): boolean => {
+  const kind = autonomyKindOf(change);
+  return kind !== null && loop.autonomy[kind] === "off";
+};
+
+const hasLabel = (loop: Loop, { id }: { id: string }): boolean =>
+  loop.labels.some((label) => label.id === id);
 
 /** Everything in the snapshot that the loop doesn't say yet. */
 const wantedChanges = (
@@ -31,14 +42,18 @@ const wantedChanges = (
   { labels, owed, priority, resolution, title }: LoopSnapshot
 ): Wanted[] => {
   const wanted: Wanted[] = [
-    {
-      change: { kind: "set_priority", value: priority.value },
-      reason: priority.reason,
-    },
-    ...labels.value.map((label) => ({
-      change: { kind: "add_label" as const, label },
-      reason: labels.reason,
-    })),
+    ...labels.value
+      .filter((label) => !hasLabel(loop, label))
+      .map((label) => ({
+        change: { kind: "add_label" as const, label },
+        reason: labels.reason,
+      })),
+    ...loop.labels
+      .filter((label) => !labels.value.some(({ id }) => id === label.id))
+      .map((label) => ({
+        change: { kind: "remove_label" as const, label },
+        reason: labels.reason,
+      })),
     // Without a reason it already was owed.
     ...owed.flatMap(({ concernId, reason }) =>
       reason === null
@@ -46,6 +61,12 @@ const wantedChanges = (
         : [{ change: { concernId, kind: "mark_owed" as const }, reason }]
     ),
   ];
+  if (priority.value !== loop.priority) {
+    wanted.push({
+      change: { kind: "set_priority", value: priority.value },
+      reason: priority.reason,
+    });
+  }
   if (title.value !== loop.title) {
     wanted.push({
       change: { kind: "set_title", value: title.value },
@@ -54,34 +75,62 @@ const wantedChanges = (
   }
   if (resolution.value !== loop.resolution) {
     wanted.push({
-      change: { kind: RESOLUTION, value: resolution.value },
+      change: {
+        kind: RESOLUTION,
+        value: resolution.value,
+        ...("witness" in resolution && { witness: resolution.witness }),
+      },
       reason: resolution.reason,
     });
   }
-  if (resolution.value === "unresolved") {
+  if (
+    resolution.value === "unresolved" &&
+    resolution.blocker.value !== loop.blocker
+  ) {
     wanted.push({
-      change: { kind: "set_blocker", value: resolution.blocker.value },
+      change: { kind: BLOCKER, value: resolution.blocker.value },
       reason: resolution.blocker.reason,
     });
   }
-  return wanted;
+  return wanted.filter(({ change }) => !isOff(loop, change));
 };
 
 /** Why a waiting action makes no sense any more, whatever anyone believes. */
 const obsoleteReason = (change: LoopChange, loop: Loop): string | null => {
+  if (isOff(loop, change)) {
+    return "The team turned this kind of action off.";
+  }
   switch (change.kind) {
     case "set_title": {
       return change.value === loop.title ? "The loop has this title." : null;
+    }
+    case "set_priority": {
+      return change.value === loop.priority
+        ? "The loop has this priority."
+        : null;
     }
     case "set_resolution": {
       return change.value === loop.resolution
         ? "The loop has this resolution."
         : null;
     }
+    case "set_blocker": {
+      return change.value === loop.blocker
+        ? "The loop has this blocker."
+        : null;
+    }
     case "add_label": {
-      return loop.labels.some(({ id }) => id === change.label.id)
+      if (hasLabel(loop, change.label)) {
+        return "The loop has this label.";
+      }
+      return loop.workspaceLabels.some(({ id }) => id === change.label.id)
         ? null
         : "The workspace no longer uses this label.";
+    }
+    case "remove_label": {
+      return hasLabel(loop, change.label)
+        ? null
+        : "The loop no longer has this label.";
     }
     case "mark_owed": {
       const concern = loop.concerns.find(({ id }) => id === change.concernId);
@@ -119,6 +168,9 @@ const inWords = (change: LoopChange, loop: Loop): string => {
     case "add_label": {
       return `Add the label ${JSON.stringify(change.label.name)}`;
     }
+    case "remove_label": {
+      return `Leave out the label ${JSON.stringify(change.label.name)}`;
+    }
     default: {
       return `Record that we owe an update to ${customerOf(loop, change.concernId)}`;
     }
@@ -128,7 +180,7 @@ const inWords = (change: LoopChange, loop: Loop): string => {
 /** What the snapshot says when it doesn't ask for a waiting action's change. */
 const beliefWithout = (
   { kind }: LoopChange,
-  { labels, resolution, title }: LoopSnapshot
+  { labels, priority, resolution, title }: LoopSnapshot
 ): { belief: string; beliefReason: string } => {
   switch (kind) {
     case "set_title": {
@@ -143,8 +195,26 @@ const beliefWithout = (
         beliefReason: resolution.reason,
       };
     }
+    case "set_priority": {
+      return {
+        belief: "The recorded priority is right",
+        beliefReason: priority.reason,
+      };
+    }
+    case "set_blocker": {
+      return {
+        belief: "The loop waits on who is recorded",
+        beliefReason:
+          resolution.value === "unresolved"
+            ? resolution.blocker.reason
+            : resolution.reason,
+      };
+    }
     case "add_label": {
       return { belief: "Not this label", beliefReason: labels.reason };
+    }
+    case "remove_label": {
+      return { belief: "The label fits", beliefReason: labels.reason };
     }
     default: {
       return {
@@ -156,19 +226,64 @@ const beliefWithout = (
   }
 };
 
-/**
- * The rejection a change runs into. The Agent words a title differently every
- * time, so any rejected title counts.
- */
+/** The rejection a change runs into, the closest one first. */
 const rejectionOf = (loop: Loop, change: LoopChange): Action | undefined => {
   const rejected = loop.actions.filter(({ status }) => status === "rejected");
   return (
-    rejected.findLast((action) => isSameChange(action.change, change)) ??
-    rejected.findLast(
-      (action) =>
-        change.kind === "set_title" && action.change.kind === "set_title"
-    )
+    rejected.findLast((action) => isSameLoopChange(action.change, change)) ??
+    rejected.findLast((action) => isRejectedLoopChange(action.change, change))
   );
+};
+
+/** What the loop says now where this change would change it. */
+const recordedChange = (loop: Loop, change: LoopChange): LoopChange | null => {
+  switch (change.kind) {
+    case "set_title": {
+      return { kind: "set_title", value: loop.title };
+    }
+    case "set_priority": {
+      return loop.priority && { kind: "set_priority", value: loop.priority };
+    }
+    case "set_blocker": {
+      return loop.blocker && { kind: "set_blocker", value: loop.blocker };
+    }
+    case "set_resolution": {
+      return { kind: "set_resolution", value: loop.resolution };
+    }
+    case "add_label": {
+      return { kind: "remove_label", label: change.label };
+    }
+    case "remove_label": {
+      return { kind: "add_label", label: change.label };
+    }
+    default: {
+      // Being owed is news every time, and a reply ends it.
+      return null;
+    }
+  }
+};
+
+/**
+ * What a change would undo: what the loop says now, with the action that set it
+ * if there was one. Null when nobody has judged it yet.
+ */
+const recordOf = (
+  loop: Loop,
+  change: LoopChange
+): { action?: Action; change: LoopChange } | null => {
+  const recorded = recordedChange(loop, change);
+  if (!recorded) {
+    return null;
+  }
+  const action = loop.actions.findLast(
+    ({ change: executed, status }) =>
+      status === "executed" && isSameLoopChange(executed, recorded)
+  );
+  // How every loop starts.
+  const isDefault =
+    recorded.kind === "remove_label" ||
+    (recorded.kind === "set_resolution" && recorded.value === "unresolved");
+  return isDefault && !action ? null : { action, change: recorded };
 };
 
 /** What a model has to judge at this target, if the snapshot goes against it. */
@@ -176,13 +291,24 @@ const conflictOf = (
   { current, want }: { current?: Action; want?: Wanted },
   { loop, snapshot }: { loop: Loop; snapshot: LoopSnapshot }
 ): Omit<Conflict, "target"> | null => {
+  if (current && want && isSameLoopChange(want.change, current.change)) {
+    return null;
+  }
   const rejected = want && rejectionOf(loop, want.change);
   const action = current ?? rejected;
-  if (
-    !action ||
-    (current && want && isSameChange(want.change, current.change))
-  ) {
-    return null;
+  if (!action) {
+    const record = want && recordOf(loop, want.change);
+    return record
+      ? {
+          belief: inWords(want.change, loop),
+          beliefReason: want.reason,
+          proposal: inWords(record.change, loop),
+          proposalReason: record.action?.reason ?? null,
+          rejected: null,
+          since: record.action?.updatedAt ?? null,
+          status: "recorded",
+        }
+      : null;
   }
   return {
     ...(want
@@ -198,12 +324,20 @@ const conflictOf = (
   };
 };
 
+/** Whether the same resolution now has a witness that can stand by itself. */
+const isBetterShown = (want: Wanted, current: Action): boolean =>
+  want.change.kind === RESOLUTION &&
+  current.change.kind === RESOLUTION &&
+  isConclusiveWitness(want.change.witness) &&
+  !isConclusiveWitness(current.change.witness);
+
 /**
  * The propose block: turns what the run believes into actions. The snapshot
  * judges the loop fresh every time, so it can differ from an action for no
  * reason. Where it agrees, or nothing stands in the way, this decides by itself.
- * Where it goes against an action that waits or was rejected, a model says
- * whether there is cause. It never comes up with a third value.
+ * Where it goes against an action that waits or was rejected, or against what the
+ * loop already says, a model says whether there is cause. It never comes up with
+ * a third value.
  *
  * The resolution is settled first. When the snapshot's own resolution does not
  * stand, what it says about the blocker and about who is owed doesn't either.
@@ -257,12 +391,12 @@ export const proposeActions = async ({
     (target) => target !== RESOLUTION
   );
   const conflicts = targets.flatMap((target) => {
-    const { current, want } = at(target);
+    const { current } = at(target);
     // These follow the resolution below, so there is nothing to judge.
     const isFollowing =
       (current?.dependsOnActionId &&
         (resolutionConflict || !waiting.has(RESOLUTION))) ||
-      (target === BLOCKER && !want);
+      (target === BLOCKER && snapshot.resolution.value !== "unresolved");
     const conflict = isFollowing
       ? null
       : conflictOf(at(target), { loop, snapshot });
@@ -285,9 +419,12 @@ export const proposeActions = async ({
     outcomes.push({
       ...want,
       actionId,
-      // Nobody is owed news of a resolution that isn't decided yet.
+      // Nobody is owed news of a resolution that isn't decided yet, and nobody
+      // blocks a loop before it is reopened.
       dependsOnActionId:
-        want.change.kind === "mark_owed" ? (root?.id ?? null) : null,
+        want.change.kind === "mark_owed" || want.change.kind === BLOCKER
+          ? (root?.id ?? null)
+          : null,
       outcome: current ? "updated" : "proposed",
     });
     return actionId;
@@ -299,14 +436,17 @@ export const proposeActions = async ({
     const verdict = verdicts.get(target);
     if (verdict && !verdict.isChanged) {
       const rejected = want && rejectionOf(loop, want.change);
+      const record = want && recordOf(loop, want.change);
       if (current) {
         leave(current, "kept", verdict.reason);
       } else if (rejected) {
         leave(rejected, "still_rejected", verdict.reason);
+      } else if (record?.action) {
+        leave(record.action, "kept", verdict.reason);
       }
       return current ?? null;
     }
-    if (want && (!current || verdict)) {
+    if (want && (!current || verdict || isBetterShown(want, current))) {
       return { change: want.change, id: save(want, current) };
     }
     if (current && verdict) {
@@ -320,9 +460,9 @@ export const proposeActions = async ({
   const standing =
     root?.change.kind === RESOLUTION ? root.change.value : loop.resolution;
   const isBeliefStanding = standing === snapshot.resolution.value;
-  const isRootUpdated = outcomes.some(
-    ({ actionId, outcome }) => outcome === "updated" && actionId === root?.id
-  );
+  const isRootUpdated =
+    root?.id === waiting.get(RESOLUTION)?.id &&
+    verdicts.get(RESOLUTION)?.isChanged === true;
 
   for (const target of targets) {
     const { current, want } = at(target);

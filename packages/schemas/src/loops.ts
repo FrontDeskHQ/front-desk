@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ActionKind } from "./signals";
+
 export const loopResolutionSchema = z.enum([
   "unresolved",
   "answered",
@@ -77,6 +79,8 @@ export const concernChangeSchema = z.object({
   /** New team messages about it, even when they leave it as it was. */
   replyMessageIds: z.array(z.string()),
   state: concernStateSchema,
+  /** Its state when the run read it. */
+  stateBefore: concernStateSchema,
 });
 export type ConcernChange = z.infer<typeof concernChangeSchema>;
 
@@ -112,6 +116,19 @@ export interface LoopEvent {
   /** The new messages it comes from. */
   messageIds: string[];
 }
+
+/** What shows that a loop is resolved. See Witness in CONTEXT.md. */
+export const loopWitnessSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("customer_confirmed"), messageId: z.string() }),
+  z.object({ externalKey: z.string(), kind: z.literal("entity_settled") }),
+  z.object({ kind: z.literal("team_stated"), messageId: z.string() }),
+]);
+export type LoopWitness = z.infer<typeof loopWitnessSchema>;
+
+/** Whether it is enough to resolve a loop without a person. */
+export const isConclusiveWitness = (
+  witness: LoopWitness | null | undefined
+): boolean => Boolean(witness) && witness?.kind !== "team_stated";
 
 const relatedEntitySchema = z.object({
   externalKey: z.string(),
@@ -163,6 +180,8 @@ export const loopSnapshotSchema = z.object({
     z.object({
       reason: z.string(),
       value: loopResolutionSchema.exclude(["unresolved"]),
+      /** Left out when nothing the Agent pointed to shows it. */
+      witness: loopWitnessSchema.optional(),
     }),
   ]),
   title: z.object({ reason: z.string(), value: z.string().min(1) }),
@@ -176,10 +195,18 @@ export type LoopSnapshot = z.infer<typeof loopSnapshotSchema>;
 export const loopChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set_title"), value: z.string().min(1) }),
   z.object({ kind: z.literal("set_priority"), value: loopPrioritySchema }),
-  z.object({ kind: z.literal("set_resolution"), value: loopResolutionSchema }),
+  z.object({
+    kind: z.literal("set_resolution"),
+    value: loopResolutionSchema,
+    witness: loopWitnessSchema.optional(),
+  }),
   z.object({ kind: z.literal("set_blocker"), value: loopBlockerSchema }),
   z.object({
     kind: z.literal("add_label"),
+    label: z.object({ id: z.string(), name: z.string() }),
+  }),
+  z.object({
+    kind: z.literal("remove_label"),
     label: z.object({ id: z.string(), name: z.string() }),
   }),
   z.object({ concernId: z.string(), kind: z.literal("mark_owed") }),
@@ -189,7 +216,8 @@ export type LoopChange = z.infer<typeof loopChangeSchema>;
 /** The thing a change is about. Each label and each concern is its own. */
 export const loopChangeTarget = (change: LoopChange): string => {
   switch (change.kind) {
-    case "add_label": {
+    case "add_label":
+    case "remove_label": {
       return `label:${change.label.id}`;
     }
     case "mark_owed": {
@@ -201,17 +229,58 @@ export const loopChangeTarget = (change: LoopChange): string => {
   }
 };
 
-/** Only a waiting action can change. A rejected one is kept as evidence. */
+export const isSameLoopChange = (a: LoopChange, b: LoopChange): boolean =>
+  a.kind === b.kind &&
+  loopChangeTarget(a) === loopChangeTarget(b) &&
+  ("value" in a && "value" in b ? a.value === b.value : true);
+
+/**
+ * Whether proposing this again goes against a rejection. The Agent words a
+ * title differently every time, so any rejected title counts.
+ */
+export const isRejectedLoopChange = (
+  rejected: LoopChange,
+  change: LoopChange
+): boolean =>
+  isSameLoopChange(rejected, change) ||
+  (rejected.kind === "set_title" && change.kind === "set_title");
+
+/**
+ * The autonomy setting that covers a change. Null when it always runs, because
+ * it only changes what the Agent tracks, never what anyone is told.
+ */
+export const autonomyKindOf = ({ kind }: LoopChange): ActionKind | null => {
+  switch (kind) {
+    case "add_label":
+    case "remove_label": {
+      return "apply_label";
+    }
+    case "mark_owed":
+    case "set_blocker": {
+      return null;
+    }
+    default: {
+      return kind;
+    }
+  }
+};
+
+/**
+ * Only a waiting action can change. A rejected one is kept as evidence, and a
+ * dropped one failed an action gate, so nobody is ever shown it.
+ */
 export const loopActionStatusSchema = z.enum([
   "waiting",
+  "executed",
+  "dropped",
   "withdrawn",
   "rejected",
 ]);
 export type LoopActionStatus = z.infer<typeof loopActionStatusSchema>;
 
 /**
- * What one loop run did about an action. Waiting actions it agreed with are not
- * listed: they stay exactly as they were.
+ * What a loop run's propose block did about an action. Waiting actions it agreed
+ * with are not listed: they stay exactly as they were.
  */
 export const loopActionOutcomeSchema = z.discriminatedUnion("outcome", [
   z.object({
@@ -226,7 +295,8 @@ export const loopActionOutcomeSchema = z.discriminatedUnion("outcome", [
     actionId: z.string(),
     change: loopChangeSchema,
     /**
-     * `kept`: the snapshot disagreed with it, without evidence to change it.
+     * `kept`: the snapshot disagreed with it, or with what it had set on the
+     * loop, without evidence to change it.
      * `still_rejected`: the snapshot asked for it again, without new evidence.
      */
     outcome: z.enum(["kept", "still_rejected", "withdrawn"]),
@@ -234,3 +304,11 @@ export const loopActionOutcomeSchema = z.discriminatedUnion("outcome", [
   }),
 ]);
 export type LoopActionOutcome = z.infer<typeof loopActionOutcomeSchema>;
+
+/** What a loop run's execute block did with an action that was waiting. */
+export interface LoopActionExecution {
+  actionId: string;
+  change: LoopChange;
+  outcome: Exclude<LoopActionStatus, "rejected">;
+  reason: string;
+}

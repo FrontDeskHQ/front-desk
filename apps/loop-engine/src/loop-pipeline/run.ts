@@ -11,7 +11,10 @@ import { findRelated } from "./find-related";
 import { readLinkedWork } from "./linked-work";
 import { proposeActions } from "./propose-actions";
 
-/** The snapshot and propose blocks. Neither changes anything on the loop. */
+/**
+ * The snapshot and propose blocks. Neither changes anything on the loop: the
+ * execute block runs in the API, where nobody can change the loop meanwhile.
+ */
 const workLoop = async (
   loop: Loop,
   { events, runId }: { events: LoopEvent[]; runId: string }
@@ -53,7 +56,13 @@ export const runLoopPipeline = async (loopId: string): Promise<object> => {
     loop.concerns.length > 0
       ? await workLoop(loop, { events, runId })
       : { actions: [], snapshot: null };
-  await api.mutate.loopRun.finish({ runId, ...work });
+  await api.mutate.loopRun.finish({
+    runId,
+    waitingActionIds: loop.actions
+      .filter(({ status }) => status === "waiting")
+      .map(({ id }) => id),
+    ...work,
+  });
   // Newer events may have queued this very job, so nothing else would run them.
   return run.resumed ? { ...run, next: await runLoopPipeline(loopId) } : run;
 };
