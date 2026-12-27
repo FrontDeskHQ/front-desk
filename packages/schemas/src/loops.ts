@@ -253,9 +253,15 @@ export const isRejectedLoopChange = (
 /**
  * The autonomy setting that covers a change. Null when it always runs, because
  * it only changes what the Agent tracks, never what anyone is told.
+ *
+ * That includes reopening a loop for a customer: left resolved, it closes on the
+ * team's next reply and the customer is forgotten.
  */
-export const autonomyKindOf = ({ kind }: LoopChange): ActionKind | null => {
-  switch (kind) {
+export const autonomyKindOf = (
+  change: LoopChange,
+  { isForCustomer }: { isForCustomer: boolean }
+): ActionKind | null => {
+  switch (change.kind) {
     case "add_label":
     case "remove_label": {
       return "apply_label";
@@ -264,11 +270,31 @@ export const autonomyKindOf = ({ kind }: LoopChange): ActionKind | null => {
     case "set_blocker": {
       return null;
     }
+    case "set_resolution": {
+      // Withdrawn is a fact: the action gate checks every concern.
+      return change.value === "withdrawn" ||
+        (change.value === "unresolved" && isForCustomer)
+        ? null
+        : change.kind;
+    }
     default: {
-      return kind;
+      return change.kind;
     }
   }
 };
+
+/** Whether a customer wrote about something they still need. */
+export const hasCustomerFollowedUp = (
+  events: readonly LoopEvent[],
+  concerns: readonly { id: string; state: string }[]
+): boolean =>
+  events.some(
+    ({ concernId, kind }) =>
+      kind !== "concern_current" &&
+      concerns.some(
+        ({ id, state }) => id === concernId && state !== "withdrawn"
+      )
+  );
 
 /**
  * Only a waiting action can change. A rejected one is kept as evidence, and a

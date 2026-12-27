@@ -1,6 +1,7 @@
 import type { ServerDB } from "@live-state/sync/server";
 import {
   autonomyKindOf,
+  hasCustomerFollowedUp,
   isConclusiveWitness,
   isRejectedLoopChange,
   loopChangeTarget,
@@ -10,6 +11,7 @@ import type {
   LoopActionExecution,
   LoopActionStatus,
   LoopChange,
+  LoopSnapshot,
 } from "@workspace/schemas/loops";
 import { readActionAutonomy } from "@workspace/schemas/organization";
 import { z } from "zod";
@@ -168,7 +170,7 @@ const gateFailure = async (
 const holdReason = async (
   trx: Db,
   change: LoopChange,
-  loop: LoopRef
+  { isForCustomer, ...loop }: LoopRef & { isForCustomer: boolean }
 ): Promise<string | null> => {
   const actions = (
     await trx.loopAction.where({ loopId: loop.loopId }).get()
@@ -182,7 +184,7 @@ const holdReason = async (
   ) {
     return "Somebody rejected this before.";
   }
-  const kind = autonomyKindOf(change);
+  const kind = autonomyKindOf(change, { isForCustomer });
   if (!kind) {
     return null;
   }
@@ -206,8 +208,7 @@ const holdReason = async (
     return null;
   }
   switch (change.value) {
-    case "unresolved":
-    case "withdrawn": {
+    case "unresolved": {
       return null;
     }
     case "answered":
@@ -287,8 +288,12 @@ const executeAction = async (
   action: LoopAction,
   {
     acceptedByUserId = null,
+    isForCustomer = false,
     ...loop
-  }: LoopRef & { acceptedByUserId?: string | null }
+  }: LoopRef & {
+    acceptedByUserId?: string | null;
+    isForCustomer?: boolean;
+  }
 ): Promise<LoopActionExecution> => {
   const { change, dependsOnActionId, id: actionId } = action;
   const finish = async (
@@ -318,7 +323,9 @@ const executeAction = async (
   if (failure) {
     return finish("dropped", failure);
   }
-  const hold = acceptedByUserId ? null : await holdReason(trx, change, loop);
+  const hold = acceptedByUserId
+    ? null
+    : await holdReason(trx, change, { ...loop, isForCustomer });
   if (hold) {
     return finish("waiting", hold);
   }
@@ -350,14 +357,32 @@ export const readWaitingActions = async (
  */
 export const executeWaitingActions = async (
   trx: Db,
-  loop: LoopRef
+  {
+    id: loopRunId,
+    loopId,
+    organizationId,
+    snapshot,
+  }: LoopRef & { id: string; snapshot: LoopSnapshot }
 ): Promise<LoopActionExecution[]> => {
-  const waiting = await readWaitingActions(trx, loop.loopId);
+  const loop = { loopId, organizationId };
+  const [concerns, events, waiting] = await Promise.all([
+    concernsOf(trx, loop),
+    trx.loopEvent.where({ loopRunId }).get(),
+    readWaitingActions(trx, loopId),
+  ]);
+  const isForCustomer =
+    snapshot.resolution.value === "unresolved" &&
+    hasCustomerFollowedUp(
+      events.map(({ event }) => event),
+      concerns
+    );
   const executions: LoopActionExecution[] = [];
   for (const action of waiting.toSorted(
     (a, b) => executionOrder(a) - executionOrder(b) || a.id.localeCompare(b.id)
   )) {
-    executions.push(await executeAction(trx, action, loop));
+    executions.push(
+      await executeAction(trx, action, { ...loop, isForCustomer })
+    );
   }
   return executions;
 };

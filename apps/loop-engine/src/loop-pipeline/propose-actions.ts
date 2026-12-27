@@ -1,5 +1,6 @@
 import {
   autonomyKindOf,
+  hasCustomerFollowedUp,
   isConclusiveWitness,
   isRejectedLoopChange,
   isSameLoopChange,
@@ -28,9 +29,19 @@ interface Wanted {
 const RESOLUTION = "set_resolution";
 const BLOCKER = "set_blocker";
 
+/** A fact about the concerns, so there is nothing to judge about it. */
+const isWithdrawal = (change: LoopChange | undefined): boolean =>
+  change?.kind === RESOLUTION && change.value === "withdrawn";
+
 /** Whether the team told the Agent to leave this kind of change alone. */
-const isOff = (loop: Loop, change: LoopChange): boolean => {
-  const kind = autonomyKindOf(change);
+const isOff = (
+  loop: Loop,
+  change: LoopChange,
+  events: LoopEvent[]
+): boolean => {
+  const kind = autonomyKindOf(change, {
+    isForCustomer: hasCustomerFollowedUp(events, loop.concerns),
+  });
   return kind !== null && loop.autonomy[kind] === "off";
 };
 
@@ -40,7 +51,8 @@ const hasLabel = (loop: Loop, { id }: { id: string }): boolean =>
 /** Everything in the snapshot that the loop doesn't say yet. */
 const wantedChanges = (
   loop: Loop,
-  { labels, owed, priority, resolution, title }: LoopSnapshot
+  { labels, owed, priority, resolution, title }: LoopSnapshot,
+  events: LoopEvent[]
 ): Wanted[] => {
   const wanted: Wanted[] = [
     ...labels.value
@@ -93,12 +105,16 @@ const wantedChanges = (
       reason: resolution.blocker.reason,
     });
   }
-  return wanted.filter(({ change }) => !isOff(loop, change));
+  return wanted.filter(({ change }) => !isOff(loop, change, events));
 };
 
 /** Why a waiting action makes no sense any more, whatever anyone believes. */
-const obsoleteReason = (change: LoopChange, loop: Loop): string | null => {
-  if (isOff(loop, change)) {
+const obsoleteReason = (
+  change: LoopChange,
+  loop: Loop,
+  events: LoopEvent[]
+): string | null => {
+  if (isOff(loop, change, events)) {
     return "The team turned this kind of action off.";
   }
   switch (change.kind) {
@@ -292,7 +308,10 @@ const conflictOf = (
   { current, want }: { current?: Action; want?: Wanted },
   { loop, snapshot }: { loop: Loop; snapshot: LoopSnapshot }
 ): Omit<Conflict, "target"> | null => {
-  if (current && want && isSameLoopChange(want.change, current.change)) {
+  if (
+    isWithdrawal(want?.change) ||
+    (current && want && isSameLoopChange(want.change, current.change))
+  ) {
     return null;
   }
   const rejected = want && rejectionOf(loop, want.change);
@@ -389,7 +408,7 @@ export const proposeActions = async ({
   const waiting = new Map<string, Action>();
   for (const action of loop.actions) {
     if (action.status === "waiting") {
-      const obsolete = obsoleteReason(action.change, loop);
+      const obsolete = obsoleteReason(action.change, loop, events);
       if (obsolete) {
         leave(action, "withdrawn", obsolete);
       } else {
@@ -398,7 +417,7 @@ export const proposeActions = async ({
     }
   }
   const wanted = new Map(
-    wantedChanges(loop, snapshot).map((want) => [
+    wantedChanges(loop, snapshot, events).map((want) => [
       loopChangeTarget(want.change),
       want,
     ])
@@ -468,7 +487,13 @@ export const proposeActions = async ({
       }
       return current ?? null;
     }
-    if (want && (!current || verdict || needsNewWitness(want, current, loop))) {
+    if (
+      want &&
+      (!current ||
+        verdict ||
+        (isWithdrawal(want.change) && !isWithdrawal(current.change)) ||
+        needsNewWitness(want, current, loop))
+    ) {
       return { change: want.change, id: save(want, current) };
     }
     if (current && verdict) {
