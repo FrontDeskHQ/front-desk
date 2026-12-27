@@ -88,7 +88,8 @@ export default {
         updatedAt: z.coerce.date().optional(),
       })
     ).handler(async ({ req, db }) => {
-      const label = await db.label.one(req.input.labelId).get();
+      const { labelId, updatedAt = new Date(), ...fields } = req.input;
+      const label = await db.label.one(labelId).get();
 
       if (!label) {
         throw errors.notFound("label");
@@ -98,14 +99,10 @@ export default {
         organizationId: label.organizationId,
       });
 
-      await db.label.update(req.input.labelId, {
-        name: req.input.name,
-        color: req.input.color,
-        enabled: req.input.enabled,
-        updatedAt: req.input.updatedAt ?? new Date(),
-      });
+      // A field passed as undefined would be written, not skipped.
+      await db.label.update(labelId, { ...fields, updatedAt });
 
-      return (await db.label.one(req.input.labelId).get()) ?? label;
+      return (await db.label.one(labelId).get()) ?? label;
     }),
   })),
 };

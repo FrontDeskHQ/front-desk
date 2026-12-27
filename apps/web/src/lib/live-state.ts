@@ -286,12 +286,8 @@ const { client, store } = createClient<Router>({
         });
       },
       update: ({ input, storage }) => {
-        storage.label.update(input.labelId, {
-          name: input.name,
-          color: input.color,
-          enabled: input.enabled,
-          updatedAt: input.updatedAt ?? new Date(),
-        });
+        const { labelId, updatedAt = new Date(), ...fields } = input;
+        storage.label.update(labelId, { ...fields, updatedAt });
       },
     },
     thread: {
