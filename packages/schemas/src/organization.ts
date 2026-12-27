@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { actionAutonomyMapSchema } from "./signals";
+import {
+  ACTION_KINDS,
+  actionAutonomyMapSchema,
+  autonomyLevelSchema,
+  getDefaultActionAutonomy,
+} from "./signals";
+import type { ActionKind, AutonomyLevel } from "./signals";
 
 /**
  * Where Agent-initiated issue creation lands. Distinct from
@@ -80,6 +86,29 @@ export const safeParseOrgSettings = (
   } catch {
     return organizationSettingsSchema.parse({});
   }
+};
+
+/**
+ * How far the Agent may go with each action, with the defaults filled in. Reads
+ * the raw settings one by one, so that an unrelated bad field never turns an
+ * action the team switched off back on.
+ */
+export const readActionAutonomy = (
+  settings: unknown
+): Record<ActionKind, AutonomyLevel> => {
+  const levels = getDefaultActionAutonomy();
+  const stored = z
+    .object({ actionAutonomy: z.record(z.string(), z.unknown()) })
+    .safeParse(settings);
+  for (const kind of ACTION_KINDS) {
+    const level = autonomyLevelSchema.safeParse(
+      stored.data?.actionAutonomy[kind]
+    );
+    if (level.success) {
+      levels[kind] = level.data;
+    }
+  }
+  return levels;
 };
 
 /**

@@ -1,6 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { LoopActionOutcome, LoopSnapshot } from "@workspace/schemas/loops";
+import { loopChangeTarget } from "@workspace/schemas/loops";
+import type {
+  LoopActionOutcome,
+  LoopChange,
+  LoopSnapshot,
+} from "@workspace/schemas/loops";
 import { createScorer, evalite } from "evalite";
 
 import { proposeActions } from "../propose-actions";
@@ -49,6 +54,33 @@ const toSnapshot = ({ action, belief, title }: ProposeCase): LoopSnapshot => {
   };
 };
 
+/** What an executed action left on the loop. */
+const setOnLoop = ({ change, status }: ProposeCase["action"]) => {
+  if (status !== "executed") {
+    return {};
+  }
+  switch (change.kind) {
+    case "set_priority": {
+      return { priority: change.value };
+    }
+    case "set_blocker": {
+      return { blocker: change.value };
+    }
+    case "set_resolution": {
+      return { resolution: change.value };
+    }
+    case "set_title": {
+      return { title: change.value };
+    }
+    case "add_label": {
+      return { labels: [change.label] };
+    }
+    default: {
+      return {};
+    }
+  }
+};
+
 const runCase = async (
   input: ProposeCase
 ): Promise<LoopActionOutcome | undefined> => {
@@ -74,6 +106,7 @@ const runCase = async (
     linkedWork,
     loop: {
       ...loop,
+      ...setOnLoop(action),
       actions: [
         { ...action, dependsOnActionId: null, id: "action", updatedAt },
       ],
@@ -81,8 +114,15 @@ const runCase = async (
     runId: "run",
     snapshot: toSnapshot(input),
   });
-  return outcomes.find(({ change }) => change.kind === action.change.kind);
+  const target = loopChangeTarget(action.change);
+  return outcomes.find(({ change }) => loopChangeTarget(change) === target);
 };
+
+/** What the belief asks for when it only goes against what is on the loop. */
+const undoing = ({ change }: ProposeCase["action"]): LoopChange =>
+  change.kind === "add_label"
+    ? { kind: "remove_label", label: change.label }
+    : { kind: "set_resolution", value: "unresolved" };
 
 /** A new or updated action carries the belief, any other its own change. */
 const isExpected = (
@@ -92,7 +132,10 @@ const isExpected = (
   const isBelief = expected === "proposed" || expected === "updated";
   return (
     output?.outcome === expected &&
-    isDeepStrictEqual(output.change, isBelief ? belief.change : action.change)
+    isDeepStrictEqual(
+      output.change,
+      isBelief ? (belief.change ?? undoing(action)) : action.change
+    )
   );
 };
 

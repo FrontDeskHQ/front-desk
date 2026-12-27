@@ -93,7 +93,7 @@ A concern is one thing the customer needs settled: a question, a bug report, a r
 - A withdrawn concern stays withdrawn.
 
 # Follow-ups
-List in followedUpIn the new customer messages that say something about a known concern: a detail, a correction, an answer, a complaint, "any update?", or that they no longer need it. A message that only thanks, greets or acknowledges is not a follow-up, and neither is a team message.
+List in followedUpIn the new customer messages that say something about a known concern: a detail, a correction, an answer, a complaint, "any update?", that it works now or is solved for them ("works, thanks!"), or that they no longer need it. That it works does not make the concern owed. A message that only thanks, greets or acknowledges is not a follow-up, and neither is a team message.
 
 # Replies
 List in repliedIn the new team messages that say something about a known concern: an answer, news, that it is fixed or released, a question, a refusal. List them also when the concern was current already and stays current, and list a message under every concern it is about. A message that only greets, thanks or says goodbye is not a reply, and neither is one about something else.
@@ -196,11 +196,19 @@ export const readConcerns = async (
       verdict.followedUpIn
     );
     const replyMessageIds = newMessagesFrom("team", verdict.repliedIn);
+    // The loop can owe them news this conversation says nothing about, so only
+    // a reply settles that.
+    const state =
+      concern.state === "owed" &&
+      verdict.state === "current" &&
+      replyMessageIds.length === 0
+        ? "owed"
+        : verdict.state;
     if (
       followUpMessageIds.length === 0 &&
       replyMessageIds.length === 0 &&
       gist === concern.gist &&
-      verdict.state === concern.state &&
+      state === concern.state &&
       verdict.accountSpecific === concern.accountSpecific
     ) {
       return [];
@@ -213,7 +221,8 @@ export const readConcerns = async (
         gist,
         reason: verdict.reason,
         replyMessageIds,
-        state: verdict.state,
+        state,
+        stateBefore: concern.state,
       },
     ];
   });

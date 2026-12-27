@@ -1,10 +1,6 @@
 // TODO refactor with new live-state mental model
 import { isCapability } from "@connectors/framework";
-import {
-  createServerDB,
-  router as createRouter,
-} from "@live-state/sync/server";
-import type { ServerDB, SQLStorage } from "@live-state/sync/server";
+import { router as createRouter } from "@live-state/sync/server";
 import { InviteUserEmail } from "@workspace/emails/transactional/org-invitation";
 import { earlyAccessRequestSchema } from "@workspace/schemas/early-access";
 import {
@@ -57,6 +53,7 @@ import {
 } from "../lib/widget-identity";
 import { sendWelcomeEmail } from "../trigger/send-welcome-email";
 import { privateRoute, publicRoute } from "./factories";
+import { withLockedRows } from "./locked-transaction";
 import developerActionRoute from "./router/developer-action";
 import documentationSourcesRoute from "./router/documentation-sources";
 import externalEntityRoute from "./router/external-entity";
@@ -64,6 +61,7 @@ import { ingestRoute } from "./router/ingest";
 import integrationRoute from "./router/integration";
 import labelsRoute from "./router/labels";
 import loopRoute from "./router/loop";
+import loopActionRoute from "./router/loop-action";
 import loopRunRoute from "./router/loop-run";
 import messageRoute from "./router/message";
 import onboardingRoute from "./router/onboarding";
@@ -71,7 +69,6 @@ import threadRunRoute from "./router/thread-run";
 import threadsRoute from "./router/threads";
 import updateRoute from "./router/update";
 import { schema } from "./schema";
-import { storage } from "./storage";
 
 const RESERVED_ORG_SLUGS: ReadonlySet<string> = new Set([
   "support",
@@ -102,23 +99,6 @@ const asSettingsRecord = (settings: unknown): Record<string, unknown> =>
   settings && typeof settings === "object" && !Array.isArray(settings)
     ? (settings as Record<string, unknown>)
     : {};
-
-const withLockedOrganizationSettings = async <T>(
-  organizationId: string,
-  handler: (db: ServerDB<typeof schema>) => Promise<T>
-): Promise<T> =>
-  storage.transaction(async ({ trx }) => {
-    await (
-      trx as unknown as { internalDB: SQLStorage["internalDB"] }
-    ).internalDB
-      .selectFrom("organization")
-      .select("id")
-      .where("id", "=", organizationId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    return handler(createServerDB(trx, schema));
-  });
 
 export const router = createRouter({
   schema,
@@ -183,8 +163,14 @@ export const router = createRouter({
           role: "owner",
         });
 
-        return withLockedOrganizationSettings(
-          req.input.organizationId,
+        return withLockedRows(
+          [
+            {
+              column: "id",
+              table: "organization",
+              value: req.input.organizationId,
+            },
+          ],
           async (db) => {
             const organization = await db.organization
               .one(req.input.organizationId)
@@ -233,8 +219,14 @@ export const router = createRouter({
           throw new Error("WIDGET_SIGNING_MASTER_KEY_REQUIRED");
         }
 
-        return withLockedOrganizationSettings(
-          req.input.organizationId,
+        return withLockedRows(
+          [
+            {
+              column: "id",
+              table: "organization",
+              value: req.input.organizationId,
+            },
+          ],
           async (db) => {
             const organization = await db.organization
               .one(req.input.organizationId)
@@ -1307,6 +1299,7 @@ export const router = createRouter({
     ingest: ingestRoute,
     thread: threadsRoute,
     loop: loopRoute,
+    loopAction: loopActionRoute,
     loopRun: loopRunRoute,
     threadRun: threadRunRoute,
     update: updateRoute,

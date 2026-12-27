@@ -1,10 +1,7 @@
 import { useLiveQuery } from "@live-state/sync/client";
 import { createFileRoute } from "@tanstack/react-router";
-import { safeParseOrgSettings } from "@workspace/schemas/organization";
-import {
-  AUTO_CAPABLE_ACTIONS,
-  getDefaultActionAutonomy,
-} from "@workspace/schemas/signals";
+import { readActionAutonomy } from "@workspace/schemas/organization";
+import { AUTO_CAPABLE_ACTIONS } from "@workspace/schemas/signals";
 import type { ActionKind, AutonomyLevel } from "@workspace/schemas/signals";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -102,8 +99,8 @@ const AUTONOMY_LEVEL_COPY: Record<AutonomyLevel, string> = {
 const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
   apply_label: {
     description:
-      "Labels a thread by topic, once, when it arrives in the inbox.",
-    label: "Thread labeling",
+      "Adds the labels that describe what customers need, and removes ones that no longer fit.",
+    label: "Labeling",
   },
   create_issue: {
     description:
@@ -124,6 +121,21 @@ const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
     description: "Writes a reply to the customer in the thread's composer.",
     label: "Reply drafting",
   },
+  set_priority: {
+    description:
+      "Sets how urgent something is by how much it hurts customers, and changes it when that changes.",
+    label: "Prioritizing",
+  },
+  set_resolution: {
+    description:
+      "Marks something as answered, delivered or declined, and reopens it when it still fails for a customer. On auto, it needs a customer's confirmation or finished linked work, and declining always waits for your team.",
+    label: "Resolving",
+  },
+  set_title: {
+    description:
+      "Renames something when its title no longer says what it is about.",
+    label: "Renaming",
+  },
 };
 
 /**
@@ -134,7 +146,10 @@ const AUTONOMY_COPY: Record<ActionKind, AutonomyCopy> = {
  */
 const AUTONOMY_ORDER: ActionKind[] = [
   "apply_label",
+  "set_priority",
+  "set_title",
   "link_issue",
+  "set_resolution",
   "reply",
   "create_issue",
   "link_pr",
@@ -152,10 +167,7 @@ function AutomationCard({
   settings: unknown;
   isUserOwner: boolean;
 }) {
-  const initial = useMemo(() => {
-    const parsed = safeParseOrgSettings(settings);
-    return { ...getDefaultActionAutonomy(), ...parsed.actionAutonomy };
-  }, [settings]);
+  const initial = useMemo(() => readActionAutonomy(settings), [settings]);
 
   const [pending, setPending] = useState<
     Partial<Record<ActionKind, AutonomyLevel>>

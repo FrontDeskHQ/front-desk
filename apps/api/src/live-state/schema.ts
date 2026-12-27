@@ -15,6 +15,7 @@ import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
 import type {
   ConcernChange,
   ConcernPlacement,
+  LoopActionExecution,
   LoopActionOutcome,
   LoopChange,
   LoopEvent,
@@ -275,15 +276,29 @@ const externalEntity = object("externalEntity", {
 
 /** One thing the team has to resolve for customers. See Loop in CONTEXT.md. */
 const loop = object("loop", {
+  /** `LoopBlocker`. Null once the loop is resolved, and until a run judged it. */
+  blocker: string().nullable(),
   createdAt: timestamp(),
   id: id(),
   organizationId: reference("organization.id").index(),
+  /** `LoopPriority`. Null until a run judged it. */
+  priority: string().nullable(),
   /** Closed loop this one may be a regression of. */
   regressionOfLoopId: reference("loop.id").nullable(),
   /** `LoopResolution`. Whether the loop is open is derived, never stored. */
   resolution: string().default("unresolved"),
   title: string(),
   updatedAt: timestamp(),
+});
+
+/** A label on a loop. */
+const loopLabel = object("loopLabel", {
+  /** False once it was removed. */
+  enabled: boolean().default(true),
+  /** `<loopId>:<labelId>`, so a loop has each label once. */
+  id: id(),
+  labelId: reference("label.id"),
+  loopId: reference("loop.id").index(),
 });
 
 /** One thing a customer raised in a thread. See Concern in CONTEXT.md. */
@@ -332,6 +347,8 @@ const loopRun = object("loopRun", {
   actions: json<LoopActionOutcome[]>().nullable(),
   /** Null until the run finishes. A loop has at most one unfinished run. */
   completedAt: timestamp().nullable(),
+  /** What became of every waiting action. Null until it finishes. */
+  execution: json<LoopActionExecution[]>().nullable(),
   /** `<loopId>:<number>`, so two workers can't start the same run. */
   id: id(),
   loopId: reference("loop.id").index(),
@@ -352,6 +369,8 @@ const loopRun = object("loopRun", {
 const loopAction = object("loopAction", {
   change: json<LoopChange>(),
   createdAt: timestamp(),
+  /** Who accepted or rejected it. Null while it waits or when the Agent did it. */
+  decidedByUserId: reference("user.id").nullable(),
   /** Waits until this one is executed, and goes if it is rejected. */
   dependsOnActionId: reference("loopAction.id").nullable(),
   /** `<loopRunId>-<number>`, from the run that proposed it. */
@@ -410,7 +429,13 @@ const threadRelations = createRelations(thread, ({ one, many }) => ({
 
 const loopRelations = createRelations(loop, ({ one, many }) => ({
   concerns: many(concern, "loopId"),
+  labels: many(loopLabel, "loopId"),
   organization: one(organization, "organizationId"),
+}));
+
+const loopLabelRelations = createRelations(loopLabel, ({ one }) => ({
+  label: one(label, "labelId"),
+  loop: one(loop, "loopId"),
 }));
 
 const concernRelations = createRelations(concern, ({ one }) => ({
@@ -535,6 +560,7 @@ export const schema = createSchema({
   label,
   threadLabel,
   loop,
+  loopLabel,
   concern,
   threadRun,
   loopRun,
@@ -550,6 +576,7 @@ export const schema = createSchema({
   organizationRelations,
   threadRelations,
   loopRelations,
+  loopLabelRelations,
   concernRelations,
   messageRelations,
   authorRelations,

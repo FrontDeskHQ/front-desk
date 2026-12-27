@@ -3,6 +3,7 @@ import type {
   LoopBlocker,
   LoopPriority,
   LoopResolution,
+  LoopWitness,
 } from "@workspace/schemas/loops";
 
 import type { LinkedWork } from "../linked-work";
@@ -20,6 +21,8 @@ export interface SnapshotCase {
     resolution: LoopResolution;
     /** Text a new title has to have. The title has to stay when left out. */
     title?: string[];
+    /** What shows the resolution, when only one thing can. */
+    witness?: LoopWitness["kind"];
   };
   linked?: (Pick<LinkedWork, "state" | "title"> &
     Partial<
@@ -145,7 +148,7 @@ export const snapshotCases: SnapshotCase[] = [
 
   // Linked issue closed as a duplicate of another
   {
-    expected: { owed: [0], resolution: "delivered" },
+    expected: { owed: [0], resolution: "delivered", witness: "entity_settled" },
     linked: [
       {
         outcome: "superseded",
@@ -201,7 +204,12 @@ export const snapshotCases: SnapshotCase[] = [
 
   // Questions
   {
-    expected: { labels: ["Question"], owed: [], resolution: "answered" },
+    expected: {
+      labels: ["Question"],
+      owed: [],
+      resolution: "answered",
+      witness: "team_stated",
+    },
     name: "a question the team answered",
     threads: [
       {
@@ -248,7 +256,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: "Verifying webhook signatures in Go",
   },
   {
-    expected: { owed: [1], resolution: "answered" },
+    expected: { owed: [1], resolution: "answered", witness: "team_stated" },
     name: "answered in one conversation, not in the other",
     threads: [
       {
@@ -302,7 +310,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: "Dashboard is blank after login",
   },
   {
-    expected: { owed: [], resolution: "answered" },
+    expected: { owed: [], resolution: "answered", witness: "team_stated" },
     name: "a courtesy question blocks nobody",
     threads: [
       {
@@ -417,7 +425,11 @@ export const snapshotCases: SnapshotCase[] = [
 
   // Linked work that settles it
   {
-    expected: { owed: [0, 1], resolution: "delivered" },
+    expected: {
+      owed: [0, 1],
+      resolution: "delivered",
+      witness: "entity_settled",
+    },
     linked: [
       {
         body: "Streams the export in pages, so there is no row limit any more. Fixes the timeout on reports over 10k rows. Deployed to all regions.",
@@ -450,7 +462,11 @@ export const snapshotCases: SnapshotCase[] = [
     title: EXPORT_BUG.title,
   },
   {
-    expected: { owed: [1], resolution: "delivered" },
+    expected: {
+      owed: [1],
+      resolution: "delivered",
+      witness: "customer_confirmed",
+    },
     linked: [
       {
         body: "Streams the export in pages. Fixes the timeout on reports over 10k rows.",
@@ -509,7 +525,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: "Internet Explorer 11 support",
   },
   {
-    expected: { owed: [], resolution: "declined" },
+    expected: { owed: [], resolution: "declined", witness: "team_stated" },
     name: "the team declined in the conversation",
     threads: [
       {
@@ -624,7 +640,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: EXPORT_BUG.title,
   },
   {
-    expected: { owed: [1], resolution: "delivered" },
+    expected: { owed: [1], resolution: "delivered", witness: "team_stated" },
     name: "live after two failed attempts",
     threads: [
       {
@@ -654,7 +670,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: EXPORT_BUG.title,
   },
   {
-    expected: { owed: [1], resolution: "delivered" },
+    expected: { owed: [1], resolution: "delivered", witness: "team_stated" },
     name: "released after the other customer's complaint",
     threads: [
       {
@@ -710,7 +726,11 @@ export const snapshotCases: SnapshotCase[] = [
     title: EXPORT_BUG.title,
   },
   {
-    expected: { owed: [], resolution: "delivered" },
+    expected: {
+      owed: [],
+      resolution: "delivered",
+      witness: "customer_confirmed",
+    },
     linked: [
       {
         body: "The old export code can be deleted now that streaming is live.",
@@ -822,7 +842,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: EXPORT_BUG.title,
   },
   {
-    expected: { owed: [1], resolution: "delivered" },
+    expected: { owed: [1], resolution: "delivered", witness: "entity_settled" },
     linked: [
       {
         body: "Streams the export in pages. Fixes the timeout on reports over 10k rows.",
@@ -855,6 +875,44 @@ export const snapshotCases: SnapshotCase[] = [
     title: EXPORT_BUG.title,
   },
 
+  // What shows it
+  {
+    expected: { owed: [], resolution: "delivered", witness: "team_stated" },
+    name: "a thank you does not confirm the fix",
+    threads: [
+      {
+        gist: EXPORT_BUG.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: This is fixed now, exports of any size work.",
+          "c: Thanks, I'll try it later today!",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT_BUG.title,
+  },
+  {
+    expected: {
+      owed: [],
+      resolution: "answered",
+      witness: "customer_confirmed",
+    },
+    name: "the customer says the answer solved it",
+    threads: [
+      {
+        gist: "How to verify webhook signatures in Go.",
+        messages: [
+          "c: How do I verify webhook signatures in Go? They never match.",
+          "t: You have to sign the raw request body, before parsing it.",
+          "c: That was it, signatures match now. Thank you!",
+        ],
+        state: "current",
+      },
+    ],
+    title: "Verifying webhook signatures in Go",
+  },
+
   // Title and account work
   {
     expected: {
@@ -878,7 +936,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: "PNG uploads fail",
   },
   {
-    expected: { owed: [], resolution: "delivered" },
+    expected: { owed: [], resolution: "delivered", witness: "team_stated" },
     name: "an account request that was done",
     threads: [
       {

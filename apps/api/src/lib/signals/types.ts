@@ -1,6 +1,6 @@
 import type { ServerDB } from "@live-state/sync/server";
 import type { DefaultIssueTarget } from "@workspace/schemas/organization";
-import type { Action, ActionKind } from "@workspace/schemas/signals";
+import type { Action } from "@workspace/schemas/signals";
 
 import type { schema } from "../../live-state/schema";
 
@@ -42,7 +42,7 @@ export interface ActionHandler<A extends Action = Action> {
 }
 
 /** Runtime registry keyed by action kind (call sites pass a narrowed `Action`). */
-export type ActionHandlerRegistry = Record<ActionKind, ActionHandler>;
+export type ActionHandlerRegistry = Record<Action["kind"], ActionHandler>;
 
 export interface ExecutionResult {
   succeeded: Action[];

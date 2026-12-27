@@ -394,7 +394,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { known: ["current"], new: [] },
+    expected: { followedUp: [0], known: ["current"], new: [] },
     known: [
       {
         gist: "Asks how to rotate an API key without downtime.",
@@ -406,7 +406,7 @@ export const concernCases: ConcernCase[] = [
       "t: Create a second key, switch over, then revoke the first.",
       "c: great, that worked. thank you!",
     ],
-    name: "thanks leaves it current",
+    name: "thanks for an answer that worked leaves it current",
     newCount: 1,
   },
   {
@@ -451,6 +451,45 @@ export const concernCases: ConcernCase[] = [
     newCount: 2,
   },
   {
+    expected: { known: ["owed"], new: [] },
+    known: [
+      { gist: "Slack notifications arrive twice since Monday.", state: "owed" },
+    ],
+    messages: [
+      "c: Every Slack notification arrives twice since Monday.",
+      "t: We can reproduce it and are working on a fix.",
+      "t: By the way, our support is closed on Friday.",
+    ],
+    name: "small talk does not settle news the loop owes them",
+    newCount: 1,
+  },
+  {
+    expected: { followedUp: [0], known: ["current"], new: [] },
+    known: [
+      { gist: "CSV export times out above 10,000 rows.", state: "current" },
+    ],
+    messages: [
+      "c: CSV export times out above 10k rows.",
+      "t: The fix is live now, exports of any size work.",
+      "c: Just tried it, the export works now. Perfect, thank you!",
+    ],
+    name: "confirming the fix is a follow-up",
+    newCount: 1,
+  },
+  {
+    expected: { known: ["current"], new: [] },
+    known: [
+      { gist: "CSV export times out above 10,000 rows.", state: "current" },
+    ],
+    messages: [
+      "c: CSV export times out above 10k rows.",
+      "t: The fix is live now, exports of any size work.",
+      "c: Great, thank you! Will try it tomorrow.",
+    ],
+    name: "a thank you after the fix is no follow-up",
+    newCount: 1,
+  },
+  {
     expected: { followedUp: [0], known: ["withdrawn"], new: [] },
     known: [
       { gist: "CSV export times out above 10,000 rows.", state: "current" },
@@ -465,6 +504,7 @@ export const concernCases: ConcernCase[] = [
   },
   {
     expected: {
+      followedUp: [0],
       known: ["current"],
       new: [{ about: "Schedule exports to run automatically", state: "owed" }],
     },
@@ -628,7 +668,7 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
-    expected: { known: ["current"], new: [] },
+    expected: { followedUp: [0], known: ["current"], new: [] },
     known: [
       { gist: "CSV export times out above 10,000 rows.", state: "current" },
     ],

@@ -7,9 +7,11 @@ import type { LoopActionOutcome, LoopEvent } from "@workspace/schemas/loops";
 import { ulid } from "ulid";
 import { z } from "zod";
 
+import { withLockedLoop } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
+import { executeWaitingActions, readWaitingActions } from "./loop-actions";
 
 export const startLoopRunInputSchema = z.object({ loopId: z.string() });
 export const finishLoopRunInputSchema = z.object({
@@ -17,6 +19,8 @@ export const finishLoopRunInputSchema = z.object({
   runId: z.string(),
   /** Null when every thread of the loop is deleted. */
   snapshot: loopSnapshotSchema.nullable(),
+  /** The actions that waited when the run read the loop. */
+  waitingActionIds: z.array(z.string()),
 });
 
 type Db = ServerDB<typeof schema>;
@@ -85,6 +89,7 @@ export const runStartLoopRun = async (
         await trx.loopRun.insert({
           actions: null,
           completedAt: null,
+          execution: null,
           id: runId,
           loopId,
           number,
@@ -118,21 +123,19 @@ export const runStartLoopRun = async (
 };
 
 /**
- * An action can be rejected while the run is deciding about it. The save is then
- * refused, and the retry decides with the actions as they are now.
+ * Somebody can accept or reject an action while the run is deciding. The save is
+ * then refused, and the retry decides with the loop as it is now.
  */
-const requireWaitingAction = async (
+const requireSameActions = async (
   trx: Db,
-  { actionId, loopId }: { actionId: string; loopId: string }
+  { loopId, waitingActionIds }: { loopId: string; waitingActionIds: string[] }
 ): Promise<void> => {
-  const action = await trx.loopAction.one(actionId).get();
-  if (action?.loopId !== loopId) {
-    throw errors.notFound("loop action", { id: actionId });
-  }
-  if (action.status !== "waiting") {
+  const waiting = await readWaitingActions(trx, loopId);
+  const seen = new Set(waitingActionIds);
+  if (waiting.length !== seen.size || waiting.some(({ id }) => !seen.has(id))) {
     throw errors.conflict(
       "LOOP_ACTION_CHANGED",
-      "This action stopped waiting during the run"
+      "An action was accepted or rejected during the run"
     );
   }
 };
@@ -144,17 +147,12 @@ const applyActionOutcome = async (
 ): Promise<void> => {
   const { actionId: id, change, outcome, reason } = action;
   const updatedAt = new Date();
-  if ("dependsOnActionId" in action && action.dependsOnActionId) {
-    await requireWaitingAction(trx, {
-      actionId: action.dependsOnActionId,
-      loopId,
-    });
-  }
   switch (outcome) {
     case "proposed": {
       await trx.loopAction.insert({
         change,
         createdAt: updatedAt,
+        decidedByUserId: null,
         dependsOnActionId: action.dependsOnActionId,
         id,
         loopId,
@@ -166,7 +164,6 @@ const applyActionOutcome = async (
       break;
     }
     case "updated": {
-      await requireWaitingAction(trx, { actionId: id, loopId });
       await trx.loopAction.update(id, {
         change,
         dependsOnActionId: action.dependsOnActionId,
@@ -176,7 +173,6 @@ const applyActionOutcome = async (
       break;
     }
     case "withdrawn": {
-      await requireWaitingAction(trx, { actionId: id, loopId });
       await trx.loopAction.update(id, { status: "withdrawn", updatedAt });
       break;
     }
@@ -187,29 +183,46 @@ const applyActionOutcome = async (
   }
 };
 
-/** Saves a run's snapshot and its actions together, once. */
-export const runFinishLoopRun = (
+/**
+ * Saves what a run believes and proposes, and executes what may be executed, all
+ * at once. Holds the loop, so nobody decides about its actions meanwhile.
+ */
+export const runFinishLoopRun = async (
   db: Db,
-  { actions, runId, snapshot }: z.infer<typeof finishLoopRunInputSchema>
-): Promise<{ outcome: "already_finished" | "finished" }> =>
-  db.transaction(async ({ trx }) => {
-    const run = await trx.loopRun.one(runId).get();
-    if (!run) {
-      throw errors.notFound("loop run", { id: runId });
-    }
-    if (run.completedAt) {
+  {
+    actions,
+    runId,
+    snapshot,
+    waitingActionIds,
+  }: z.infer<typeof finishLoopRunInputSchema>
+): Promise<{ outcome: "already_finished" | "finished" }> => {
+  const run = await db.loopRun.one(runId).get();
+  if (!run) {
+    throw errors.notFound("loop run", { id: runId });
+  }
+  const { loopId } = run;
+  return withLockedLoop(loopId, async (trx) => {
+    const current = await trx.loopRun.one(runId).get();
+    if (current?.completedAt) {
       return { outcome: "already_finished" };
     }
+    await requireSameActions(trx, { loopId, waitingActionIds });
     for (const action of actions) {
       await applyActionOutcome(trx, action, run);
     }
+    // First, because the action gates look at what no finished run has seen.
     await trx.loopRun.update(runId, {
       actions,
       completedAt: new Date(),
       snapshot,
     });
+    await trx.loopRun.update(runId, {
+      // Nothing to act on while every thread of the loop is deleted.
+      execution: snapshot ? await executeWaitingActions(trx, run) : [],
+    });
     return { outcome: "finished" };
   });
+};
 
 /**
  * Loops with a recent event no run has picked up, or a recent run that never

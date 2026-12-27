@@ -66,6 +66,14 @@ evalite<SnapshotCase, LoopSnapshot>("5a. Snapshot", {
       (expected, _, output) => isSame(owedOf(output), expected.owed)
     ),
     scorer(
+      "Witness",
+      "What shows that it is resolved. Has to reach 90%.",
+      (expected, _, { resolution }) =>
+        !expected.witness ||
+        ("witness" in resolution &&
+          resolution.witness?.kind === expected.witness)
+    ),
+    scorer(
       "Title",
       "Stays as it is unless it names the wrong thing.",
       (expected, { title }, output) =>

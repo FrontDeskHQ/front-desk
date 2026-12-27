@@ -104,6 +104,9 @@ export const ACTION_KINDS = [
   "link_issue",
   "create_issue",
   "apply_label",
+  "set_priority",
+  "set_title",
+  "set_resolution",
 ] as const;
 export const actionKindSchema = z.enum(ACTION_KINDS);
 export type ActionKind = z.infer<typeof actionKindSchema>;
@@ -148,11 +151,12 @@ export type ActionAutonomyMap = z.infer<typeof actionAutonomyMapSchema>;
 
 /**
  * Per-kind starting autonomy, split by audience rather than reversibility.
- * Actions that stay inside the team's own tools (labels, issue and PR
- * links) start at `auto`; each still passes its own evidence or gate before it
- * runs. The two that reach past the team start at `suggest`: `reply` because the
- * customer reads it, and `create_issue` because it adds new work to the tracker.
- * Both may still be raised to `auto`.
+ * Actions that stay inside the team's own tools (labels, priority, title, issue
+ * and PR links) start at `auto`; each still passes its own evidence or gate
+ * before it runs. The ones that reach past the team start at `suggest`: `reply`
+ * because the customer reads it, `create_issue` because it adds new work to the
+ * tracker, and `set_resolution` because it decides what customers are told. All
+ * may still be raised to `auto`.
  */
 export const DEFAULT_ACTION_AUTONOMY: Record<ActionKind, AutonomyLevel> = {
   apply_label: "auto",
@@ -160,6 +164,9 @@ export const DEFAULT_ACTION_AUTONOMY: Record<ActionKind, AutonomyLevel> = {
   link_issue: "auto",
   link_pr: "auto",
   reply: "suggest",
+  set_priority: "auto",
+  set_resolution: "suggest",
+  set_title: "auto",
 };
 
 export function getDefaultActionAutonomy(): Record<ActionKind, AutonomyLevel> {
@@ -168,8 +175,8 @@ export function getDefaultActionAutonomy(): Record<ActionKind, AutonomyLevel> {
 
 /**
  * Kinds an org may raise all the way to `auto`. Reversible actions qualify by
- * construction (undo is a receipt away). Three non-reversible kinds also
- * qualify: `create_issue`, whose `auto` has a deterministic destination in the
+ * construction (undo is a receipt away), and so do the ones that only change a
+ * loop. Three non-reversible kinds also qualify: `create_issue`, whose `auto` has a deterministic destination in the
  * org's default issue target; `link_pr`, whose only outside effect is a
  * back-reference comment on the team's own PR; and `reply`, which earns it only
  * through its [action gate](../../CONTEXT.md) — `auto` on reply means "auto
@@ -183,6 +190,9 @@ export const AUTO_CAPABLE_ACTIONS: ReadonlySet<ActionKind> = new Set([
   "create_issue",
   "link_pr",
   "reply",
+  "set_priority",
+  "set_resolution",
+  "set_title",
 ]);
 
 /**
