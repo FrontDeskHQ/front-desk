@@ -47,7 +47,7 @@ const isWitnessStanding = async (
     const message = await trx.message.one(witness.messageId).get();
     return concerns.some(({ threadId }) => threadId === message?.threadId);
   }
-  const { externalKey } = witness;
+  const { closedAt, externalKey } = witness;
   const entity = await trx.externalEntity
     .first({
       deletedAt: null,
@@ -55,8 +55,14 @@ const isWitnessStanding = async (
       organizationId: loop.organizationId,
     })
     .get();
+  if (!entity) {
+    return false;
+  }
+  const isFinished =
+    entity.merged ||
+    (entity.closedAt !== null && entity.closedAt.toISOString() === closedAt);
   return (
-    Boolean(entity?.merged || entity?.closedAt) &&
+    isFinished &&
     concerns.some(
       ({ thread }) =>
         thread.externalIssueId === externalKey ||
@@ -72,6 +78,31 @@ const standingWitness = async (
   loop: LoopRef
 ): Promise<LoopWitness | null> =>
   witness && (await isWitnessStanding(trx, witness, loop)) ? witness : null;
+
+/**
+ * Whether the team told this customer something that no finished run has looked
+ * at. Only the next run can say whether they are still owed anything.
+ */
+const wasJustTold = async (
+  trx: Db,
+  concernId: string,
+  { loopId }: LoopRef
+): Promise<boolean> => {
+  const unfinished = await trx.loopRun
+    .where({ completedAt: null, loopId })
+    .get();
+  const events = await Promise.all(
+    [null, ...unfinished.map(({ id }) => id)].map((loopRunId) =>
+      trx.loopEvent.where({ loopId, loopRunId }).get()
+    )
+  );
+  return events
+    .flat()
+    .some(
+      ({ event }) =>
+        event.kind === "concern_current" && event.concernId === concernId
+    );
+};
 
 /**
  * The action gates: why this change is not safe to make, whoever would make it.
@@ -113,9 +144,12 @@ const gateFailure = async (
       const concern = (await concernsOf(trx, loop)).find(
         ({ id }) => id === change.concernId
       );
-      return concern?.state === "current"
-        ? null
-        : "The concern is not current any more.";
+      if (concern?.state !== "current") {
+        return "The concern is not current any more.";
+      }
+      return (await wasJustTold(trx, concern.id, loop))
+        ? "The team has just written to this customer."
+        : null;
     }
     default: {
       return null;

@@ -210,12 +210,15 @@ export const runFinishLoopRun = async (
     for (const action of actions) {
       await applyActionOutcome(trx, action, run);
     }
+    // First, because the action gates look at what no finished run has seen.
     await trx.loopRun.update(runId, {
       actions,
       completedAt: new Date(),
+      snapshot,
+    });
+    await trx.loopRun.update(runId, {
       // Nothing to act on while every thread of the loop is deleted.
       execution: snapshot ? await executeWaitingActions(trx, run) : [],
-      snapshot,
     });
     return { outcome: "finished" };
   });

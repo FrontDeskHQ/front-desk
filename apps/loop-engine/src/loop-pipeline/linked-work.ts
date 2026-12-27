@@ -8,6 +8,14 @@ export type LinkedWork = Loop["linkedWork"][number] & {
   replacedBy: { outcome: string; state: string; title: string } | null;
 };
 
+/** Whether it finished by doing the work. A duplicate counts as its successor. */
+export const isDelivered = ({
+  outcome,
+  replacedBy,
+  state,
+}: LinkedWork): boolean =>
+  state === "merged" || (replacedBy?.outcome ?? outcome) === "delivered";
+
 const outcomeOf = async (
   externalKey: string,
   organizationId: string

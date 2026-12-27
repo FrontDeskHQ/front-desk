@@ -13,6 +13,7 @@ import { generateObject, SNAPSHOT_MODEL } from "../lib/model";
 import { clip, describeLoop, labeled, lines } from "./describe-loop";
 import type { Loop } from "./describe-loop";
 import type { RelatedWork } from "./find-related";
+import { isDelivered } from "./linked-work";
 import type { LinkedWork } from "./linked-work";
 
 export interface SnapshotInput {
@@ -150,11 +151,12 @@ const witnessOf = (
     };
   }
   const linked = work.find(({ label }) => label === id)?.item;
-  const isDelivered =
-    linked?.state === "merged" ||
-    (linked?.replacedBy ?? linked)?.outcome === "delivered";
-  return linked && isDelivered
-    ? { externalKey: linked.externalKey, kind: "entity_settled" }
+  return linked && isDelivered(linked)
+    ? {
+        closedAt: linked.closedAt,
+        externalKey: linked.externalKey,
+        kind: "entity_settled",
+      }
     : undefined;
 };
 

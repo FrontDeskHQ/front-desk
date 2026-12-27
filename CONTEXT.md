@@ -142,7 +142,7 @@ One event that starts a [run](#run), carried into the run as its reason for runn
 - **Linked work changed** is a fixed set of changes to a linked [external issue](#external-issue) or [pull request](#external-pull-request): its state, its assignee, a new comment, or a pull request linked to the issue. Other edits trigger nothing. A closed issue or merged pull request is evidence for the run's judgment of the resolution, not a verdict.
 - A **candidate event** is something that may or may not belong to the loop, such as an issue or pull request an engineer opened. It comes from a **matcher** outside the loop pipeline that searches open loops and sends a candidate to each plausible one. It is not a link: the run relates it or dismisses it. An **explicit reference** (a FrontDesk loop URL or ID in the issue or pull request) skips the matcher and links directly.
 - A **timer** is a fixed product rule (an owed concern left unanswered, a blocker gone quiet), never chosen by the Agent.
-- An **outbound message** is bookkeeping: the thread run marks the concerns it addressed current, and the loop run reconciles the actions it affects (a draft that is now redundant). It never makes the Agent act on what the team said ([ADR 0027](docs/adr/0027-two-pipelines-one-action-funnel.md), amending [ADR 0017](docs/adr/0017-inbound-only-trigger-causality.md)).
+- An **outbound message** is bookkeeping: the thread run marks the concerns it addressed current, and the loop run reconciles the actions it affects (a draft that is now redundant) and can propose new ones when the message changes where the loop stands (the fix is live) ([ADR 0027](docs/adr/0027-two-pipelines-one-action-funnel.md), amending [ADR 0017](docs/adr/0017-inbound-only-trigger-causality.md)).
 
 _Avoid_: the old trigger kinds `pr_matched`, `entity_finished`, `sla`, `supersede`.
 
@@ -190,7 +190,7 @@ Grounding is a _named class_, not a score, and is deliberately not called "confi
 
 ### Witness
 
-What shows that a [loop](#loop) is resolved: the one message, or the one linked issue or pull request, that the Agent points to when it proposes a resolution. Code then checks that it is still there, on one of the loop's threads, and still says so. One of three kinds:
+What shows that a [loop](#loop) is resolved: the one message, or the one linked issue or pull request, that the Agent points to when it proposes a resolution. Code then checks that it is still there, on one of the loop's threads, and for linked work that it has not been reopened since. One of three kinds:
 
 - **`customer_confirmed`**: a customer said that the thing is settled for them. Thanking is not confirming.
 - **`entity_settled`**: a linked [external pull request](#external-pull-request) merged, or a linked [external issue](#external-issue) closed with a `delivered` [outcome](#external-outcome). A duplicate counts by the outcome of the issue that replaces it.
@@ -292,7 +292,7 @@ The unit of customer conversation in FrontDesk: a single stream of messages in o
 
 ### Message direction
 
-Which side of a [thread](#thread) a message came from, derived from its author rather than stored on it. **Inbound** is the customer's side; **outbound** is the organization's. Direction decides what the thread pipeline does with a message: an inbound message may raise a [concern](#concern) or follow up on one; an outbound message is bookkeeping, marking the concerns it addressed current. Neither makes the Agent act on what the team said.
+Which side of a [thread](#thread) a message came from, derived from its author rather than stored on it. **Inbound** is the customer's side; **outbound** is the organization's. Direction decides what the thread pipeline does with a message: an inbound message may raise a [concern](#concern) or follow up on one; an outbound message never raises one, it marks the concerns it addressed current.
 
 Outbound means the author is a **member of the thread's organization** — membership, not merely an authenticated account. Historical customer authors may still reference rows in the shared `user` table, so "has a user id" answers the wrong question. Membership remains the authoritative test.
 

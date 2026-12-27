@@ -10,11 +10,13 @@ import type {
   LoopChange,
   LoopEvent,
   LoopSnapshot,
+  LoopWitness,
 } from "@workspace/schemas/loops";
 
 import type { Loop } from "./describe-loop";
 import { judgeChanges } from "./judge-changes";
 import type { Conflict } from "./judge-changes";
+import { isDelivered } from "./linked-work";
 import type { LinkedWork } from "./linked-work";
 
 type Action = Loop["actions"][number];
@@ -324,12 +326,38 @@ const conflictOf = (
   };
 };
 
-/** Whether the same resolution now has a witness that can stand by itself. */
-const isBetterShown = (want: Wanted, current: Action): boolean =>
-  want.change.kind === RESOLUTION &&
-  current.change.kind === RESOLUTION &&
-  isConclusiveWitness(want.change.witness) &&
-  !isConclusiveWitness(current.change.witness);
+/** Whether what a witness points to is still there and still says so. */
+const isWitnessStanding = (
+  witness: LoopWitness,
+  { linkedWork, loop }: { linkedWork: LinkedWork[]; loop: Loop }
+): boolean =>
+  witness.kind === "entity_settled"
+    ? linkedWork.some(
+        (work) =>
+          work.externalKey === witness.externalKey &&
+          work.closedAt === witness.closedAt &&
+          isDelivered(work)
+      )
+    : loop.threads.some(({ messages }) =>
+        messages.some(({ id }) => id === witness.messageId)
+      );
+
+/** Whether the same resolution needs the witness that the snapshot has now. */
+const needsNewWitness = (
+  want: Wanted,
+  current: Action,
+  facts: { linkedWork: LinkedWork[]; loop: Loop }
+): boolean => {
+  if (want.change.kind !== RESOLUTION || current.change.kind !== RESOLUTION) {
+    return false;
+  }
+  const { witness } = current.change;
+  return (
+    (isConclusiveWitness(want.change.witness) &&
+      !isConclusiveWitness(witness)) ||
+    (witness !== undefined && !isWitnessStanding(witness, facts))
+  );
+};
 
 /**
  * The propose block: turns what the run believes into actions. The snapshot
@@ -446,7 +474,12 @@ export const proposeActions = async ({
       }
       return current ?? null;
     }
-    if (want && (!current || verdict || isBetterShown(want, current))) {
+    if (
+      want &&
+      (!current ||
+        verdict ||
+        needsNewWitness(want, current, { linkedWork, loop }))
+    ) {
       return { change: want.change, id: save(want, current) };
     }
     if (current && verdict) {

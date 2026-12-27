@@ -120,7 +120,12 @@ export interface LoopEvent {
 /** What shows that a loop is resolved. See Witness in CONTEXT.md. */
 export const loopWitnessSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("customer_confirmed"), messageId: z.string() }),
-  z.object({ externalKey: z.string(), kind: z.literal("entity_settled") }),
+  z.object({
+    /** When it finished. Reopened and closed again, it may have ended otherwise. */
+    closedAt: z.string().nullable(),
+    externalKey: z.string(),
+    kind: z.literal("entity_settled"),
+  }),
   z.object({ kind: z.literal("team_stated"), messageId: z.string() }),
 ]);
 export type LoopWitness = z.infer<typeof loopWitnessSchema>;
