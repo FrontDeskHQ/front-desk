@@ -12,6 +12,7 @@ export const PriorityIndicator = ({ priority }: { priority: number }) => (
       className={cn(
         "w-[3px] h-3/5 rounded-full bg-primary/50",
         priority >= 1 && "bg-primary",
+        priority === 4 && "bg-destructive",
         priority === 0 && "h-1"
       )}
     />
@@ -19,6 +20,7 @@ export const PriorityIndicator = ({ priority }: { priority: number }) => (
       className={cn(
         "w-[3px] h-4/5 rounded-full bg-primary/50",
         priority >= 2 && "bg-primary",
+        priority === 4 && "bg-destructive",
         priority === 0 && "h-1"
       )}
     />
@@ -26,6 +28,7 @@ export const PriorityIndicator = ({ priority }: { priority: number }) => (
       className={cn(
         "w-[3px] h-full rounded-full bg-primary/50",
         priority >= 3 && "bg-primary",
+        priority === 4 && "bg-destructive",
         priority === 0 && "h-1"
       )}
     />

@@ -374,6 +374,9 @@ function ThreadsList() {
                         <PriorityIndicator
                           priority={getThreadPriority(thread)}
                         />
+                        <span className="sr-only">
+                          Priority: {priorityText[getThreadPriority(thread)]}
+                        </span>
                         <StatusIndicator status={getThreadStatus(thread)} />
                       </div>
                     </div>
