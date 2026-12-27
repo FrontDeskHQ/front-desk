@@ -29,7 +29,6 @@ import {
 } from "@workspace/ui/components/tooltip";
 import { getFirstTextContent, safeParseJSON } from "@workspace/ui/lib/tiptap";
 import type { schema } from "api/schema";
-import { add } from "date-fns";
 import { useAtomValue } from "jotai/react";
 import {
   Archive,
@@ -72,12 +71,7 @@ function RouteComponent() {
   ];
 
   const threadsQuery = query.thread.where({
-    deletedAt: {
-      $lt: add(new Date(), {
-        days: DAYS_UNTIL_DELETION,
-      }),
-      $not: null,
-    },
+    deletedAt: { $not: null },
     organizationId: organization?.id,
   });
 

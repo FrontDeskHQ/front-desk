@@ -74,12 +74,7 @@ function RouteComponent() {
   const thread = useLiveQuery(
     query.thread
       .where({
-        deletedAt: {
-          $lt: add(new Date(), {
-            days: DAYS_UNTIL_DELETION,
-          }),
-          $not: null,
-        },
+        deletedAt: { $not: null },
         id,
       })
       .include({
