@@ -42,8 +42,8 @@ import {
   getIssueStateLabel,
   IssueStateIndicator,
 } from "~/components/threads/issue-state";
-import { getThreadStatus } from "~/utils/thread";
-import type { includeThreadStatus } from "~/utils/thread";
+import { getThreadPriority, getThreadStatus } from "~/utils/thread";
+import type { includeThreadLoops } from "~/utils/thread";
 
 const threadChipVariants = cva(
   "flex items-center w-fit gap-1.5 cursor-default text-xs border h-6 rounded-sm px-2 has-[>svg:first-child]:pl-1.5 has-[>svg:last-child]:pr-1.5 bg-foreground-tertiary/15 hover:bg-foreground-tertiary/25 transition-colors",
@@ -70,7 +70,7 @@ type ThreadSummaryThread = InferLiveObject<
   {
     author: { include: { user: true } };
     assignedUser: { include: { user: true } };
-    concerns: typeof includeThreadStatus.concerns;
+    concerns: typeof includeThreadLoops.concerns;
   }
 >;
 
@@ -147,9 +147,9 @@ export function ThreadSummaryCard({ thread }: { thread: ThreadSummaryThread }) {
         <div className="flex flex-col gap-1">
           <div className="text-xs text-muted-foreground">Priority</div>
           <div className="flex items-center gap-2">
-            <PriorityIndicator priority={thread.priority ?? 0} />
+            <PriorityIndicator priority={getThreadPriority(thread)} />
             <span className="text-sm">
-              <PriorityText priority={thread.priority ?? 0} />
+              <PriorityText priority={getThreadPriority(thread)} />
             </span>
           </div>
         </div>

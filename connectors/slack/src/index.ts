@@ -950,12 +950,6 @@ const formatUpdateMessage = (update: OutboundUpdate): string => {
   }
   const userName = update.user?.name ?? metadata?.userName ?? "Someone";
 
-  if (update.type === "priority_changed") {
-    return `*${userName}* changed priority to *${
-      metadata?.newPriorityLabel ?? "unknown"
-    }*`;
-  }
-
   if (update.type === "assigned_changed") {
     if (!metadata?.newAssignedUserName) {
       return `*${userName}* unassigned the thread`;

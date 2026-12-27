@@ -43,7 +43,12 @@ import { WorkspaceBreadcrumbs } from "~/components/workspace-breadcrumbs";
 import { activeOrganizationAtom } from "~/lib/atoms";
 import { query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
-import { DAYS_UNTIL_DELETION, getDaysUntilDeletion } from "~/utils/thread";
+import {
+  DAYS_UNTIL_DELETION,
+  getDaysUntilDeletion,
+  includeThreadLoops,
+  sortByPriority,
+} from "~/utils/thread";
 
 export const Route = createFileRoute("/app/_workspace/_main/threads/archive/")({
   component: RouteComponent,
@@ -84,19 +89,27 @@ function RouteComponent() {
   const [orderBy, setOrderBy] = useState<string>("createdAt");
   const [orderDirection, setOrderDirection] = useState<"asc" | "desc">("desc");
 
-  const threads =
+  const sortsByPriority = orderBy === "priority";
+
+  const matchingThreads =
     useLiveQuery(
       threadsQuery
         .include({
           assignedUser: true,
           author: true,
           messages: { include: { author: true } },
+          ...includeThreadLoops,
         })
         .orderBy(
-          orderBy as keyof InferLiveObject<typeof schema.thread>,
-          orderDirection
+          sortsByPriority
+            ? "createdAt"
+            : (orderBy as keyof InferLiveObject<typeof schema.thread>),
+          sortsByPriority ? "desc" : orderDirection
         )
     ) ?? [];
+  const threads = sortsByPriority
+    ? sortByPriority(matchingThreads, orderDirection)
+    : matchingThreads;
 
   if (!organization) {
     return null;

@@ -61,7 +61,6 @@ const thread = object("thread", {
   // Link to a mirrored externalEntity by its externalKey (`provider:owner/repo#number`).
   externalIssueId: string().nullable(),
   externalPrId: string().nullable(),
-  priority: number().default(0),
   assignedUserId: reference("user.id").nullable(),
   externalId: string().nullable(),
   externalOrigin: string().nullable(),
@@ -191,13 +190,6 @@ const label = object("label", {
   name: string(),
   organizationId: reference("organization.id"),
   updatedAt: timestamp(),
-});
-
-const threadLabel = object("threadLabel", {
-  enabled: boolean().default(true),
-  id: id(),
-  labelId: reference("label.id"),
-  threadId: reference("thread.id"),
 });
 
 const onboarding = object("onboarding", {
@@ -421,7 +413,6 @@ const threadRelations = createRelations(thread, ({ one, many }) => ({
   assignedUser: one(user, "assignedUserId"),
   author: one(author, "authorId"),
   concerns: many(concern, "threadId"),
-  labels: many(threadLabel, "threadId"),
   messages: many(message, "threadId"),
   organization: one(organization, "organizationId"),
   updates: many(update, "threadId"),
@@ -475,14 +466,8 @@ const updateRelations = createRelations(update, ({ one }) => ({
   user: one(user, "userId"),
 }));
 
-const labelRelations = createRelations(label, ({ one, many }) => ({
+const labelRelations = createRelations(label, ({ one }) => ({
   organization: one(organization, "organizationId"),
-  threads: many(threadLabel, "labelId"),
-}));
-
-const threadLabelRelations = createRelations(threadLabel, ({ one }) => ({
-  label: one(label, "labelId"),
-  thread: one(thread, "threadId"),
 }));
 
 const onboardingRelations = createRelations(onboarding, ({ one }) => ({
@@ -558,7 +543,6 @@ export const schema = createSchema({
   allowlist,
   earlyAccessRequest,
   label,
-  threadLabel,
   loop,
   loopLabel,
   concern,
@@ -585,7 +569,6 @@ export const schema = createSchema({
   threadImportRunRelations,
   updateRelations,
   labelRelations,
-  threadLabelRelations,
   onboardingRelations,
   documentationSourceRelations,
   externalEntityRelations,

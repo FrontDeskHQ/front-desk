@@ -9,8 +9,6 @@ export type SignalExecutionDb = Pick<
   | "thread"
   | "message"
   | "author"
-  | "threadLabel"
-  | "label"
   | "user"
   | "insert"
   | "transaction"

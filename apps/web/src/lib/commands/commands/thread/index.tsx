@@ -8,8 +8,6 @@ import { query } from "~/lib/live-state";
 
 import { useCommandContext } from "../..";
 import { createAssignmentCommands } from "./assignment";
-import { createLabelCommands } from "./labels";
-import { createPriorityCommands } from "./priority";
 
 // Memoize icon outside component for stable reference
 const copyIcon = <Copy />;
@@ -31,22 +29,6 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
     })
   );
 
-  const labels = useLiveQuery(
-    query.label.where({
-      enabled: true,
-      organizationId: activeOrganization?.id,
-    })
-  );
-
-  const threadLabels = useLiveQuery(
-    query.threadLabel
-      .where({
-        label: { enabled: true },
-        threadId,
-      })
-      .include({ label: true })
-  );
-
   useCommandContext(
     () => {
       const { commands: assignmentCommands, assignUserPage } =
@@ -57,24 +39,10 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
           threadId,
           user,
         });
-      const { commands: priorityCommands, priorityPage } =
-        createPriorityCommands({
-          organizationId,
-          thread,
-          threadId,
-          user,
-        });
-      const { commands: labelCommands, labelsPage } = createLabelCommands({
-        labels: labels ?? null,
-        threadId,
-        threadLabels: threadLabels ?? null,
-      });
 
       return {
         commands: [
           ...assignmentCommands,
-          ...priorityCommands,
-          ...labelCommands,
           {
             id: "copy-link",
             label: "Copy Link",
@@ -94,22 +62,12 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
         label: "Thread",
         pages: {
           "assign-user": assignUserPage,
-          labels: labelsPage,
-          priority: priorityPage,
         },
       };
     },
     {
       active: Boolean(organizationId),
-      deps: [
-        threadId,
-        organizationId,
-        thread,
-        user,
-        orgUsers,
-        labels,
-        threadLabels,
-      ],
+      deps: [threadId, organizationId, thread, user, orgUsers],
     }
   );
 

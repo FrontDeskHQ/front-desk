@@ -328,9 +328,6 @@ export const router = createRouter({
               updates: {
                 include: { user: true },
               },
-              labels: {
-                include: { label: true },
-              },
               author: {
                 include: { user: true },
               },
@@ -865,9 +862,6 @@ export const router = createRouter({
                 include: {
                   assignedUser: true,
                   author: true,
-                  labels: {
-                    include: { label: true },
-                  },
                   messages: {
                     include: { author: true },
                   },
@@ -887,7 +881,7 @@ export const router = createRouter({
               onboardings: true,
               documentationSources: true,
               externalEntities: true,
-              loops: true,
+              loops: { include: { labels: true } },
               concerns: true,
             },
           },

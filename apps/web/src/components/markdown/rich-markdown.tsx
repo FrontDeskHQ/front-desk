@@ -18,7 +18,7 @@ import { z } from "zod";
 
 import { IssueChip, PrChip, ThreadChipWithSummary } from "~/components/chips";
 import { query } from "~/lib/live-state";
-import { buildThreadParam, includeThreadStatus } from "~/utils/thread";
+import { buildThreadParam, includeThreadLoops } from "~/utils/thread";
 
 export const THREAD_LINK_PROXY_PREFIX = "https://frontdesk-thread.local/";
 
@@ -272,7 +272,7 @@ export function ThreadMention({ where }: { where: Record<string, unknown> }) {
       author: {
         include: { user: true },
       },
-      ...includeThreadStatus,
+      ...includeThreadLoops,
     })
   );
 

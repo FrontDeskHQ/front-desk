@@ -58,7 +58,7 @@ import { seo } from "~/utils/seo";
 import {
   buildThreadParam,
   DAYS_UNTIL_DELETION,
-  includeThreadStatus,
+  includeThreadLoops,
   parseThreadParam,
 } from "~/utils/thread";
 
@@ -115,7 +115,7 @@ function RouteComponent() {
       messages: { include: { author: { include: { user: true } } } },
       organization: true,
       updates: { include: { user: true } },
-      ...includeThreadStatus,
+      ...includeThreadLoops,
     })
   )?.[0];
 
@@ -383,10 +383,7 @@ function RouteComponent() {
               user={user as InferLiveObject<typeof schema.user>}
               captureThreadEvent={captureThreadEvent}
             />
-            <LabelsSection
-              threadId={id}
-              captureThreadEvent={captureThreadEvent}
-            />
+            <LabelsSection thread={thread} />
             <IssuesSection
               threadId={id}
               user={user}

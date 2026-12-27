@@ -6,7 +6,6 @@ import { createClient as createFetchClient } from "@live-state/sync/client/fetch
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
-import { PRIORITY_LABELS } from "@workspace/schemas/signals";
 import type { Router } from "api/router";
 import { schema } from "api/schema";
 import { ulid } from "ulid";
@@ -294,85 +293,8 @@ const { client, store } = createClient<Router>({
           updatedAt: input.updatedAt ?? new Date(),
         });
       },
-      createAndAttachToThread: ({ input, storage }) => {
-        const labelId = input.labelId ?? ulid().toLowerCase();
-        const threadLabelId = input.threadLabelId ?? ulid().toLowerCase();
-        const now = new Date();
-
-        storage.label.insert({
-          id: labelId,
-          organizationId: input.organizationId,
-          name: input.name,
-          color: input.color,
-          enabled: true,
-          createdAt: now,
-          updatedAt: now,
-        });
-
-        storage.threadLabel.insert({
-          id: threadLabelId,
-          threadId: input.threadId,
-          labelId,
-          enabled: true,
-        });
-      },
-      attachToThread: ({ input, storage }) => {
-        const existing =
-          storage.threadLabel
-            .where({
-              threadId: input.threadId,
-              labelId: input.labelId,
-            })
-            .get()[0] ?? null;
-
-        if (existing) {
-          if (!existing.enabled) {
-            storage.threadLabel.update(existing.id, { enabled: true });
-          }
-          return;
-        }
-
-        storage.threadLabel.insert({
-          id: input.id ?? ulid().toLowerCase(),
-          threadId: input.threadId,
-          labelId: input.labelId,
-          enabled: true,
-        });
-      },
-      detachFromThread: ({ input, storage }) => {
-        storage.threadLabel.update(input.threadLabelId, {
-          enabled: false,
-        });
-      },
     },
     thread: {
-      setPriority: ({ input, storage }) => {
-        const thread = storage.thread.where({ id: input.threadId }).get()[0];
-        if (!thread) return;
-
-        const oldPriority = thread.priority ?? 0;
-        if (oldPriority === input.priority) return;
-
-        storage.thread.update(input.threadId, { priority: input.priority });
-
-        if (!input.userId) return;
-
-        storage.update.insert({
-          id: ulid().toLowerCase(),
-          threadId: input.threadId,
-          userId: input.userId,
-          type: "priority_changed",
-          createdAt: new Date(),
-          metadataStr: JSON.stringify({
-            oldPriority,
-            newPriority: input.priority,
-            oldPriorityLabel: PRIORITY_LABELS[oldPriority] ?? null,
-            newPriorityLabel: PRIORITY_LABELS[input.priority] ?? null,
-            ...(input.userName ? { userName: input.userName } : {}),
-          }),
-          replicatedStr: JSON.stringify({}),
-        });
-      },
       assignUser: ({ input, storage }) => {
         const thread = storage.thread.where({ id: input.threadId }).get()[0];
         if (!thread) return;

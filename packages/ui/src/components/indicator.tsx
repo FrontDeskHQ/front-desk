@@ -6,6 +6,7 @@ export const PriorityIndicator = ({ priority }: { priority: number }) => (
       "h-[11px] w-[14px] flex justify-between items-center",
       priority > 0 && "items-end"
     )}
+    title={priorityText[priority]}
   >
     <div
       className={cn(
@@ -36,7 +37,7 @@ export const priorityText: Record<number, string> = {
   1: "Low",
   2: "Medium",
   3: "High",
-  // 4: "Urgent",
+  4: "Urgent",
 };
 
 export const PriorityText = ({ priority }: { priority: number }) =>

@@ -7,6 +7,7 @@ import m005 from "./005_merge_closed_into_done";
 import m006 from "./006_drop_message_marked_as_answer";
 import m007 from "./007_drop_custom_instructions_and_agent_chat";
 import m008 from "./008_drop_thread_status_and_read";
+import m009 from "./009_drop_thread_labels_and_priority";
 
 export const migrations: Migration[] = [
   m001,
@@ -17,4 +18,5 @@ export const migrations: Migration[] = [
   m006,
   m007,
   m008,
+  m009,
 ];
