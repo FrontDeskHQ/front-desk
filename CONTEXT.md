@@ -67,7 +67,7 @@ A concern is **account-specific** when settling it does nothing for anyone else,
 
 A concern can be **withdrawn** when its customer no longer needs it ("never mind, we moved off CSV"): it stays in the loop's history, is never owed again, and does not keep the loop open.
 
-Outbound messages are read too, as bookkeeping: a teammate's reply, even one typed directly in Slack, marks the concerns it addressed as current. Reading it never makes the Agent act. Merging loops re-attaches one loop's concerns to the other, splitting moves some concerns to a new loop, and undoing either restores the attachments. _Avoid_: "ask" (the feed's question to the user), "request" (collides with feature request), "issue" (an [external issue](#external-issue)).
+Outbound messages are read too, as bookkeeping: a teammate's reply, even one typed directly in Slack, marks the concerns it addressed as current. One about a concern its customer is then current on also wakes the loop, because it can change what the Agent believes (the fix is live); one about nothing the customer raised wakes nothing. Merging loops re-attaches one loop's concerns to the other, splitting moves some concerns to a new loop, and undoing either restores the attachments. _Avoid_: "ask" (the feed's question to the user), "request" (collides with feature request), "issue" (an [external issue](#external-issue)).
 
 ### Action
 

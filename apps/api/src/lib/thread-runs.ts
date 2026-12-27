@@ -193,7 +193,8 @@ const loopEventsOfChange = (
     events.push({
       concernId,
       kind: "concern_current",
-      messageIds: newMessageIds,
+      // Other new messages can be about another loop.
+      messageIds: replyMessageIds.length > 0 ? replyMessageIds : newMessageIds,
     });
   }
   return events;
