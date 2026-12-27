@@ -167,7 +167,9 @@ const resolutionOf = (
 ): LoopSnapshot["resolution"] => {
   const { reason, value } = resolution;
   if (
-    (loop.resolution === "unresolved" || loop.resolution === "withdrawn") &&
+    (value === "unresolved" ||
+      loop.resolution === "unresolved" ||
+      loop.resolution === "withdrawn") &&
     loop.concerns.every(({ state }) => state === "withdrawn")
   ) {
     return { reason: "Every concern was withdrawn.", value: "withdrawn" };

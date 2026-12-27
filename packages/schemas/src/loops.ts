@@ -254,8 +254,8 @@ export const isRejectedLoopChange = (
  * The autonomy setting that covers a change. Null when it always runs, because
  * it only changes what the Agent tracks, never what anyone is told.
  */
-export const autonomyKindOf = ({ kind }: LoopChange): ActionKind | null => {
-  switch (kind) {
+export const autonomyKindOf = (change: LoopChange): ActionKind | null => {
+  switch (change.kind) {
     case "add_label":
     case "remove_label": {
       return "apply_label";
@@ -264,8 +264,16 @@ export const autonomyKindOf = ({ kind }: LoopChange): ActionKind | null => {
     case "set_blocker": {
       return null;
     }
+    case "set_resolution": {
+      // Withdrawn is a fact: the action gate checks every concern. And a loop
+      // that is wrongly left resolved closes on the team's next reply, which
+      // forgets the customers it still fails for.
+      return change.value === "withdrawn" || change.value === "unresolved"
+        ? null
+        : change.kind;
+    }
     default: {
-      return kind;
+      return change.kind;
     }
   }
 };

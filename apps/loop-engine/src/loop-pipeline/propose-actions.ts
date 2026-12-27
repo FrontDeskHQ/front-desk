@@ -28,6 +28,10 @@ interface Wanted {
 const RESOLUTION = "set_resolution";
 const BLOCKER = "set_blocker";
 
+/** A fact about the concerns, so there is nothing to judge about it. */
+const isWithdrawal = (change: LoopChange | undefined): boolean =>
+  change?.kind === RESOLUTION && change.value === "withdrawn";
+
 /** Whether the team told the Agent to leave this kind of change alone. */
 const isOff = (loop: Loop, change: LoopChange): boolean => {
   const kind = autonomyKindOf(change);
@@ -292,10 +296,13 @@ const conflictOf = (
   { current, want }: { current?: Action; want?: Wanted },
   { loop, snapshot }: { loop: Loop; snapshot: LoopSnapshot }
 ): Omit<Conflict, "target"> | null => {
-  if (current && want && isSameLoopChange(want.change, current.change)) {
+  const rejected = want && rejectionOf(loop, want.change);
+  if (
+    (isWithdrawal(want?.change) && !rejected) ||
+    (current && want && isSameLoopChange(want.change, current.change))
+  ) {
     return null;
   }
-  const rejected = want && rejectionOf(loop, want.change);
   const action = current ?? rejected;
   if (!action) {
     const record = want && recordOf(loop, want.change);
@@ -468,7 +475,13 @@ export const proposeActions = async ({
       }
       return current ?? null;
     }
-    if (want && (!current || verdict || needsNewWitness(want, current, loop))) {
+    if (
+      want &&
+      (!current ||
+        verdict ||
+        (isWithdrawal(want.change) && !isWithdrawal(current.change)) ||
+        needsNewWitness(want, current, loop))
+    ) {
       return { change: want.change, id: save(want, current) };
     }
     if (current && verdict) {
