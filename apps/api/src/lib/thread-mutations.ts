@@ -1,21 +1,12 @@
 import type { InferLiveObject } from "@live-state/sync";
 import type { ServerDB } from "@live-state/sync/server";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
-import { PRIORITY_LABELS } from "@workspace/schemas/signals";
 import { addDays } from "date-fns";
 import { z } from "zod";
 
 import { schema } from "../live-state/schema";
 import { errors } from "./errors";
 import { runRecordActivity } from "./update-mutations";
-
-export const setPriorityInputSchema = z.object({
-  organizationId: z.string(),
-  priority: z.number().int().min(0).max(4),
-  threadId: z.string(),
-  userId: z.string().optional(),
-  userName: z.string().optional(),
-});
 
 export const assignUserInputSchema = z.object({
   assignedUserId: z.string().nullable(),
@@ -114,16 +105,6 @@ const externalEntityLinkConfig = {
   }
 >;
 
-const priorityActivityMetadata = (
-  oldPriority: number,
-  newPriority: number
-) => ({
-  newPriority,
-  newPriorityLabel: PRIORITY_LABELS[newPriority] ?? null,
-  oldPriority,
-  oldPriorityLabel: PRIORITY_LABELS[oldPriority] ?? null,
-});
-
 const resolveAssignedUserName = async (
   db: Pick<ServerDB<typeof schema>, "organizationUser">,
   organizationId: string,
@@ -142,41 +123,6 @@ const resolveAssignedUserName = async (
 };
 
 type ThreadRow = InferLiveObject<typeof schema.thread>;
-
-export const runSetThreadPriority = async (
-  db: ThreadWriteDb,
-  input: z.infer<typeof setPriorityInputSchema>,
-  actor: {
-    userId: string | null;
-    userName: string | null;
-  }
-) => {
-  const thread = await db.thread.one(input.threadId).get();
-  if (!thread || thread.organizationId !== input.organizationId) {
-    throw errors.notFound("thread");
-  }
-
-  const oldPriority = thread.priority ?? 0;
-  if (oldPriority === input.priority) {
-    return { thread, unchanged: true as const };
-  }
-
-  await db.thread.update(input.threadId, { priority: input.priority });
-
-  if (actor.userId !== null) {
-    await runRecordActivity(db, {
-      metadata: priorityActivityMetadata(oldPriority, input.priority),
-      organizationId: input.organizationId,
-      threadId: input.threadId,
-      type: "priority_changed",
-      userId: actor.userId,
-      userName: actor.userName,
-    });
-  }
-
-  const updated = await db.thread.one(input.threadId).get();
-  return { newPriority: input.priority, oldPriority, thread: updated };
-};
 
 export const runAssignThreadUser = async (
   db: ThreadAssignDb,

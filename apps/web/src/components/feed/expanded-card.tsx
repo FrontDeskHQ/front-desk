@@ -106,8 +106,8 @@ const PRIORITY_LABEL: Record<Priority, string> = {
 };
 
 /**
- * Bars for the shared `PriorityIndicator` (1 low … 3 high). The app has no
- * urgent level yet, so urgent shows full bars and the label says the rest.
+ * Bars for the shared `PriorityIndicator` (1 low … 3 high). Urgent
+ * shows full bars like high, and the label says the rest.
  */
 const PRIORITY_BARS: Record<Priority, number> = {
   high: 3,

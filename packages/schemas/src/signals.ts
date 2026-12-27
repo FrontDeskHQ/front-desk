@@ -83,18 +83,11 @@ export const createIssueActionSchema = z.object({
 });
 export type CreateIssueAction = z.infer<typeof createIssueActionSchema>;
 
-export const applyLabelActionSchema = z.object({
-  kind: z.literal("apply_label"),
-  labelId: z.string(),
-});
-export type ApplyLabelAction = z.infer<typeof applyLabelActionSchema>;
-
 export const actionSchema = z.discriminatedUnion("kind", [
   replyActionSchema,
   linkPrActionSchema,
   linkIssueActionSchema,
   createIssueActionSchema,
-  applyLabelActionSchema,
 ]);
 export type Action = z.infer<typeof actionSchema>;
 
@@ -330,11 +323,3 @@ export const issueIndexJobDataSchema = z.union([
 export type IssueIndexJobData = z.infer<typeof issueIndexJobDataSchema>;
 /** The upsert (embed-and-index) variant, narrowed from a non-`deleted` job. */
 export type IssueIndexUpsertJobData = z.infer<typeof issueIndexUpsertSchema>;
-
-export const PRIORITY_LABELS: Record<number, string> = {
-  0: "No priority",
-  1: "Low priority",
-  2: "Medium priority",
-  3: "High priority",
-  4: "Urgent priority",
-};

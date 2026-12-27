@@ -174,7 +174,6 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           importedAt: null,
           name: threadDescriptor.title,
           organizationId,
-          priority: 0,
           shortId,
         });
 
@@ -354,7 +353,6 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
           importedAt: new Date(),
           name: req.input.thread.title,
           organizationId,
-          priority: 0,
           shortId: await nextThreadShortId(trx, organizationId),
         });
 

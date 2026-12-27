@@ -60,8 +60,11 @@ import { query } from "~/lib/live-state";
 import { seo } from "~/utils/seo";
 import {
   buildThreadParam,
+  getThreadLabels,
+  getThreadPriority,
   getThreadStatus,
-  includeThreadStatus,
+  includeThreadLoops,
+  sortByPriority,
 } from "~/utils/thread";
 
 function ThreadsList() {
@@ -96,9 +99,13 @@ function ThreadsList() {
     organizationId: organization?.id,
   });
 
-  // Status is computed from the thread's loops, so it can't be part of the
-  // query; it is applied to the result below.
-  const { status: statusFilter = [], ...columnFilters } = filter;
+  // Status and priority come from the thread's loops, so they can't be part of
+  // the query; they are applied to the result below.
+  const {
+    priority: priorityFilter = [],
+    status: statusFilter = [],
+    ...columnFilters
+  } = filter;
 
   if (Object.values(columnFilters).some((values) => values.length > 0)) {
     threadsQuery = threadsQuery.where(
@@ -150,29 +157,34 @@ function ThreadsList() {
   const [orderBy, setOrderBy] = useState<string>("createdAt");
   const [orderDirection, setOrderDirection] = useState<"asc" | "desc">("desc");
 
+  const sortsByPriority = orderBy === "priority";
+
   const matchingThreads = useLiveQuery(
     threadsQuery
       .include({
         assignedUser: true,
         author: true,
-        labels: {
-          include: { label: true },
-        },
         messages: { include: { author: true } },
-        ...includeThreadStatus,
+        ...includeThreadLoops,
       })
       .orderBy(
-        orderBy as keyof InferLiveObject<typeof schema.thread>,
-        orderDirection
+        sortsByPriority
+          ? "createdAt"
+          : (orderBy as keyof InferLiveObject<typeof schema.thread>),
+        sortsByPriority ? "desc" : orderDirection
       )
   );
 
-  const threads =
-    statusFilter.length > 0
-      ? matchingThreads.filter((thread) =>
-          statusFilter.includes(getThreadStatus(thread))
-        )
-      : matchingThreads;
+  const filteredThreads = matchingThreads.filter(
+    (thread) =>
+      (statusFilter.length === 0 ||
+        statusFilter.includes(getThreadStatus(thread))) &&
+      (priorityFilter.length === 0 ||
+        priorityFilter.includes(getThreadPriority(thread)))
+  );
+  const threads = sortsByPriority
+    ? sortByPriority(filteredThreads, orderDirection)
+    : filteredThreads;
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -342,15 +354,13 @@ function ThreadsList() {
                       {/* TODO fix overflow issues with labels */}
                       <div className="flex items-center gap-2">
                         <div className="flex items-center gap-1.5 mr-1 max-w-48 md:max-w-sm lg:max-w-md overflow-hidden">
-                          {thread?.labels
-                            ?.filter((tl) => tl.enabled && !!tl.label?.enabled)
-                            .map((threadLabel) => (
-                              <LabelBadge
-                                key={threadLabel.label.id}
-                                name={threadLabel.label.name}
-                                color={threadLabel.label.color}
-                              />
-                            ))}
+                          {getThreadLabels(thread).map((label) => (
+                            <LabelBadge
+                              key={label.id}
+                              name={label.name}
+                              color={label.color}
+                            />
+                          ))}
                         </div>
                         {thread?.assignedUserId ? (
                           <Avatar
@@ -361,7 +371,12 @@ function ThreadsList() {
                         ) : (
                           <CircleUser className="size-4" />
                         )}
-                        <PriorityIndicator priority={thread?.priority ?? 0} />
+                        <PriorityIndicator
+                          priority={getThreadPriority(thread)}
+                        />
+                        <span className="sr-only">
+                          Priority: {priorityText[getThreadPriority(thread)]}
+                        </span>
                         <StatusIndicator status={getThreadStatus(thread)} />
                       </div>
                     </div>

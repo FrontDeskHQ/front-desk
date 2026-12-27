@@ -31,10 +31,8 @@ import {
   runLinkIssue,
   runLinkPullRequest,
   runRestoreThread,
-  runSetThreadPriority,
   runUnlinkIssue,
   runUnlinkPullRequest,
-  setPriorityInputSchema,
   unlinkIssueInputSchema,
   unlinkPullRequestInputSchema,
 } from "../../lib/thread-mutations";
@@ -240,7 +238,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
         importedAt: null,
         name: req.input.title,
         organizationId,
-        priority: 0,
         shortId,
       });
 
@@ -327,7 +324,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
         })
         .include({
           author: true,
-          labels: { include: { label: true } },
           messages: { include: { author: true } },
         })
         .get();
@@ -357,7 +353,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
       .include({
         assignedUser: true,
         author: true,
-        labels: { include: { label: true } },
         messages: { include: { author: { include: { user: true } } } },
         organization: true,
         updates: { include: { user: true } },
@@ -486,19 +481,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
     return {
       issue: entity,
     };
-  }),
-  setPriority: mutation(setPriorityInputSchema).handler(async ({ req, db }) => {
-    authorize(req, {
-      allowInternalApiKey: false,
-      organizationId: req.input.organizationId,
-    });
-
-    const actor = getWorkspaceActor(req);
-
-    return runSetThreadPriority(db, req.input, {
-      userId: actor.userId,
-      userName: actor.userName,
-    });
   }),
   assignUser: mutation(assignUserInputSchema).handler(async ({ req, db }) => {
     authorize(req, {

@@ -21,7 +21,7 @@ import {
   useMirrorEntityByKey,
 } from "~/components/threads/external-entities";
 import { query } from "~/lib/live-state";
-import { buildThreadParam, includeThreadStatus } from "~/utils/thread";
+import { buildThreadParam, includeThreadLoops } from "~/utils/thread";
 
 const getMetadataString = (
   metadata: Record<string, unknown> | null,
@@ -221,7 +221,7 @@ export function Update({
       .include({
         assignedUser: { include: { user: true } },
         author: { include: { user: true } },
-        ...includeThreadStatus,
+        ...includeThreadLoops,
       })
   );
 
