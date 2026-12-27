@@ -221,10 +221,24 @@ export const runSaveThreadRun = async (
   const { organizationId } = thread;
   const now = new Date();
   const wokenLoopIds = new Set<string>();
+  // Held, so an action cannot close a loop while a concern joins it.
+  const joinedLoopIds = [
+    ...new Set(
+      placements.flatMap(({ loop }) => (loop.kind === "joined" ? loop.id : []))
+    ),
+  ].toSorted();
 
   try {
     await withLockedRows(
-      [{ column: "threadId", table: "concern", value: threadId }],
+      [
+        // Loops before concerns, as `withLockedLoop` does, so neither deadlocks.
+        ...joinedLoopIds.map((value) => ({
+          column: "id",
+          table: "loop" as const,
+          value,
+        })),
+        { column: "threadId", table: "concern", value: threadId },
+      ],
       async (trx) => {
         // First, so a run that lost the race stops here.
         await trx.threadRun.insert({

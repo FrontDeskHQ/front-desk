@@ -84,7 +84,7 @@ User/Integration → API (Live-State) → PostgreSQL
 - **api** (`apps/api`): Express server with Live-State real-time sync. Entry: `src/index.ts`
 - **web** (`apps/web`): TanStack Start frontend with file-based routing. Entry: `src/router.tsx`
 - **worker** (`apps/worker`): BullMQ job processor that crawls documentation and indexes pull requests and issues in Qdrant. Entry: `src/worker.ts`
-- **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). The thread pipeline works out concerns, recorded in `threadRun`. What it changes leaves `loopEvent` rows, which trigger loop pipeline runs, recorded in `loopRun`. A loop run records a snapshot, what the Agent believes about the loop, and proposes actions from it (`loopAction`). The API executes the ones the Agent may do by itself when it saves the run; the others wait for a person. Entry: `src/index.ts`
+- **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). The thread pipeline works out concerns, recorded in `threadRun`. What it changes leaves `loopEvent` rows, which trigger loop pipeline runs, recorded in `loopRun`. A loop run records a snapshot, what the Agent believes about the loop, and proposes actions from it (`loopAction`). When the API saves the run, it drops the ones that fail an action gate and executes the ones the Agent may do by itself; the others wait for a person. Entry: `src/index.ts`
 - **discord/slack/github** (`connectors/*`): Integration bots that sync external messages to FrontDesk threads
 
 ### Packages
