@@ -1,0 +1,20 @@
+packages/utils/src/lib/md-tiptap.ts
+  ai_agent 58
+  s_bcc330d5412d5e::t_84df5452a8f30b 57,75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "01a071845b7858670bccf6d4922ed41d046c5707",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
