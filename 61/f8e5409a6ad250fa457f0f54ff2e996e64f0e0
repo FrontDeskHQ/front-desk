@@ -1,0 +1,77 @@
+apps/api/src/lib/loop-actions.ts
+  s_bcc330d5412d5e::t_5af2733ddb0e8c 162-174,179-213
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 175-178
+  s_bcc330d5412d5e::t_6570adf27eceb0 6,227,292,295,298-308,427-430,479-482,522-523,622-623,625,628-630,646-651,654,661,663,666
+CONTEXT.md
+  s_bcc330d5412d5e::t_16843ef0842b1f 35,49,52,54,94,162-164,168,178,180,202
+  s_bcc330d5412d5e::t_58220ed0b5c47e 146
+apps/web/src/components/feed/expanded-card.tsx
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 13-14,36,39,408
+apps/web/src/components/feed/standing.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 142-143,177
+packages/schemas/src/signals.ts
+  s_bcc330d5412d5e::t_5af2733ddb0e8c 94-98,104,121,140-141
+apps/web/src/components/feed/feed-card.tsx
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 23
+apps/api/src/live-state/migrations/files/011_drop_internal_action_autonomy.ts
+  s_bcc330d5412d5e::t_5af2733ddb0e8c 1-40
+apps/web/src/lib/optimistic-loops.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 42,44,49-50,52-58,147
+apps/loop-engine/src/loop-pipeline/eval/propose.dataset.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 11-12,21,51,73,105,111,131,137,155,161,621,643-714
+apps/api/src/live-state/router/loop-action.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 8,33-38
+apps/web/src/components/feed/README.md
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 19
+CLAUDE.md
+  s_bcc330d5412d5e::t_16843ef0842b1f 87,107
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 101,114,209,211-212,214-215,218-227,229,231-238,244-249,273-278,281,284,286-295,297-305,309-318,321-325,327-334
+apps/web/src/components/feed/card-text.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 14,37
+apps/web/src/routes/app/_workspace/settings/organization/support-intelligence.tsx
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 4,92,97-98,171-173,192,207-209,213-223
+apps/loop-engine/src/loop-pipeline/eval/propose.eval.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 137,146-148,164
+packages/schemas/src/loops.ts
+  s_bcc330d5412d5e::t_5af2733ddb0e8c 139,142,422-423,459-461,466
+apps/loop-engine/src/loop-pipeline/propose-next-steps.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 31,55
+apps/web/src/components/feed/replies.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 101
+apps/loop-engine/src/loop-pipeline/judge-changes.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 10-11,21-22,25,34,36,38-42,44-45,64,75,82,88-89
+apps/api/src/live-state/migrations/files/index.ts
+  s_bcc330d5412d5e::t_5af2733ddb0e8c 12,25
+apps/loop-engine/src/loop-pipeline/eval/snapshot-input.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 74
+apps/api/src/lib/loops.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 191
+apps/loop-engine/src/loop-pipeline/eval/card.eval.ts
+  s_bcc330d5412d5e::t_16843ef0842b1f 44-45,56-57
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 12,19-22,36,129
+docs/adr/0027-two-pipelines-one-action-funnel.md
+  s_bcc330d5412d5e::t_16843ef0842b1f 16,18,35-46,68
+apps/loop-engine/src/loop-pipeline/build-snapshot.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 177-188,190
+apps/loop-engine/src/loop-pipeline/eval/snapshot.dataset.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 505
+apps/loop-engine/src/loop-pipeline/eval/card.dataset.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "61f8e5409a6ad250fa457f0f54ff2e996e64f0e0",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
