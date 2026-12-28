@@ -8,7 +8,6 @@ type Thread = InferLiveObject<
   {
     organization: true;
     messages: { include: { author: true } };
-    assignedUser: true;
   }
 >;
 

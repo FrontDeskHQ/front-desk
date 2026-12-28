@@ -5,8 +5,8 @@ import z from "zod";
  *
  * - `agent_read` — a proposed reply a human accepted. Sent as the accepting
  *   human.
- * - `agent_auto` — a reply the Agent sent autonomously. Sent as the thread's
- *   assignee (ADR 0017); no human saw it first.
+ * - `agent_auto` — a reply the Agent sent autonomously. Sent as the loop's owner
+ *   (ADR 0017); no human saw it first.
  *
  * The two are separate because a human's accept and the Agent acting alone
  * read differently to whoever comes along next.

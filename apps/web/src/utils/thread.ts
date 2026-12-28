@@ -67,7 +67,8 @@ export function buildThreadParam(thread: {
 
 /**
  * What a thread query has to include for {@link getThreadStatus},
- * {@link getThreadPriority} and {@link getThreadLabels}.
+ * {@link getThreadPriority}, {@link getThreadLabels}, {@link getThreadLoops}
+ * and {@link getThreadOwners}.
  */
 export const includeThreadLoops = {
   concerns: {
@@ -76,6 +77,7 @@ export const includeThreadLoops = {
         include: {
           concerns: { include: { thread: true } },
           labels: { include: { label: true } },
+          owner: true,
         },
       },
     },
@@ -120,6 +122,22 @@ export const getThreadLabels = (thread: Pick<ThreadWithLoops, "concerns">) => {
     (a, b) => a.name.localeCompare(b.name)
   );
 };
+
+/** The loops the thread raised something in, each once. Usually one. */
+export const getThreadLoops = (thread: Pick<ThreadWithLoops, "concerns">) => [
+  ...new Map(
+    thread.concerns.flatMap(({ loop }) => (loop ? [[loop.id, loop]] : []))
+  ).values(),
+];
+
+/** Everybody who owns one of the thread's loops, each once. */
+export const getThreadOwners = (thread: Pick<ThreadWithLoops, "concerns">) => [
+  ...new Map(
+    getThreadLoops(thread).flatMap(({ owner }) =>
+      owner ? [[owner.id, owner]] : []
+    )
+  ).values(),
+];
 
 /** Threads with the same priority keep their order. */
 export const sortByPriority = <T extends Pick<ThreadWithLoops, "concerns">>(

@@ -9,6 +9,7 @@ export const replyHandler: ActionHandler<ReplyAction> = {
       acceptedByUserId: ctx.actorUserId,
       draft: action.draftMarkdown,
       organizationId: ctx.organizationId,
+      ownerUserId: null,
       threadId: ctx.threadId,
     });
   },

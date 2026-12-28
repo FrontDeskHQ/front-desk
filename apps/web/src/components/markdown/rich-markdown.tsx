@@ -266,9 +266,6 @@ export function IssueChipInline(props: GithubEntityChipInlineProps) {
 export function ThreadMention({ where }: { where: Record<string, unknown> }) {
   const thread = useLiveQuery(
     query.thread.first(where).include({
-      assignedUser: {
-        include: { user: true },
-      },
       author: {
         include: { user: true },
       },

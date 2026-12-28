@@ -18,7 +18,7 @@ Threads and loops are many-to-many: a thread is in a loop because one of its [co
 
 The loop is the **unit of work**: ownership, priority, snoozing and the Agent's work attach to the loop, not to its threads. **Snoozing** only hides a loop from the feed: the loop keeps running and its timers keep counting, and it comes back when the snooze time comes, when the chosen event happens, or when a customer writes. Each loop has one **owner**, who moves it to resolution. Who is **responsible** for telling each owed thread is a separate question, answered by a single workspace-wide responsibility rule rather than stored per thread, so the rule can change without changing anything else. Today the rule is: the loop owner is responsible for every thread in the loop. A message to a thread goes out under the name of the person responsible for it, because the Agent has no identity of its own; that too is a swappable rule, not a fixed fact. Only customers wait on loops.
 
-The owner of a new loop is picked by routing. A thread joining a loop does not change its owner; when two loops merge, the older loop's owner survives; a loop split off another starts with the same owner. When the loop is held up by a teammate ("waiting on Marco to look at it"), that is the loop's current blocker, which the Agent chases, not a second loop. Internal work no customer is waiting on is not a loop.
+The owner of a new loop is picked by routing. Until routing exists, that is the workspace's first member. A thread joining a loop does not change its owner; when two loops merge, the older loop's owner survives; a loop split off another starts with the same owner. When the loop is held up by a teammate ("waiting on Marco to look at it"), that is the loop's current blocker, which the Agent chases, not a second loop. Internal work no customer is waiting on is not a loop.
 
 A thread is in a loop as soon as a customer raises something on it. A thread where nobody has ("hi, anyone there?", "thanks!") has no concerns, is in no loop, and counts as closed. The Agent is always allowed to place a new concern in a loop: placement is never held for a human, whatever the autonomy settings, so no concern waits outside a loop. When the Agent is unsure a concern fits an open loop, it opens a new loop of its own. Merging, splitting or moving concerns between existing loops are Agent actions governed by autonomy like any other. A wrong merge is the costly error, because a customer would be told about someone else's problem.
 
@@ -184,7 +184,7 @@ A reply is backed by the docs when the pages answer the customer's need _as aske
 
 A **state report** ("we're aware, tracked in #412") asserts nothing about the product, only what the Agent can already see. No reply does that yet.
 
-A reply also needs a **sender**. The Agent has no identity of its own, so an accepted reply goes out as whoever accepted it. One the Agent sends by itself goes out as the thread's assignee, and waits for a human when the thread has none. Once a loop's owner is recorded, it goes out as the owner instead.
+A reply also needs a **sender**. The Agent has no identity of its own, so an accepted reply goes out as whoever accepted it. One the Agent sends by itself goes out as the loop's owner, and waits for a human when the loop has none.
 
 The pages behind a reply are shown to humans, and linked in the reply itself. _Avoid_: "confidence" for this concept, "reply score".
 

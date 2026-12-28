@@ -1,18 +1,10 @@
 import type { InferLiveObject } from "@live-state/sync";
 import { useLiveQuery } from "@live-state/sync/client";
 import { Link } from "@tanstack/react-router";
-import { Avatar } from "@workspace/ui/components/avatar";
 import { PriorityIndicator } from "@workspace/ui/components/indicator";
 import { formatRelativeTime } from "@workspace/ui/lib/utils";
 import type { schema } from "api/schema";
-import {
-  Bot,
-  CircleDot,
-  CircleUserIcon,
-  CopySlash,
-  Github,
-  Tag,
-} from "lucide-react";
+import { Bot, CircleDot, CopySlash, Github, Tag } from "lucide-react";
 import { z } from "zod";
 
 import { ThreadChipWithSummary } from "~/components/chips";
@@ -192,23 +184,12 @@ function parseUpdateMetadata(
 
 export function Update({
   update,
-  user,
   connectTop,
 }: {
   update: InferLiveObject<typeof schema.update, { user: true }>;
-  user?: { id: string; name: string };
   connectTop?: boolean;
 }) {
   const metadata = parseUpdateMetadata(update.metadataStr);
-
-  const assignedUser = useLiveQuery(
-    query.user.first({
-      id:
-        typeof metadata?.newAssignedUserId === "string"
-          ? metadata.newAssignedUserId
-          : undefined,
-    })
-  );
 
   const duplicateThread = useLiveQuery(
     query.thread
@@ -219,7 +200,6 @@ export function Update({
             : undefined,
       })
       .include({
-        assignedUser: { include: { user: true } },
         author: { include: { user: true } },
         ...includeThreadLoops,
       })
@@ -243,27 +223,6 @@ export function Update({
           <span className="text-foreground">
             {getMetadataString(metadata, "labelName") ?? "label"}
           </span>
-        </>
-      );
-    }
-
-    if (update.type === "assigned_changed") {
-      if (user?.id && metadata?.newAssignedUserId === user.id) {
-        return `self-assigned the thread`;
-      }
-
-      const newAssignedUserName = getMetadataString(
-        metadata,
-        "newAssignedUserName"
-      );
-      if (!newAssignedUserName) {
-        return `unassigned the thread`;
-      }
-
-      return (
-        <>
-          assigned the thread to{" "}
-          <span className="text-foreground">{newAssignedUserName}</span>
         </>
       );
     }
@@ -362,17 +321,6 @@ export function Update({
               metadata?.newPriority !== undefined && (
                 <PriorityIndicator priority={metadata?.newPriority} />
               )}
-            {update.type === "assigned_changed" &&
-              (assignedUser ? (
-                <Avatar
-                  variant="user"
-                  size="sm"
-                  fallback={assignedUser.name}
-                  src={assignedUser.image}
-                />
-              ) : (
-                <CircleUserIcon className="size-3.5" />
-              ))}
             {update.type === "issue_changed" && <Github className="size-3.5" />}
             {update.type === "pr_changed" && <Github className="size-3.5" />}
             {(update.type === "issue_created" ||

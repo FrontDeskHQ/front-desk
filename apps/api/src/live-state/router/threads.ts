@@ -19,15 +19,12 @@ import {
   widgetAuthorMetaId,
 } from "../../lib/external-author";
 import { runCreateIssue } from "../../lib/issue-tracker";
-import { firstOrganizationAssigneeId } from "../../lib/organization-membership";
 import {
   archiveThreadInputSchema,
-  assignUserInputSchema,
   linkIssueInputSchema,
   linkPullRequestInputSchema,
   restoreThreadInputSchema,
   runArchiveThread,
-  runAssignThreadUser,
   runLinkIssue,
   runLinkPullRequest,
   runRestoreThread,
@@ -218,14 +215,9 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
       }
 
       const shortId = await nextThreadShortId(trx, organizationId);
-      const assignedUserId = await firstOrganizationAssigneeId(
-        trx,
-        organizationId
-      );
 
       // Create thread
       await trx.insert(schema.thread, {
-        assignedUserId,
         authorId,
         createdAt: req.input.createdAt ?? new Date(),
         deletedAt: null,
@@ -351,7 +343,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
           : null,
       })
       .include({
-        assignedUser: true,
         author: true,
         messages: { include: { author: { include: { user: true } } } },
         organization: true,
@@ -481,19 +472,6 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
     return {
       issue: entity,
     };
-  }),
-  assignUser: mutation(assignUserInputSchema).handler(async ({ req, db }) => {
-    authorize(req, {
-      allowInternalApiKey: false,
-      organizationId: req.input.organizationId,
-    });
-
-    const actor = getWorkspaceActor(req);
-
-    return runAssignThreadUser(db, req.input, {
-      userId: actor.userId,
-      userName: actor.userName,
-    });
   }),
   linkIssue: mutation(linkIssueInputSchema).handler(async ({ req, db }) => {
     authorize(req, {

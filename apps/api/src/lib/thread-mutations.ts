@@ -8,14 +8,6 @@ import { schema } from "../live-state/schema";
 import { errors } from "./errors";
 import { runRecordActivity } from "./update-mutations";
 
-export const assignUserInputSchema = z.object({
-  assignedUserId: z.string().nullable(),
-  organizationId: z.string(),
-  threadId: z.string(),
-  userId: z.string().optional(),
-  userName: z.string().optional(),
-});
-
 export const linkIssueInputSchema = z.object({
   externalIssueId: z.string().min(1),
   organizationId: z.string(),
@@ -60,9 +52,6 @@ export const restoreThreadInputSchema = z.object({
 
 type ThreadWriteDb = Pick<ServerDB<typeof schema>, "thread" | "insert">;
 
-type ThreadAssignDb = ThreadWriteDb &
-  Pick<ServerDB<typeof schema>, "organizationUser">;
-
 type ThreadIssueLinkDb = ThreadWriteDb & Pick<ServerDB<typeof schema>, "find">;
 
 type ExternalEntityKind = "issue" | "pull_request";
@@ -105,95 +94,7 @@ const externalEntityLinkConfig = {
   }
 >;
 
-const resolveAssignedUserName = async (
-  db: Pick<ServerDB<typeof schema>, "organizationUser">,
-  organizationId: string,
-  userId: string | null
-) => {
-  if (!userId) {
-    return null;
-  }
-
-  const orgUser = await db.organizationUser
-    .first({ enabled: true, organizationId, userId })
-    .include({ user: true })
-    .get();
-
-  return orgUser?.user?.name ?? null;
-};
-
 type ThreadRow = InferLiveObject<typeof schema.thread>;
-
-export const runAssignThreadUser = async (
-  db: ThreadAssignDb,
-  input: z.infer<typeof assignUserInputSchema>,
-  actor: {
-    userId: string | null;
-    userName: string | null;
-  }
-) => {
-  const thread = await db.thread.one(input.threadId).get();
-  if (!thread || thread.organizationId !== input.organizationId) {
-    throw errors.notFound("thread");
-  }
-
-  const oldAssignedUserId = thread.assignedUserId ?? null;
-  const newAssignedUserId = input.assignedUserId;
-  if (oldAssignedUserId === newAssignedUserId) {
-    return { thread, unchanged: true as const };
-  }
-
-  if (newAssignedUserId !== null) {
-    const assignee = await db.organizationUser
-      .first({
-        enabled: true,
-        organizationId: input.organizationId,
-        userId: newAssignedUserId,
-      })
-      .get();
-    if (!assignee) {
-      throw errors.badRequest(
-        "ASSIGNEE_NOT_IN_ORGANIZATION",
-        "The assignee isn't a member of this workspace"
-      );
-    }
-  }
-
-  const [oldAssignedUserName, newAssignedUserName] = await Promise.all([
-    resolveAssignedUserName(db, input.organizationId, oldAssignedUserId),
-    resolveAssignedUserName(db, input.organizationId, newAssignedUserId),
-  ]);
-
-  await db.thread.update(input.threadId, {
-    assignedUserId: newAssignedUserId,
-  });
-
-  if (actor.userId !== null) {
-    await runRecordActivity(db, {
-      metadata: {
-        newAssignedUserId,
-        newAssignedUserName,
-        oldAssignedUserId,
-        oldAssignedUserName,
-      },
-      organizationId: input.organizationId,
-      threadId: input.threadId,
-      type: "assigned_changed",
-      userId: actor.userId,
-      userName: actor.userName,
-    });
-  }
-
-  const updated = await db.thread
-    .one(input.threadId)
-    .include({ assignedUser: true })
-    .get();
-  return {
-    newAssignedUserId,
-    oldAssignedUserId,
-    thread: updated,
-  };
-};
 
 export const resolveExternalEntityLabel = async (
   db: Pick<ServerDB<typeof schema>, "find">,

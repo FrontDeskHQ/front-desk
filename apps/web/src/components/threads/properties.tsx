@@ -17,28 +17,30 @@ import {
   StatusIndicator,
   StatusText,
 } from "@workspace/ui/components/indicator";
-import { cn } from "@workspace/ui/lib/utils";
 import type { schema } from "api/schema";
 import { CircleUser } from "lucide-react";
 
 import { mutate } from "~/lib/live-state";
-import { getThreadPriority, getThreadStatus } from "~/utils/thread";
+import {
+  getThreadLoops,
+  getThreadPriority,
+  getThreadStatus,
+} from "~/utils/thread";
 import type { includeThreadLoops } from "~/utils/thread";
+
+type OrganizationUser = InferLiveObject<
+  typeof schema.organizationUser,
+  { user: true }
+>;
+
+type ThreadLoop = ReturnType<typeof getThreadLoops>[number];
 
 interface PropertiesSectionProps {
   thread: InferLiveObject<
     typeof schema.thread,
-    {
-      assignedUser: { include: { user: true } };
-      concerns: typeof includeThreadLoops.concerns;
-    }
+    { concerns: typeof includeThreadLoops.concerns }
   >;
-  id: string;
-  user: InferLiveObject<typeof schema.user>;
-  organizationUsers: InferLiveObject<
-    typeof schema.organizationUser,
-    { user: true }
-  >[];
+  organizationUsers: OrganizationUser[];
   captureThreadEvent: (
     eventName: string,
     properties?: Record<string, unknown>
@@ -47,13 +49,12 @@ interface PropertiesSectionProps {
 
 export function PropertiesSection({
   thread,
-  id,
-  user,
   organizationUsers,
   captureThreadEvent,
 }: PropertiesSectionProps) {
   const status = getThreadStatus(thread);
   const priority = getThreadPriority(thread);
+  const loops = getThreadLoops(thread);
 
   return (
     <div className="flex flex-col gap-2">
@@ -71,99 +72,101 @@ export function PropertiesSection({
           </div>
           <PriorityText priority={priority} />
         </div>
-        <Combobox
-          items={[
-            {
-              label: "Unassigned",
-              value: null,
-            },
-            ...(organizationUsers?.map((orgUser) => ({
-              label: orgUser.user.name,
-              value: orgUser.userId,
-            })) ?? []),
-          ]}
-          value={thread?.assignedUser?.id}
-          onValueChange={(value) => {
-            const oldAssignedUserId = thread?.assignedUser?.id ?? null;
-            const oldAssignedUserName = thread?.assignedUser?.name ?? null;
-            const newAssignedUserId = value;
-            const newAssignedUserName =
-              organizationUsers?.find((ou) => ou.userId === value)?.user.name ??
-              null;
-
-            mutate.thread.assignUser({
-              assignedUserId: newAssignedUserId,
-              organizationId: thread.organizationId,
-              threadId: id,
-              userId: user.id,
-              userName: user.name,
-            });
-
-            captureThreadEvent("thread:assignee_update", {
-              action: newAssignedUserId ? "assigned" : "unassigned",
-              new_assigned_user_id: newAssignedUserId,
-              new_assigned_user_name: newAssignedUserName,
-              old_assigned_user_id: oldAssignedUserId,
-              old_assigned_user_name: oldAssignedUserName,
-            });
-          }}
-        >
-          <ComboboxTrigger
-            variant="unstyled"
-            render={
-              <ActionButton
-                variant="ghost"
-                size="sm"
-                className={cn(
-                  "text-sm px-1.5 max-w-40 py-1 w-full justify-start"
-                )}
-                tooltip="Assign to"
-                keybind="a"
-              >
-                <div className="flex items-center justify-center size-4">
-                  {thread?.assignedUser ? (
-                    <Avatar
-                      variant="user"
-                      size="md"
-                      fallback={thread?.assignedUser.name}
-                      src={thread.assignedUser.image}
-                    />
-                  ) : (
-                    <CircleUser className="size-4 text-foreground-secondary" />
-                  )}
-                </div>
-                {thread?.assignedUser?.name ?? "Unassigned"}
-              </ActionButton>
-            }
-          />
-
-          <ComboboxContent className="w-48" side="left">
-            <ComboboxInput placeholder="Search..." />
-            <ComboboxEmpty />
-            <ComboboxList>
-              {(item: BaseItem) => (
-                <ComboboxItem key={item.value} value={item.value}>
-                  {item.value ? (
-                    <Avatar
-                      variant="user"
-                      size="md"
-                      fallback={item.label}
-                      src={
-                        organizationUsers?.find(
-                          (orgUser) => orgUser.userId === item.value
-                        )?.user.image
-                      }
-                    />
-                  ) : (
-                    <CircleUser className="mx-0.5" />
-                  )}
-                  {item.label}
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
+        {loops.map((loop, index) => (
+          <div key={loop.id} className="flex flex-col">
+            {/* With one, the thread's own title already says what it is. */}
+            {loops.length > 1 && (
+              <div className="truncate px-1.5 text-muted-foreground text-xs">
+                {loop.title}
+              </div>
+            )}
+            <OwnerPicker
+              loop={loop}
+              keybind={index === 0 ? "a" : undefined}
+              organizationUsers={organizationUsers}
+              captureThreadEvent={captureThreadEvent}
+            />
+          </div>
+        ))}
       </div>
     </div>
+  );
+}
+
+function OwnerPicker({
+  loop,
+  keybind,
+  organizationUsers,
+  captureThreadEvent,
+}: Pick<PropertiesSectionProps, "captureThreadEvent" | "organizationUsers"> & {
+  loop: ThreadLoop;
+  keybind?: string;
+}) {
+  return (
+    <Combobox
+      items={organizationUsers.map(({ user, userId }) => ({
+        label: user.name,
+        value: userId,
+      }))}
+      value={loop.ownerUserId}
+      onValueChange={(ownerUserId) => {
+        if (!ownerUserId || ownerUserId === loop.ownerUserId) {
+          return;
+        }
+        mutate.loop.assign({ loopId: loop.id, ownerUserId });
+        captureThreadEvent("loop:owner_update", {
+          loop_id: loop.id,
+          new_owner_user_id: ownerUserId,
+          old_owner_user_id: loop.ownerUserId,
+        });
+      }}
+    >
+      <ComboboxTrigger
+        variant="unstyled"
+        render={
+          <ActionButton
+            variant="ghost"
+            size="sm"
+            className="text-sm px-1.5 max-w-40 py-1 w-full justify-start"
+            tooltip="Assign to"
+            keybind={keybind}
+          >
+            <div className="flex items-center justify-center size-4">
+              {loop.owner ? (
+                <Avatar
+                  variant="user"
+                  size="md"
+                  fallback={loop.owner.name}
+                  src={loop.owner.image}
+                />
+              ) : (
+                <CircleUser className="size-4 text-foreground-secondary" />
+              )}
+            </div>
+            {loop.owner?.name ?? "No owner"}
+          </ActionButton>
+        }
+      />
+      <ComboboxContent className="w-48" side="left">
+        <ComboboxInput placeholder="Search..." />
+        <ComboboxEmpty />
+        <ComboboxList>
+          {(item: BaseItem) => (
+            <ComboboxItem key={item.value} value={item.value}>
+              <Avatar
+                variant="user"
+                size="md"
+                fallback={item.label}
+                src={
+                  organizationUsers.find(({ userId }) => userId === item.value)
+                    ?.user.image
+                }
+              />
+              {item.label}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }

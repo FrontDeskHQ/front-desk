@@ -62,7 +62,6 @@ const thread = object("thread", {
   // Link to a mirrored externalEntity by its externalKey (`provider:owner/repo#number`).
   externalIssueId: string().nullable(),
   externalPrId: string().nullable(),
-  assignedUserId: reference("user.id").nullable(),
   externalId: string().nullable(),
   externalOrigin: string().nullable(),
   externalMetadataStr: string().nullable(),
@@ -274,6 +273,8 @@ const loop = object("loop", {
   createdAt: timestamp(),
   id: id(),
   organizationId: reference("organization.id").index(),
+  /** Who moves it to resolution. Null only when the workspace has no members. */
+  ownerUserId: reference("user.id").nullable().index(),
   /** `LoopPriority`. Null until a run judged it. */
   priority: string().nullable(),
   /** Closed loop this one may be a regression of. */
@@ -415,7 +416,6 @@ const organizationUserRelations = createRelations(
 );
 
 const threadRelations = createRelations(thread, ({ one, many }) => ({
-  assignedUser: one(user, "assignedUserId"),
   author: one(author, "authorId"),
   concerns: many(concern, "threadId"),
   messages: many(message, "threadId"),
@@ -427,6 +427,7 @@ const loopRelations = createRelations(loop, ({ one, many }) => ({
   concerns: many(concern, "loopId"),
   labels: many(loopLabel, "loopId"),
   organization: one(organization, "organizationId"),
+  owner: one(user, "ownerUserId"),
 }));
 
 const loopLabelRelations = createRelations(loopLabel, ({ one }) => ({
