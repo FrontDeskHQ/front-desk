@@ -1,0 +1,9 @@
+apps/api/src/lib/loop-actions.ts
+  ai_agent 176,182,189-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "af47ccbe84170f2f9a46ba24c74b8f045de81d4a",
+  "prompts": {}
+}
