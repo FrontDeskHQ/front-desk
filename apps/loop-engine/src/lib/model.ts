@@ -11,6 +11,9 @@ export const READING_MODEL = "deepseek/deepseek-v4-flash";
 export const PLACEMENT_MODEL = "deepseek/deepseek-v4-flash";
 export const SNAPSHOT_MODEL = "deepseek/deepseek-v4-flash";
 export const PROPOSE_MODEL = "deepseek/deepseek-v4-flash";
+export const ANSWERS_MODEL = "deepseek/deepseek-v4-flash";
+export const DECISION_MODEL = "deepseek/deepseek-v4-flash";
+export const REPLY_MODEL = "deepseek/deepseek-v4-flash";
 
 const EMBEDDING_MODEL = "gemini-embedding-001";
 export const EMBEDDING_DIMENSIONS = 3072;
@@ -38,7 +41,7 @@ const TIMEOUT_MS = 90_000;
 /**
  * Asks a model for an object of this shape. DeepSeek has JSON mode but rejects
  * JSON schemas, so the schema goes in the prompt and the answer is checked here.
- * An answer that doesn't fit is asked for again.
+ * An answer that doesn't fit is asked for again, with what was wrong with it.
  */
 export const generateObject = async <T>({
   model,
@@ -59,7 +62,13 @@ export const generateObject = async <T>({
         abortSignal: AbortSignal.timeout(TIMEOUT_MS),
         model: respan().chat(model),
         output: Output.json(),
-        prompt: `${prompt}\n\n${format}`,
+        prompt: [
+          prompt,
+          format,
+          ...(problem
+            ? [`Your last answer was refused. Fix this:\n${problem}`]
+            : []),
+        ].join("\n\n"),
         system,
       });
       const answer = schema.safeParse(output);

@@ -1,27 +1,30 @@
 import {
   autonomyKindOf,
   isConclusiveWitness,
+  isLoopReply,
   isRejectedLoopChange,
   isSameLoopChange,
   loopChangeTarget,
 } from "@workspace/schemas/loops";
 import type {
   LoopActionOutcome,
-  LoopChange,
   LoopEvent,
+  LoopRecordChange,
   LoopSnapshot,
   LoopWitness,
 } from "@workspace/schemas/loops";
 
-import type { Loop } from "./describe-loop";
+import type { Loop as FullLoop } from "./describe-loop";
 import { judgeChanges } from "./judge-changes";
 import type { Conflict } from "./judge-changes";
 import type { LinkedWork } from "./linked-work";
 
-type Action = Loop["actions"][number];
+type Action = FullLoop["actions"][number] & { change: LoopRecordChange };
+/** Replies are left to `proposeNextSteps`. */
+type Loop = Omit<FullLoop, "actions"> & { actions: Action[] };
 /** A change the snapshot asks for. */
 interface Wanted {
-  change: LoopChange;
+  change: LoopRecordChange;
   reason: string;
 }
 
@@ -29,11 +32,11 @@ const RESOLUTION = "set_resolution";
 const BLOCKER = "set_blocker";
 
 /** A fact about the concerns, so there is nothing to judge about it. */
-const isWithdrawal = (change: LoopChange | undefined): boolean =>
+const isWithdrawal = (change: LoopRecordChange | undefined): boolean =>
   change?.kind === RESOLUTION && change.value === "withdrawn";
 
 /** Whether the team told the Agent to leave this kind of change alone. */
-const isOff = (loop: Loop, change: LoopChange): boolean => {
+const isOff = (loop: Loop, change: LoopRecordChange): boolean => {
   const kind = autonomyKindOf(change);
   return kind !== null && loop.autonomy[kind] === "off";
 };
@@ -101,7 +104,10 @@ const wantedChanges = (
 };
 
 /** Why a waiting action makes no sense any more, whatever anyone believes. */
-const obsoleteReason = (change: LoopChange, loop: Loop): string | null => {
+const obsoleteReason = (
+  change: LoopRecordChange,
+  loop: Loop
+): string | null => {
   if (isOff(loop, change)) {
     return "The team turned this kind of action off.";
   }
@@ -156,7 +162,7 @@ const customerOf = (loop: Loop, concernId: string): string => {
   return `${name?.authorName ?? "the customer"} (${concern?.gist ?? ""})`;
 };
 
-const inWords = (change: LoopChange, loop: Loop): string => {
+const inWords = (change: LoopRecordChange, loop: Loop): string => {
   switch (change.kind) {
     case "set_title": {
       return `Change the title to ${JSON.stringify(change.value)}`;
@@ -184,7 +190,7 @@ const inWords = (change: LoopChange, loop: Loop): string => {
 
 /** What the snapshot says when it doesn't ask for a waiting action's change. */
 const beliefWithout = (
-  { kind }: LoopChange,
+  { kind }: LoopRecordChange,
   { labels, priority, resolution, title }: LoopSnapshot
 ): { belief: string; beliefReason: string } => {
   switch (kind) {
@@ -232,7 +238,10 @@ const beliefWithout = (
 };
 
 /** The rejection a change runs into, the closest one first. */
-const rejectionOf = (loop: Loop, change: LoopChange): Action | undefined => {
+const rejectionOf = (
+  loop: Loop,
+  change: LoopRecordChange
+): Action | undefined => {
   const rejected = loop.actions.filter(({ status }) => status === "rejected");
   return (
     rejected.findLast((action) => isSameLoopChange(action.change, change)) ??
@@ -241,7 +250,10 @@ const rejectionOf = (loop: Loop, change: LoopChange): Action | undefined => {
 };
 
 /** What the loop says now where this change would change it. */
-const recordedChange = (loop: Loop, change: LoopChange): LoopChange | null => {
+const recordedChange = (
+  loop: Loop,
+  change: LoopRecordChange
+): LoopRecordChange | null => {
   switch (change.kind) {
     case "set_title": {
       return { kind: "set_title", value: loop.title };
@@ -274,8 +286,8 @@ const recordedChange = (loop: Loop, change: LoopChange): LoopChange | null => {
  */
 const recordOf = (
   loop: Loop,
-  change: LoopChange
-): { action?: Action; change: LoopChange } | null => {
+  change: LoopRecordChange
+): { action?: Action; change: LoopRecordChange } | null => {
   const recorded = recordedChange(loop, change);
   if (!recorded) {
     return null;
@@ -361,7 +373,8 @@ const needsNewWitness = (
 };
 
 /**
- * The propose block: turns what the run believes into actions. The snapshot
+ * The half of the propose block that keeps what the loop says right: turns what
+ * the run believes into actions. The snapshot
  * judges the loop fresh every time, so it can differ from an action for no
  * reason. Where it agrees, or nothing stands in the way, this decides by itself.
  * Where it goes against an action that waits or was rejected, or against what the
@@ -374,16 +387,22 @@ const needsNewWitness = (
 export const proposeActions = async ({
   events,
   linkedWork,
-  loop,
+  loop: fullLoop,
   runId,
   snapshot,
 }: {
   events: LoopEvent[];
   linkedWork: LinkedWork[];
-  loop: Loop;
+  loop: FullLoop;
   runId: string;
   snapshot: LoopSnapshot;
 }): Promise<LoopActionOutcome[]> => {
+  const loop: Loop = {
+    ...fullLoop,
+    actions: fullLoop.actions.flatMap(({ change, ...action }) =>
+      isLoopReply(change) ? [] : [{ ...action, change }]
+    ),
+  };
   const outcomes: LoopActionOutcome[] = [];
   const leave = (
     { change, id: actionId }: Action,
@@ -440,7 +459,7 @@ export const proposeActions = async ({
       : new Map<string, never>();
 
   /** The resolution action that waits, once it is settled below. */
-  let root: { change: LoopChange; id: string } | null = null;
+  let root: { change: LoopRecordChange; id: string } | null = null;
   let proposed = 0;
   const save = (want: Wanted, current: Action | undefined): string => {
     proposed += current ? 0 : 1;

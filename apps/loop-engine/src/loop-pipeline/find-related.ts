@@ -5,7 +5,7 @@ import { qdrant } from "../lib/qdrant";
 import type { Loop } from "./describe-loop";
 
 /** Filled by apps/worker, one point per issue, pull request or part of a page. */
-const DOCUMENTATION = "documentation-v1";
+export const DOCUMENTATION = "documentation-v1";
 const ISSUES = "issues-v1";
 const PULL_REQUESTS = "prs-v2";
 

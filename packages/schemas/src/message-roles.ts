@@ -28,7 +28,7 @@ export const isFrontDeskOriginated = (
  * `message.origin` as a *caller* may set it: a free string (connector ingest
  * writes the provider name) with the FrontDesk-composed values fenced off,
  * so no caller can pass its own message off as the Agent's.
- * Only `reply.ts` stamps them, and it inserts directly rather than through a
+ * Only `send-reply.ts` stamps them, and it inserts directly rather than through a
  * public mutation.
  *
  * Shared by every public write path that accepts an origin — one guard, so a

@@ -52,7 +52,10 @@ export class MemoryWorkspace {
     const number = (this.#runs.get(threadId) ?? 0) + 1;
     this.#runs.set(threadId, number);
     return {
-      concerns: this.concernsOf(threadId),
+      concerns: this.concernsOf(threadId).map((concern) => ({
+        ...concern,
+        partialReplies: [],
+      })),
       messageIds: added.map((message) => message.id),
       messages,
       number,

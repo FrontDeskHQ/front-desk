@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { loopChangeTarget } from "@workspace/schemas/loops";
 import type {
   LoopActionOutcome,
-  LoopChange,
+  LoopRecordChange,
   LoopSnapshot,
 } from "@workspace/schemas/loops";
 import { createScorer, evalite } from "evalite";
@@ -119,7 +119,7 @@ const runCase = async (
 };
 
 /** What the belief asks for when it only goes against what is on the loop. */
-const undoing = ({ change }: ProposeCase["action"]): LoopChange =>
+const undoing = ({ change }: ProposeCase["action"]): LoopRecordChange =>
   change.kind === "add_label"
     ? { kind: "remove_label", label: change.label }
     : { kind: "set_resolution", value: "unresolved" };

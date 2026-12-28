@@ -90,6 +90,7 @@ A concern is one thing the customer needs settled: a question, a bug report, a r
 - Judge every concern on its own. A team reply that addresses only one concern leaves the others owed.
 - "Thanks", "ok" or "great" after a team reply does not make a concern owed again. Saying the answer didn't work, or asking something further about it, does.
 - When the customer supplies what the team asked for, the concern is owed again.
+- A known concern with "stillMissing" got an answer that left that part open. It stays owed until a team message settles that part too. When the customer says they are fine without that part, it is current, not withdrawn: the rest was answered.
 - A withdrawn concern stays withdrawn.
 
 # Follow-ups
@@ -131,6 +132,10 @@ const toPrompt = (thread: ThreadSnapshot): string => {
     JSON.stringify({
       id: `c${index + 1}`,
       state: concern.state,
+      stillMissing:
+        concern.state === "owed"
+          ? concern.partialReplies.at(-1)?.missing
+          : undefined,
       accountSpecific: concern.accountSpecific,
       gist: concern.gist,
     })
@@ -196,12 +201,23 @@ export const readConcerns = async (
       verdict.followedUpIn
     );
     const replyMessageIds = newMessagesFrom("team", verdict.repliedIn);
+    const partialIds = new Set(
+      concern.partialReplies.map(({ messageId }) => messageId)
+    );
+    const isAnswered = replyMessageIds.some((id) => !partialIds.has(id));
+    const lastPosition = (ids: string[]): number =>
+      thread.messages.findLastIndex(({ id }) => ids.includes(id));
+    const isPartlyEnough =
+      partialIds.size > 0 &&
+      lastPosition(followUpMessageIds) > lastPosition(replyMessageIds);
     // The loop can owe them news this conversation says nothing about, so only
-    // a reply settles that.
+    // a reply settles that. One that left something open doesn't, unless the
+    // customer then says that it was enough.
     const state =
       concern.state === "owed" &&
       verdict.state === "current" &&
-      replyMessageIds.length === 0
+      !isAnswered &&
+      !isPartlyEnough
         ? "owed"
         : verdict.state;
     if (

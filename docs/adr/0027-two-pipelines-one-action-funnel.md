@@ -1,6 +1,6 @@
 # 0027 — Two pipelines, one action funnel
 
-**Status:** Accepted (thread pipeline built, loop pipeline has all four blocks, but only for changes to the loop itself and to who is owed) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
+**Status:** Accepted (thread pipeline built, loop pipeline has all four blocks, for changes to the loop itself, to who is owed, and replies from the docs) **Date:** 2026-12-18 **Builds on:** [ADR 0026](./0026-loop-is-the-unit-of-work.md)
 
 ## Context
 
@@ -19,8 +19,22 @@ Human interventions (edits, direct actions, rejections) are recorded and respect
 
 Timers are fixed product rules, not chosen by the Agent.
 
+### Two halves of propose (2026-12-27)
+
+Propose asks two questions about the same snapshot, and puts the answers in one list for execute.
+
+- **Are the records right?** Title, labels, priority, blocker, who is owed and the resolution are compared with what the loop says. An action changes only with cause.
+- **What should happen next?** The next steps that move the loop towards being resolved. It finds out what can be done, decides, and prepares what it chose. One decision weighs every possible step together, also when a loop has several customers. Code decides which options there are, so the decision can't bring back a rejected reply that nobody asked about again.
+
+They are apart because they compare differently. A priority is the same or it isn't. A reply is worded differently every time, so comparing a fresh one with the one that waits would find a conflict on every run.
+
+### Instant actions and jobs (direction, not built)
+
+Every action so far is instant: accepting it approves the result. Deep investigations and fixes by a coding agent take minutes or hours, so nobody can approve their result up front. Those are **jobs**. The action starts one, and accepting it approves the attempt. The job runs outside the loop's run, and the loop goes on meanwhile. Its result comes back as an event, which starts a run that proposes what to do with it. Letting the Agent try a fix therefore never lets it ship one. This needs an action that can be in progress, fail or be cancelled, and results as a trigger.
+
 ## Considered options
 
+- **A separate decision for each kind of next step** (one for replies, one for nudges, one for investigations): each is simpler, but they can't see each other, and the Agent would answer, nudge and investigate for a question that one reply settles.
 - **One current position per run (the thread read), replaced on each re-read**: with many concerns per loop, one customer's message discards work for the others.
 - **Rules that derive blocker and resolution from issue and PR state**: an open issue with an accepted workaround blocks no one, and a merged PR may not fix this customer's case.
 - **Applying some changes directly while understanding the loop**: this lets resolution, which makes concerns owed, bypass the autonomy check.

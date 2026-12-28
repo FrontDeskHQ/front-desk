@@ -215,8 +215,24 @@ export const loopChangeSchema = z.discriminatedUnion("kind", [
     label: z.object({ id: z.string(), name: z.string() }),
   }),
   z.object({ concernId: z.string(), kind: z.literal("mark_owed") }),
+  z.object({
+    concernId: z.string(),
+    /** Markdown. */
+    draft: z.string().min(1),
+    kind: z.literal("reply"),
+    /** What the draft doesn't answer. Null when it answers everything. */
+    missing: z.string().nullable(),
+    /** The docs pages behind it. Without any it never sends by itself. */
+    sources: z.array(z.object({ title: z.string(), url: z.string() })),
+  }),
 ]);
 export type LoopChange = z.infer<typeof loopChangeSchema>;
+/** A message to a customer, instead of a change to what the loop says. */
+export type LoopReply = Extract<LoopChange, { kind: "reply" }>;
+export type LoopRecordChange = Exclude<LoopChange, LoopReply>;
+
+export const isLoopReply = (change: LoopChange): change is LoopReply =>
+  change.kind === "reply";
 
 /** The thing a change is about. Each label and each concern is its own. */
 export const loopChangeTarget = (change: LoopChange): string => {
@@ -228,12 +244,16 @@ export const loopChangeTarget = (change: LoopChange): string => {
     case "mark_owed": {
       return `owed:${change.concernId}`;
     }
+    case "reply": {
+      return `reply:${change.concernId}`;
+    }
     default: {
       return change.kind;
     }
   }
 };
 
+/** Two replies to one concern count as the same, however they are worded. */
 export const isSameLoopChange = (a: LoopChange, b: LoopChange): boolean =>
   a.kind === b.kind &&
   loopChangeTarget(a) === loopChangeTarget(b) &&
@@ -317,6 +337,35 @@ export const loopActionOutcomeSchema = z.discriminatedUnion("outcome", [
   }),
 ]);
 export type LoopActionOutcome = z.infer<typeof loopActionOutcomeSchema>;
+
+/**
+ * How a loop run chose its next steps: what the docs answer, and what it decided
+ * to do about each concern. Recorded to see why it did or didn't act.
+ */
+export const loopNextStepsSchema = z.object({
+  answers: z.array(
+    z.object({
+      concernId: z.string(),
+      coverage: z.enum(["all", "part", "none"]),
+      /** What the docs don't answer. Null when they answer everything. */
+      missing: z.string().nullable(),
+      reason: z.string(),
+    })
+  ),
+  /** Empty when there was nothing to choose from. */
+  decisions: z.array(
+    z.object({
+      /**
+       * `keep`: the draft that waits stays as it is. `none`: no reply, and a draft
+       * that waits is withdrawn.
+       */
+      choice: z.enum(["reply", "keep", "none"]),
+      concernId: z.string(),
+      reason: z.string(),
+    })
+  ),
+});
+export type LoopNextSteps = z.infer<typeof loopNextStepsSchema>;
 
 /** What a loop run's execute block did with an action that was waiting. */
 export interface LoopActionExecution {
