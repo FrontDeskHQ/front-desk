@@ -1,0 +1,37 @@
+apps/api/src/live-state/router/loop.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 1-13,21,23-31,33-39,43
+  s_bcc330d5412d5e::t_003ce54991962c 40-41
+  ai_agent 42
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  ai_agent 36,74,80,88,99,116,119,122,127,167,170,176,179,261,264,267,270,304,517
+CLAUDE.md
+  s_bcc330d5412d5e::t_45ba76d2589668 108
+packages/schemas/src/loops.ts
+  s_bcc330d5412d5e::t_45ba76d2589668 71-89,103,129,393-403,408
+  ai_agent 220-221,224-225,228,231,283,314
+  s_bcc330d5412d5e::t_003ce54991962c 404
+apps/api/src/lib/thread-runs.ts
+  s_bcc330d5412d5e::t_45ba76d2589668 20,304-305,359-363,387-391
+  s_bcc330d5412d5e::t_bca029a44fdb88 21-24,317
+apps/loop-engine/src/loop-pipeline/eval/propose.eval.ts
+  ai_agent 37,40-41,45,52,64,67,70,73,126
+apps/api/src/live-state/schema.ts
+  s_bcc330d5412d5e::t_45ba76d2589668 15,399-409,443,449-452,579,590
+  s_bcc330d5412d5e::t_bca029a44fdb88 279-280,433
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "11c6a0ba7c43da2caaf6610ba99a4003d4381176",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
