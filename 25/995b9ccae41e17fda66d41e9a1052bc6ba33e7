@@ -1,0 +1,38 @@
+apps/web/src/components/feed/history.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 1,32-35,140,209
+docs/adr/0027-two-pipelines-one-action-funnel.md
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 46
+apps/api/src/lib/loop-interventions.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 2,193,219-220,222-227,229-245,261,268,270-271,277,280-281
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  ai_agent 243-257,296-308
+apps/web/src/components/feed/README.md
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 13,29
+apps/web/src/components/feed/expanded-card.tsx
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 22,43,246-251,285-292,358-365,377,390-397
+apps/web/src/components/feed/standing.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 7,20,28,35,45-46,48-49,51,53,55,60-65,91-96,99,102
+packages/schemas/src/loop-history.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 1,79-95,98-99,101-117,120-143,145-147,150,156,159,163-174,176-188
+  s_bcc330d5412d5e::t_159537a9c433be 175
+CONTEXT.md
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 41,94
+apps/web/src/components/feed/action-bar.tsx
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 1,14,19-24,26-34,37,39-40,58,162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "25995b9ccae41e17fda66d41e9a1052bc6ba33e7",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
