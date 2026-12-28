@@ -1,0 +1,68 @@
+apps/web/src/lib/commands/commands/thread/assignment.tsx
+  s_bcc330d5412d5e::t_378231f62249aa 2,9-15,19,21,26-30,38-50,52-55,69,71-72,74-76,80,83-84,86
+  s_bcc330d5412d5e::t_e50a26b7e9d229 31-37
+apps/api/src/live-state/router/loop.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 1-13,21,23-40,42
+  ai_agent 41
+apps/web/src/routes/app/_workspace/_main/threads/index.tsx
+  s_bcc330d5412d5e::t_378231f62249aa 64,103,106,124,126-127,184-186,368,370,373-374,376
+apps/api/src/lib/loop-interventions.ts
+  s_bcc330d5412d5e::t_378231f62249aa 28-31
+  s_bcc330d5412d5e::t_bca029a44fdb88 1-27,32-40
+apps/api/src/lib/signals/handlers/reply.ts
+  s_bcc330d5412d5e::t_378231f62249aa 12
+apps/api/src/lib/send-reply.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 20,26-27,29,32,50,57-58,72
+apps/web/src/components/chips.tsx
+  s_bcc330d5412d5e::t_378231f62249aa 45-49,113,161,163-174
+  s_bcc330d5412d5e::t_e50a26b7e9d229 178
+apps/web/src/components/threads/updates.tsx
+  s_bcc330d5412d5e::t_e50a26b7e9d229 7
+packages/schemas/src/message-roles.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 8-9
+apps/api/src/live-state/migrations/files/010_drop_thread_assignee.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 1-25
+apps/api/src/lib/loop-actions.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 217-218,223-226,228,230,355,359-362,370
+apps/api/src/lib/organization-membership.test.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 4
+  s_bcc330d5412d5e::t_e50a26b7e9d229 26,33-35,44
+CONTEXT.md
+  s_bcc330d5412d5e::t_fcf96373030af4 21,187
+apps/web/src/components/threads/thread-updates.tsx
+  s_bcc330d5412d5e::t_e0e61734a4e2f5 8,12
+apps/web/src/components/threads/properties.tsx
+  s_bcc330d5412d5e::t_378231f62249aa 24-28,31-37,41,43,57,75-90,95-170
+apps/api/src/live-state/migrations/files/index.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 11,23
+apps/web/src/lib/live-state.ts
+  s_bcc330d5412d5e::t_378231f62249aa 293-295,297-298
+apps/api/src/lib/thread-runs.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 21-24,316
+apps/web/src/routes/app/_workspace/_main/threads/$id/index.tsx
+  s_bcc330d5412d5e::t_e0e61734a4e2f5 356
+apps/api/src/lib/organization-membership.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 34,40
+apps/web/src/utils/thread.ts
+  s_bcc330d5412d5e::t_378231f62249aa 70,79,125-139
+apps/web/src/lib/commands/commands/thread/index.tsx
+  s_bcc330d5412d5e::t_378231f62249aa 8,29,37-38
+apps/api/src/live-state/schema.ts
+  s_bcc330d5412d5e::t_bca029a44fdb88 276-277,430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ec8516438974e2f56ef1affff9083f22d03040b1",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
