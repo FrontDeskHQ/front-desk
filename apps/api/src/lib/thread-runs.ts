@@ -4,6 +4,7 @@ import {
   concernPlacementSchema,
   concernStateSchema,
   isLoopOpen,
+  isLoopReply,
   isLoopShareable,
   withoutDeletedThreads,
 } from "@workspace/schemas/loops";
@@ -15,6 +16,7 @@ import { withLockedRows } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
+import { retryHeldReplies } from "./loop-actions";
 import { recordLoopEvent } from "./loop-runs";
 import { organizationMemberUserIds } from "./organization-membership";
 import { enqueueLoopRun } from "./queue";
@@ -90,6 +92,33 @@ export const readThreadMessages = async (
   );
 };
 
+/** What sent replies left unanswered, by the message, for each concern. */
+const readPartialReplies = async (
+  db: Db,
+  concerns: { id: string; loopId: string }[]
+): Promise<Map<string, { messageId: string; missing: string }[]>> => {
+  const loopIds = [...new Set(concerns.map(({ loopId }) => loopId))];
+  const actions =
+    loopIds.length > 0
+      ? await db.loopAction
+          .where({ loopId: { $in: loopIds }, status: "executed" })
+          .get()
+      : [];
+  return new Map(
+    concerns.map(({ id }) => [
+      id,
+      actions.flatMap(({ change, messageId }) =>
+        isLoopReply(change) &&
+        change.concernId === id &&
+        change.missing &&
+        messageId
+          ? [{ messageId, missing: change.missing }]
+          : []
+      ),
+    ])
+  );
+};
+
 /**
  * What the thread's next run has to cover, every message no saved run has, and
  * the thread as it stands. Writes nothing; the run exists once
@@ -122,6 +151,7 @@ export const runNextThreadRun = async (
     return skipped("nothing_new");
   }
 
+  const partialReplies = await readPartialReplies(db, concerns);
   return {
     concerns: concerns
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
@@ -130,6 +160,8 @@ export const runNextThreadRun = async (
         gist,
         id,
         loopId,
+        /** Replies of the Agent that left part of it unanswered. */
+        partialReplies: partialReplies.get(id) ?? [],
         state: concernStateSchema.parse(state),
       })),
     messageIds,
@@ -353,6 +385,10 @@ export const runSaveThreadRun = async (
         console.error(`Failed to queue a run for loop ${loopId}`, error);
       });
     }
+    // The run is saved, so this must not make it look failed.
+    retryHeldReplies(db, threadId).catch((error) => {
+      console.error(`Failed to retry replies on thread ${threadId}`, error);
+    });
     return { outcome: "saved" };
   } catch (error) {
     if (isUniqueViolation(error)) {

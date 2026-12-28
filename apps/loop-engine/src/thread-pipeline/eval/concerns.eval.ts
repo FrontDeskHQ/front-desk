@@ -9,11 +9,19 @@ import { matchConcerns } from "./judge";
 const run = async ({ known = [], messages: lines, newCount }: ConcernCase) => {
   const messages = toMessages(lines);
   return await readConcerns({
-    concerns: known.map((concern, index) => ({
+    concerns: known.map(({ partialReply, ...concern }, index) => ({
       ...concern,
       accountSpecific: false,
       id: `known-${index}`,
       loopId: `loop-${index}`,
+      partialReplies: partialReply
+        ? [
+            {
+              messageId: messages[partialReply.message]?.id ?? "",
+              missing: partialReply.missing,
+            },
+          ]
+        : [],
     })),
     messageIds: messages.slice(-(newCount ?? lines.length)).map(({ id }) => id),
     messages,

@@ -23,7 +23,12 @@ export interface ConcernCase {
     /** Known concerns whose gist has to pick up this text, by position. */
     rewritten?: Record<number, string[]>;
   };
-  known?: { gist: string; state: ConcernState }[];
+  known?: {
+    gist: string;
+    /** The Agent's reply that left something open, by the message's position. */
+    partialReply?: { message: number; missing: string };
+    state: ConcernState;
+  }[];
   /** `c:` is the customer, `t:` the team. */
   messages: string[];
   name: string;
@@ -31,7 +36,80 @@ export interface ConcernCase {
   newCount?: number;
 }
 
+const WEEKLY_REPORT =
+  "Wants the sales report sent every week, and to have it posted in Slack.";
+const PARTIAL_REPLY =
+  "t: Open the report, click Schedule and choose weekly. I don't have an answer yet on sending it to Slack.";
+
 export const concernCases: ConcernCase[] = [
+  // Answers that left something open
+  {
+    expected: { known: ["owed"], new: [], repliedTo: [0] },
+    known: [
+      {
+        gist: WEEKLY_REPORT,
+        partialReply: { message: 1, missing: "Sending it to Slack" },
+        state: "owed",
+      },
+    ],
+    messages: [
+      "c: Can the sales report go out every week? And can it go to Slack?",
+      PARTIAL_REPLY,
+    ],
+    name: "a partial answer leaves it owed",
+    newCount: 1,
+  },
+  {
+    expected: { known: ["current"], new: [], repliedTo: [0] },
+    known: [
+      {
+        gist: WEEKLY_REPORT,
+        partialReply: { message: 1, missing: "Sending it to Slack" },
+        state: "owed",
+      },
+    ],
+    messages: [
+      "c: Can the sales report go out every week? And can it go to Slack?",
+      PARTIAL_REPLY,
+      "t: About Slack: we don't support that at the moment, only email.",
+    ],
+    name: "a teammate answers the rest",
+    newCount: 1,
+  },
+  {
+    expected: { followedUp: [0], known: ["current"], new: [] },
+    known: [
+      {
+        gist: WEEKLY_REPORT,
+        partialReply: { message: 1, missing: "Sending it to Slack" },
+        state: "owed",
+      },
+    ],
+    messages: [
+      "c: Can the sales report go out every week? And can it go to Slack?",
+      PARTIAL_REPLY,
+      "c: Email works for us, no need for Slack then. All set!",
+    ],
+    name: "the partial answer was enough",
+    newCount: 1,
+  },
+  {
+    expected: { followedUp: [0], known: ["owed"], new: [] },
+    known: [
+      {
+        gist: WEEKLY_REPORT,
+        partialReply: { message: 1, missing: "Sending it to Slack" },
+        state: "owed",
+      },
+    ],
+    messages: [
+      "c: Can the sales report go out every week? And can it go to Slack?",
+      PARTIAL_REPLY,
+      "c: Perfect, the schedule works. Did you find out about Slack?",
+    ],
+    name: "they still wait for the rest",
+    newCount: 1,
+  },
   // One concern
   {
     expected: {
