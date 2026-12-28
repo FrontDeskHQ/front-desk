@@ -13,6 +13,7 @@ export const toMessages = (
   lines.map((line, index) => {
     const from = line.startsWith("t:") ? "team" : "customer";
     return {
+      authorId: from === "team" ? TEAMMATE : customer,
       authorName: from === "team" ? TEAMMATE : customer,
       content: line.slice(2).trim(),
       from,

@@ -57,6 +57,7 @@ export const toSnapshotInput = ({
       actions: [],
       autonomy: getDefaultActionAutonomy(),
       blocker: null,
+      card: null,
       concerns: threads.map(({ gist, state }, index) => ({
         accountSpecific: false,
         gist,
@@ -67,7 +68,9 @@ export const toSnapshotInput = ({
       id: "loop",
       labels: [],
       linkedWork: [],
+      isNotNeeded: false,
       organizationId: "eval",
+      pendingSince: null,
       priority: null,
       regressionOf: null,
       resolution: "unresolved",

@@ -57,6 +57,7 @@ const runCase = async (input: NextStepsCase): Promise<Output> => {
               id: "action",
               isByPerson: earlier.isEdited ?? false,
               isWrittenByPerson: false,
+              sendAt: null,
               reason: "The docs answer it.",
               status: earlier.status,
               updatedAt: new Date(lastSentAt - HALF_AN_HOUR_MS).toISOString(),

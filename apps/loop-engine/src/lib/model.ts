@@ -14,6 +14,7 @@ export const PROPOSE_MODEL = "deepseek/deepseek-v4-flash";
 export const ANSWERS_MODEL = "deepseek/deepseek-v4-flash";
 export const DECISION_MODEL = "deepseek/deepseek-v4-flash";
 export const REPLY_MODEL = "deepseek/deepseek-v4-flash";
+export const CARD_MODEL = "deepseek/deepseek-v4-flash";
 
 const EMBEDDING_MODEL = "gemini-embedding-001";
 export const EMBEDDING_DIMENSIONS = 3072;

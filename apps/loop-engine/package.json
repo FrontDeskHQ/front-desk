@@ -7,6 +7,7 @@
     "start": "NODE_ENV=production bun run src/index.ts",
     "typecheck": "tsc --noEmit",
     "eval": "evalite",
+    "eval:card": "evalite src/loop-pipeline/eval/card.eval.ts",
     "eval:concerns": "evalite src/thread-pipeline/eval/concerns.eval.ts",
     "eval:search": "evalite src/thread-pipeline/eval/search.eval.ts",
     "eval:placement": "evalite src/thread-pipeline/eval/placement.eval.ts",

@@ -54,7 +54,7 @@ bun run --filter github dev
 ### Testing
 
 ```bash
-# Run the loop engine's evals: concerns, search, placement, the whole thread pipeline, loop snapshots, proposed actions and next steps.
+# Run the loop engine's evals: concerns, search, placement, the whole thread pipeline, loop snapshots, proposed actions, next steps and cards.
 # They call real models. Run them after changing a prompt, a model or the search.
 cd apps/loop-engine && bunx evalite run
 ```
@@ -84,7 +84,7 @@ User/Integration → API (Live-State) → PostgreSQL
 - **api** (`apps/api`): Express server with Live-State real-time sync. Entry: `src/index.ts`
 - **web** (`apps/web`): TanStack Start frontend with file-based routing. Entry: `src/router.tsx`
 - **worker** (`apps/worker`): BullMQ job processor that crawls documentation and indexes pull requests and issues in Qdrant. Entry: `src/worker.ts`
-- **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). The thread pipeline works out concerns, recorded in `threadRun`. What it changes leaves `loopEvent` rows, which trigger loop pipeline runs, recorded in `loopRun`. A loop run records a snapshot, what the Agent believes about the loop, and proposes actions from it (`loopAction`): changes to the loop, and replies that the docs answer. When the API saves the run, it drops the ones that fail an action gate and executes the ones the Agent may do by itself; the others wait for a person. Entry: `src/index.ts`
+- **loop-engine** (`apps/loop-engine`): Runs the Agent's pipelines (ADR 0027). The thread pipeline works out concerns, recorded in `threadRun`. What it changes leaves `loopEvent` rows, which trigger loop pipeline runs, recorded in `loopRun`. A loop run records a snapshot, what the Agent believes about the loop, and proposes actions from it (`loopAction`): changes to the loop, and replies that the docs answer. When the API saves the run, it drops the ones that fail an action gate and executes the ones the Agent may do by itself; the others wait for a person. When something waits, the engine then writes the loop's card, the words the feed shows next to the question. Entry: `src/index.ts`
 - **discord/slack/github** (`connectors/*`): Integration bots that sync external messages to FrontDesk threads
 
 ### Packages

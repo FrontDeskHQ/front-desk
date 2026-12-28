@@ -29,6 +29,7 @@ import {
   readLoopInputSchema,
   runLoopsOfConcerns,
   runReadLoop,
+  saveLoopCardInputSchema,
 } from "../../lib/loops";
 import { publicRoute } from "../factories";
 import type { schema } from "../schema";
@@ -82,6 +83,13 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
   read: query(readLoopInputSchema).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
     return runReadLoop(db, req.input);
+  }),
+  /** Used by apps/loop-engine only. */
+  saveCard: mutation(saveLoopCardInputSchema).handler(async ({ db, req }) => {
+    requireInternalApiKey(req.context);
+    const { card, loopId } = req.input;
+    await db.loop.update(loopId, { card });
+    return { success: true };
   }),
   send: mutation(sendRepliesInputSchema).handler(async ({ db, req }) => {
     const { loop, userId } = await requireMember(db, req);

@@ -81,6 +81,7 @@ export const readThreadMessages = async (
     rows.map((message) => message.author.userId)
   );
   return rows.toSorted(byAge).map(({ author, content, createdAt, id }) => ({
+    authorId: author.id,
     authorName: author.name,
     content,
     // Only workspace members are known teammates (ADR 0017).
@@ -338,6 +339,7 @@ export const runSaveThreadRun = async (
             }
             await trx.loop.insert({
               blocker: null,
+              card: null,
               createdAt: now,
               id: loop.id,
               notNeededAt: null,
