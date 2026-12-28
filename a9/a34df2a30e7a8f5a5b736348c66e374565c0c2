@@ -1,0 +1,107 @@
+apps/loop-engine/src/thread-pipeline/read-concerns.ts
+  s_bcc330d5412d5e::t_cad32ce99b79f0 100,116,256,258-259,264
+apps/web/src/components/feed/README.md
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 13,29
+  s_bcc330d5412d5e::t_436cb93f19db73 19,23
+packages/schemas/src/loops.ts
+  s_bcc330d5412d5e::t_5af2733ddb0e8c 139,446-447,497-499,504
+  s_bcc330d5412d5e::t_d9226c68bef691 340-341,373-377,417-422,429,455,462,467-468,476-477,518
+apps/loop-engine/src/loop-pipeline/decide-next-steps.ts
+  s_bcc330d5412d5e::t_51893de69b1e65 1,66,70,108-124,145-148
+  s_bcc330d5412d5e::t_d9226c68bef691 36-39,65,67-69,71,96-100,125,163-170
+apps/api/src/lib/loop-interventions.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 2,193,219-220,222-227,229-241,246-248,264,271,273-274,280,283-284
+  s_bcc330d5412d5e::t_13b67371cfb5e6 4
+  s_bcc330d5412d5e::t_d9226c68bef691 122,125
+apps/api/src/lib/loop-history.ts
+  s_bcc330d5412d5e::t_d9226c68bef691 3,73,79,92-94,104-106,110,112,120,124
+apps/loop-engine/src/loop-pipeline/eval/next-steps.dataset.ts
+  s_bcc330d5412d5e::t_13b67371cfb5e6 23-24,143,156,202,228,244,260,388,403,413-434
+  s_bcc330d5412d5e::t_51893de69b1e65 37-38,435-448
+apps/web/src/components/feed/card-text.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 14,37
+  s_bcc330d5412d5e::t_d9226c68bef691 60
+apps/loop-engine/src/loop-pipeline/eval/card.dataset.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 8
+  s_bcc330d5412d5e::t_13b67371cfb5e6 10-11,32-33,35,62-81
+apps/web/src/lib/optimistic-loops.ts
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 42,49-50,52-58,147
+  s_bcc330d5412d5e::t_d9226c68bef691 118
+packages/schemas/src/loop-history.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 1,84-100,103-104,106-120,129,135-158,160-162,165,171,174,178-189,191-203
+  s_bcc330d5412d5e::t_159537a9c433be 190
+CONTEXT.md
+  s_bcc330d5412d5e::t_16843ef0842b1f 35,49,52,54,162-164,168,178,180,202
+  s_bcc330d5412d5e::t_436cb93f19db73 76,94
+  s_bcc330d5412d5e::t_58220ed0b5c47e 146
+apps/web/src/components/feed/expanded-card.tsx
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 13-14,36,39,408
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 22,43,246-251,285-292,358-365,377,390-397
+  s_bcc330d5412d5e::t_d9226c68bef691 439-443
+apps/loop-engine/src/loop-pipeline/write-card.ts
+  s_bcc330d5412d5e::t_d9226c68bef691 38,101,138-144,153-156,162,192,276-279,304-307
+apps/web/src/components/feed/draft-composer.tsx
+  s_bcc330d5412d5e::t_d9226c68bef691 114,118-119,144-148,298
+apps/loop-engine/src/loop-pipeline/eval/propose.eval.ts
+  s_bcc330d5412d5e::t_d9226c68bef691 115
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 137,146-148,164
+docs/adr/0027-two-pipelines-one-action-funnel.md
+  s_bcc330d5412d5e::t_16843ef0842b1f 16,18,35-45,76
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 46
+  s_bcc330d5412d5e::t_436cb93f19db73 48-52,54-55
+apps/api/src/lib/loop-runs.ts
+  s_bcc330d5412d5e::t_13b67371cfb5e6 3
+  s_bcc330d5412d5e::t_d9226c68bef691 184,201,209-216
+apps/loop-engine/src/loop-pipeline/eval/card.eval.ts
+  s_bcc330d5412d5e::t_13b67371cfb5e6 12,16,75,107-110,119
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 20-23,37,131
+  s_bcc330d5412d5e::t_d9226c68bef691 27
+  s_bcc330d5412d5e::t_16843ef0842b1f 45-46,57-58
+apps/loop-engine/src/loop-pipeline/eval/next-steps.eval.ts
+  s_bcc330d5412d5e::t_51893de69b1e65 18-28,55-94,96-98
+  s_bcc330d5412d5e::t_13b67371cfb5e6 133-138,172,192-202
+apps/api/src/live-state/schema.ts
+  s_bcc330d5412d5e::t_13b67371cfb5e6 384
+  s_bcc330d5412d5e::t_4bca2045350eca 385
+apps/loop-engine/src/loop-pipeline/propose-next-steps.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 31,55
+  s_bcc330d5412d5e::t_d9226c68bef691 66-134,136-153,158-162,205-215,217-220,254,257,277,296-299,307
+  s_bcc330d5412d5e::t_0062ae0b6227c9 135
+apps/loop-engine/src/thread-pipeline/eval/concerns.dataset.ts
+  s_bcc330d5412d5e::t_a7b49adf8fd761 602-619
+apps/web/src/components/feed/history.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 1,32-35,132,201
+apps/web/src/components/feed/standing.ts
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 7,20,28,35,45-46,48-49,51,53,55,60,62-65,91-96,99
+  s_bcc330d5412d5e::t_d9226c68bef691 101-109
+  s_bcc330d5412d5e::t_6cc54bf8d0f16a 150-151,185
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  s_bcc330d5412d5e::t_d9226c68bef691 21,285-287,316,341,349,359,361
+  s_bcc330d5412d5e::t_6570adf27eceb0 101,114,208,210-211,213-214,217-226,228,230-237,272-277,280,283,288-296,310-315,317-319,322-326,328-335
+  ai_agent 242-256,297-309
+apps/api/src/lib/loop-actions.ts
+  s_bcc330d5412d5e::t_6570adf27eceb0 6,250,315,318,321-331,450-453,519-522,604-605,712,714,717-719,737-741,749,752
+  s_bcc330d5412d5e::t_d9226c68bef691 40,101,117,120-134,157,270,462-463,480-484,487-489,493,498-502,547-548,560-601,623,681,685-691,742
+  s_bcc330d5412d5e::t_5af2733ddb0e8c 180-184,188-193,202-236
+apps/api/src/lib/loops.ts
+  s_bcc330d5412d5e::t_d9226c68bef691 142
+  s_bcc330d5412d5e::t_6570adf27eceb0 191
+apps/api/src/lib/loop-replies.ts
+  s_bcc330d5412d5e::t_d9226c68bef691 11,16,86,134,155,265,278-286,294-296
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a9a34df2a30e7a8f5a5b736348c66e374565c0c2",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
