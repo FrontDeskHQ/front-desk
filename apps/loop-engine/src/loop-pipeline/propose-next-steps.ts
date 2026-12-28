@@ -29,7 +29,8 @@ const obsoleteReason = (
     return "The team turned replies off.";
   }
   const concern = loop.concerns.find(({ id }) => id === concernId);
-  return concern?.state === "owed"
+  // Its thread is deleted, and can be restored.
+  return !concern || concern.state === "owed"
     ? null
     : "The customer is not waiting for a reply any more.";
 };

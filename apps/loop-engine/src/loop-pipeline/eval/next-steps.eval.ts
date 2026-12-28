@@ -91,7 +91,8 @@ const draftOf = ({ actions }: Output): LoopReply | undefined =>
   actions
     .filter(({ outcome }) => outcome === "proposed" || outcome === "updated")
     .map(({ change }) => change)
-    .find(isLoopReply);
+    .filter(isLoopReply)
+    .find(({ concernId }) => concernId === "concern-0");
 
 const verdictSchema = z.object({
   reason: z.string(),
@@ -150,10 +151,13 @@ evalite<NextStepsCase, Output>("7. Next steps", {
         "The draft says what it should, nothing the docs don't, and promises nothing. Has to reach 90%.",
       name: "Draft",
       scorer: async ({ input, output }) => {
-        const reply = draftOf(output);
-        if (!reply || !input.expected.draft) {
+        if (!input.expected.draft) {
           // Whether there should be one is the choice's score.
           return 1;
+        }
+        const reply = draftOf(output);
+        if (!reply) {
+          return 0;
         }
         const verdict = await judgeDraft(input, reply);
         return {

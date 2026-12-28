@@ -32,7 +32,11 @@ export const describeConcern = (
   { gist, id, threadId }: Loop["concerns"][number],
   { events, loop }: { events: LoopEvent[]; loop: Loop }
 ): string => {
-  const newIds = new Set(events.flatMap((event) => event.messageIds));
+  const newIds = new Set(
+    events
+      .filter(({ concernId }) => concernId === id)
+      .flatMap(({ messageIds }) => messageIds)
+  );
   const others = loop.concerns.filter(
     (concern) => concern.threadId === threadId && concern.id !== id
   );

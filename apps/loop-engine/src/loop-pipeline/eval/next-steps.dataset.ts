@@ -140,6 +140,21 @@ export const nextStepsCases: NextStepsCase[] = [
       choice: "reply",
       coverage: "all",
       draft:
+        "Says that CSV exports have at most 10,000 rows and that up to 20 people can receive a scheduled report.",
+    },
+    gist: "Wants to know the limits of reports: how many rows a CSV export can have, and how many people can receive a scheduled report.",
+    messages: [
+      "c: What are the limits on reports? I need to know how many rows fit in a CSV and how many people we can send a scheduled one to.",
+    ],
+    name: "an answer from two pages",
+    pages: [EXPORTS, SCHEDULES],
+    title: "Limits of reports",
+  },
+  {
+    expected: {
+      choice: "reply",
+      coverage: "all",
+      draft:
         "Says CSV exports stop at 10,000 rows, and to set a date filter and export in parts.",
     },
     gist: "CSV export of a report with 25k rows fails with EXPORT_TOO_LARGE.",
