@@ -4,6 +4,7 @@ import {
   isLoopOpen,
   loopActionStatusSchema,
   loopBlockerSchema,
+  loopCardSchema,
   loopPrioritySchema,
   loopResolutionSchema,
   withoutDeletedThreads,
@@ -19,6 +20,11 @@ import { readThreadMessages } from "./thread-runs";
 export const loopsOfConcernsInputSchema = z.object({
   concernIds: z.array(z.string()).max(200),
   organizationId: z.string(),
+});
+
+export const saveLoopCardInputSchema = z.object({
+  card: loopCardSchema,
+  loopId: z.string(),
 });
 
 export const readLoopInputSchema = z.object({ loopId: z.string() });
@@ -140,11 +146,13 @@ export const runReadLoop = async (
         /** Somebody wrote it: it needs nobody to be owed anything. */
         isWrittenByPerson: action.createdByUserId !== null,
         reason: action.reason,
+        sendAt: action.sendAt?.toISOString() ?? null,
         status: loopActionStatusSchema.parse(action.status),
         updatedAt: action.updatedAt.toISOString(),
       })),
     autonomy: readActionAutonomy(organization?.settings),
     blocker: loopBlockerSchema.nullable().parse(loop.blocker),
+    card: loop.card,
     concerns: concerns.map(
       ({ accountSpecific, gist, id, state, threadId }) => ({
         accountSpecific,
@@ -177,7 +185,9 @@ export const runReadLoop = async (
       type: entity.type,
       url: entity.url,
     })),
+    isNotNeeded: loop.notNeededAt !== null,
     organizationId,
+    pendingSince: loop.pendingSince?.toISOString() ?? null,
     priority: loopPrioritySchema.nullable().parse(loop.priority),
     regressionOf: regressionOf ? { title: regressionOf.title } : null,
     resolution: loopResolutionSchema.parse(loop.resolution),

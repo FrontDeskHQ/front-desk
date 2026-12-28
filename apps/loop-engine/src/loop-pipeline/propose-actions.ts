@@ -158,14 +158,20 @@ const obsoleteReason = (
   }
 };
 
-const customerOf = (loop: Loop, concernId: string): string => {
+const customerOf = (
+  loop: Pick<Loop, "concerns" | "threads">,
+  concernId: string
+): string => {
   const concern = loop.concerns.find(({ id }) => id === concernId);
   const thread = loop.threads.find(({ id }) => id === concern?.threadId);
   const name = thread?.messages.find(({ from }) => from === "customer");
   return `${name?.authorName ?? "the customer"} (${concern?.gist ?? ""})`;
 };
 
-const inWords = (change: LoopRecordChange, loop: Loop): string => {
+export const inWords = (
+  change: LoopRecordChange,
+  loop: Pick<Loop, "concerns" | "threads">
+): string => {
   switch (change.kind) {
     case "set_title": {
       return `Change the title to ${JSON.stringify(change.to)}`;

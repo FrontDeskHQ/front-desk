@@ -116,6 +116,7 @@ const runCase = async (
           id: "action",
           isByPerson: false,
           isWrittenByPerson: false,
+          sendAt: null,
           updatedAt,
         },
       ],

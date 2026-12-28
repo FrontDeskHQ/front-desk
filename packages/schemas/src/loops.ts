@@ -426,3 +426,148 @@ export interface LoopActionExecution {
   outcome: Exclude<LoopActionStatus, "rejected">;
   reason: string;
 }
+
+/** The one thing a loop asks of its owner. */
+export type LoopAsk =
+  /** Drafts that wait, one or several. */
+  | { actionIds: string[]; kind: "send_replies" }
+  /** A change to the loop that waits. */
+  | { actionId: string; kind: "decide" }
+  /** The Agent has nothing to propose, so the owner has to write. */
+  | { concernIds: string[]; kind: "write_reply" };
+
+export interface AskedLoop {
+  actions: readonly {
+    change: LoopChange;
+    dependsOnActionId: string | null;
+    id: string;
+    sendAt: unknown;
+    status: string;
+  }[];
+  blocker: string | null;
+  concerns: readonly (ConcernOfThread & { id: string; state: string })[];
+  /** Since when a run is due that may still propose something. */
+  pendingSince: Date | string | null;
+  resolution: string;
+}
+
+/** Runs take seconds. One that keeps failing must not hide a customer. */
+export const LATE_RUN_MS = 10 * 60_000;
+
+/** The smaller changes to a loop. Whoever waits for a reply comes before them. */
+const DETAILS: LoopChange["kind"][] = [
+  "set_title",
+  "add_label",
+  "remove_label",
+  "set_priority",
+];
+
+/**
+ * What the loop asks of its owner, or null when it needs nothing. Computed
+ * from what waits, so the question and its button can't disagree. What depends
+ * on another action, and the Agent's own bookkeeping, is never the question.
+ */
+export const loopAsk = (
+  { actions, blocker, concerns, pendingSince, resolution }: AskedLoop,
+  now = new Date()
+): LoopAsk | null => {
+  const counted = withoutDeletedThreads(concerns);
+  const waiting = actions.filter(
+    ({ dependsOnActionId, sendAt, status }) =>
+      status === "waiting" && !sendAt && !dependsOnActionId
+  );
+  const replies = waiting.filter(
+    ({ change }) =>
+      isLoopReply(change) && counted.some(({ id }) => id === change.concernId)
+  );
+  if (replies.length > 0) {
+    return { actionIds: replies.map(({ id }) => id), kind: "send_replies" };
+  }
+
+  const decide = (kinds: LoopChange["kind"][]): LoopAsk | null => {
+    for (const kind of kinds) {
+      const action = waiting.find(({ change }) => change.kind === kind);
+      if (action) {
+        return { actionId: action.id, kind: "decide" };
+      }
+    }
+    return null;
+  };
+  const resolve = decide(["set_resolution"]);
+  if (resolve) {
+    return resolve;
+  }
+
+  const beingAnswered = new Set(
+    actions.flatMap(({ change, sendAt, status }) =>
+      status === "waiting" && sendAt && isLoopReply(change)
+        ? change.concernId
+        : []
+    )
+  );
+  const owed = counted.filter(({ state }) => state === "owed");
+  const isOnUs = resolution === "unresolved" && blocker === "us";
+  const toAnswer = (
+    owed.length > 0 || !isOnUs
+      ? owed
+      : counted.filter(({ state }) => state !== "withdrawn")
+  ).filter(({ id }) => !beingAnswered.has(id));
+  const mayStillPropose =
+    pendingSince !== null &&
+    now.getTime() - new Date(pendingSince).getTime() < LATE_RUN_MS;
+  if (toAnswer.length > 0 && !mayStillPropose) {
+    return { concernIds: toAnswer.map(({ id }) => id), kind: "write_reply" };
+  }
+  return decide(DETAILS);
+};
+
+/**
+ * Tells questions apart. What the Agent wrote for one must never be shown with
+ * another, also when a suggestion or a draft changed and kept its id.
+ */
+export const loopAskKey = (
+  ask: LoopAsk,
+  actions: AskedLoop["actions"]
+): string => {
+  switch (ask.kind) {
+    case "send_replies": {
+      const drafts = [...ask.actionIds].sort().map((actionId) => {
+        const change = actions.find(({ id }) => id === actionId)?.change;
+        return change && isLoopReply(change)
+          ? [actionId, change.draft, change.missing]
+          : [actionId];
+      });
+      return `${ask.kind}:${JSON.stringify(drafts)}`;
+    }
+    case "write_reply": {
+      return `${ask.kind}:${[...ask.concernIds].sort().join(",")}`;
+    }
+    case "decide": {
+      const change = actions.find(({ id }) => id === ask.actionId)?.change;
+      const value = change && "to" in change ? change.to : "";
+      return `${ask.kind}:${ask.actionId}:${change?.kind}:${value}`;
+    }
+    default: {
+      return ask satisfies never;
+    }
+  }
+};
+
+/**
+ * What the Agent wrote about a loop that needs its owner. The text can hold
+ * mentions, `@{person:<author id>|Priya}`, and times that are worded when they
+ * are shown, `@{since:<ISO date>}`.
+ */
+export const loopCardSchema = z.object({
+  /** The question it is about (`loopAskKey`). */
+  askKey: z.string(),
+  /** Who waits and what is at stake. */
+  lead: z.string().min(1),
+  /** The question that the main button answers. */
+  ask: z.string().min(1),
+  /** What is true now, for whoever has just read the history. */
+  now: z.string().min(1),
+  /** The question as an instruction. */
+  move: z.string().min(1),
+});
+export type LoopCard = z.infer<typeof loopCardSchema>;

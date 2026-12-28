@@ -18,6 +18,7 @@ import type {
   ConcernPlacement,
   LoopActionExecution,
   LoopActionOutcome,
+  LoopCard,
   LoopChange,
   LoopNextSteps,
   LoopEvent,
@@ -273,6 +274,8 @@ const externalEntity = object("externalEntity", {
 const loop = object("loop", {
   /** `LoopBlocker`. Null once the loop is resolved, and until a run judged it. */
   blocker: string().nullable(),
+  /** What the Agent wrote for its owner. Only shown with the same question. */
+  card: json<LoopCard>().nullable(),
   createdAt: timestamp(),
   id: id(),
   /** When somebody said it needs nothing. Null again once anything happens. */
