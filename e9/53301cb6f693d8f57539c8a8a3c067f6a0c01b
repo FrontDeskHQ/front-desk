@@ -1,0 +1,28 @@
+apps/api/src/lib/loop-actions.ts
+  s_bcc330d5412d5e::t_4272545ef28722 478-480
+  s_bcc330d5412d5e::t_e99dd277c71dde 475-477,481-483
+docs/adr/0027-two-pipelines-one-action-funnel.md
+  s_bcc330d5412d5e::t_e99dd277c71dde 52
+apps/loop-engine/src/loop-pipeline/propose-next-steps.ts
+  s_bcc330d5412d5e::t_e99dd277c71dde 254,257-265
+apps/web/src/components/feed/README.md
+  s_bcc330d5412d5e::t_e99dd277c71dde 19
+CONTEXT.md
+  s_bcc330d5412d5e::t_e99dd277c71dde 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e953301cb6f693d8f57539c8a8a3c067f6a0c01b",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
