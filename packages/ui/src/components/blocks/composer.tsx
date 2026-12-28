@@ -60,7 +60,7 @@ import {
   TooltipTrigger,
 } from "@workspace/ui/components/tooltip";
 import { cn } from "@workspace/ui/lib/utils";
-import { Mail } from "lucide-react";
+import { Mail, MessageSquare } from "lucide-react";
 import type * as React from "react";
 
 export type ComposerChannel =
@@ -68,7 +68,9 @@ export type ComposerChannel =
   | "discord"
   | "github"
   | "linear"
-  | "email";
+  | "email"
+  /** Written and read in FrontDesk itself. */
+  | "thread";
 
 // ---------------------------------------------------------------------------
 // Frame: the platform's color around the card
@@ -84,6 +86,7 @@ const composerPlatformColors: Record<ComposerChannel, string> = {
   github: "oklch(0.5 0.015 260)",
   linear: "oklch(0.57 0.14 277)",
   slack: "oklch(0.47 0.1 318)",
+  thread: "oklch(0.5 0.015 260)",
 };
 
 /**
@@ -216,6 +219,11 @@ function ComposerChannelIcon({
     }
     case "linear": {
       return <Linear data-slot="composer-channel-icon" className={cls} />;
+    }
+    case "thread": {
+      return (
+        <MessageSquare data-slot="composer-channel-icon" className={cls} />
+      );
     }
     default: {
       return (

@@ -204,6 +204,7 @@ const PLATFORM: Record<ComposerChannel, { color: string }> = {
   github: { color: composerPlatformColors.github },
   linear: { color: composerPlatformColors.linear },
   slack: { color: composerPlatformColors.slack },
+  thread: { color: composerPlatformColors.thread },
 };
 
 const platformStyle = (s: Scenario) =>
