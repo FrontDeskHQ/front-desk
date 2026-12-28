@@ -60,7 +60,9 @@ const lastDone = (
 /** What can close a loop: what a teammate did on it, or its resolution. */
 const hasClosed = (loop: FeedLoop, entry: LoopHistoryEntry): boolean =>
   entry.type === "action_executed"
-    ? isLoopReply(entry.change) || entry.change.kind === "set_resolution"
+    ? isLoopReply(entry.change) ||
+      (entry.change.kind === "set_resolution" &&
+        entry.change.to !== "unresolved")
     : entry.type === "team_replied" && personBehind(loop, entry) !== null;
 
 /**
@@ -89,11 +91,11 @@ export const standingOf = (
 ): Standing | null => {
   if (loop.ownerUserId !== userId) {
     // Whoever handed it over still sees that they did.
-    const handed = lastDone(loop, now, ({ type }) => type === "owner_changed");
-    return handed?.kind === "done" &&
-      personBehind(loop, handed.entry) === userId
-      ? handed
-      : null;
+    return lastDone(
+      loop,
+      now,
+      (entry) => entry.type === "owner_changed" && entry.userId === userId
+    );
   }
   if (loop.notNeededAt) {
     return lastDone(loop, now, ({ type }) => type === "marked_not_needed");

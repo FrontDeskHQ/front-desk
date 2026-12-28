@@ -220,6 +220,10 @@ const revert = async (
       const { actionId, before, change, followed } = entry;
       // Last things first.
       for (const step of followed.toReversed()) {
+        // A gate stopped it, so there is nothing to take back.
+        if (step.outcome === "dropped") {
+          continue;
+        }
         await restore(trx, loopId, step.before);
         await trx.loopAction.update(step.actionId, {
           status: "withdrawn",
