@@ -126,14 +126,49 @@ const unseenEventsOf = async (
     (event) => event.concernId === concernId
   );
 
-/** Whether a customer said something that the plan to close it didn't count on. */
-const hasUnreadCustomer = async (trx: Db, loop: LoopRef): Promise<boolean> =>
-  (await unseenEvents(trx, loop)).some(
-    ({ kind }) => kind !== "concern_current"
-  );
-
 const findConcern = async (trx: Db, concernId: string, loop: LoopRef) =>
   (await concernsOf(trx, loop)).find(({ id }) => id === concernId);
+
+/**
+ * Whether these threads have a message that the thread pipeline hasn't read.
+ * What was sent from this loop is no news.
+ */
+const hasUnreadMessages = async (
+  trx: Db,
+  threadIds: string[],
+  { loopId }: LoopRef,
+  /** Only counts what was read by then. */
+  readBy: Date | null = null
+): Promise<boolean> => {
+  const [messages, runs, actions] = await Promise.all([
+    trx.message.where({ threadId: { $in: threadIds } }).get(),
+    trx.threadRun.where({ threadId: { $in: threadIds } }).get(),
+    trx.loopAction.where({ loopId, status: "executed" }).get(),
+  ]);
+  const read = new Set([
+    ...runs
+      .filter(({ completedAt }) => !readBy || completedAt <= readBy)
+      .flatMap(({ messageIds }) => messageIds),
+    ...actions.map(({ messageId }) => messageId),
+  ]);
+  return messages.some(
+    ({ id, origin }) => !read.has(id) && !isFrontDeskOriginated(origin)
+  );
+};
+
+/** Whether somebody said something that the plan to close it didn't count on. */
+const hasNews = async (trx: Db, loop: LoopRef): Promise<boolean> => {
+  const events = await unseenEvents(trx, loop);
+  if (events.some(({ kind }) => kind !== "concern_current")) {
+    return true;
+  }
+  const concerns = await concernsOf(trx, loop);
+  return await hasUnreadMessages(
+    trx,
+    concerns.map(({ threadId }) => threadId),
+    loop
+  );
+};
 
 export type ReplyAction = LoopAction & { change: LoopReply };
 
@@ -152,24 +187,17 @@ const hasUnseenMessages = async (
   if (!concern) {
     return false;
   }
-  const { threadId } = concern;
-  const [events, messages, runs, actions] = await Promise.all([
-    createdByUserId ? [] : unseenEventsOf(trx, concern.id, loop),
-    trx.message.where({ threadId }).get(),
-    trx.threadRun.where({ threadId }).get(),
-    trx.loopAction.where({ loopId: loop.loopId, status: "executed" }).get(),
-  ]);
-  const read = new Set([
-    ...runs
-      .filter(({ completedAt }) => !sendAt || completedAt <= updatedAt)
-      .flatMap(({ messageIds }) => messageIds),
-    ...actions.map(({ messageId }) => messageId),
-  ]);
+  const events = createdByUserId
+    ? []
+    : await unseenEventsOf(trx, concern.id, loop);
   return (
     events.length > 0 ||
-    messages.some(
-      ({ id, origin }) => !read.has(id) && !isFrontDeskOriginated(origin)
-    )
+    (await hasUnreadMessages(
+      trx,
+      [concern.threadId],
+      loop,
+      sendAt ? updatedAt : null
+    ))
   );
 };
 
@@ -492,7 +520,7 @@ export const executeAction = async (
       if (row?.resolution !== "unresolved") {
         return finish("withdrawn", "It is resolved already.");
       }
-      if (await hasUnreadCustomer(trx, loop)) {
+      if (await hasNews(trx, loop)) {
         return finish("withdrawn", UNSEEN_MESSAGES);
       }
       change = { ...change, witness: { kind: "team_stated", messageId } };
