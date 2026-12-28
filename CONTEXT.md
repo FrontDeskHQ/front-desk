@@ -184,7 +184,7 @@ A reply is backed by the docs when the pages answer the customer's need _as aske
 
 A **state report** ("we're aware, tracked in #412") asserts nothing about the product, only what the Agent can already see. No reply does that yet.
 
-A reply also needs a **sender**. The Agent has no identity of its own, so an accepted reply goes out as whoever accepted it. One the Agent sends by itself goes out as the thread's assignee until loops have an owner, and without one it waits for a human.
+A reply also needs a **sender**. The Agent has no identity of its own, so an accepted reply goes out as whoever accepted it. One the Agent sends by itself goes out as the thread's assignee, and waits for a human when the thread has none. Once a loop's owner is recorded, it goes out as the owner instead.
 
 The pages behind a reply are shown to humans, and linked in the reply itself. _Avoid_: "confidence" for this concept, "reply score".
 

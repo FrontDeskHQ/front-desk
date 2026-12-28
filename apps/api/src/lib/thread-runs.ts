@@ -92,18 +92,21 @@ export const readThreadMessages = async (
   );
 };
 
-/** What sent replies left unanswered, by the message, for each concern. */
+/** What sent replies left unanswered, oldest first, for each concern. */
 const readPartialReplies = async (
   db: Db,
   concerns: { id: string; loopId: string }[]
 ): Promise<Map<string, { messageId: string; missing: string }[]>> => {
   const loopIds = [...new Set(concerns.map(({ loopId }) => loopId))];
-  const actions =
+  const rows =
     loopIds.length > 0
       ? await db.loopAction
           .where({ loopId: { $in: loopIds }, status: "executed" })
           .get()
       : [];
+  const actions = rows.toSorted(
+    (a, b) => a.updatedAt.getTime() - b.updatedAt.getTime()
+  );
   return new Map(
     concerns.map(({ id }) => [
       id,

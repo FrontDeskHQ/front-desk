@@ -32,6 +32,7 @@ export const loopActionInputSchema = z.object({
   updatedAt: z.coerce.date(),
 });
 
+const THREAD_DELETED = "Its thread is deleted.";
 const UNSEEN_MESSAGES = "The Agent hasn't read the latest messages yet.";
 
 type Db = ServerDB<typeof schema>;
@@ -402,6 +403,13 @@ const executeAction = async (
       return finish("withdrawn", "The action it waited for is gone.");
     }
   }
+  // Restoring the thread brings its concerns back, and the draft with them.
+  if (
+    isLoopReply(change) &&
+    !(await findConcern(trx, change.concernId, loop))
+  ) {
+    return finish("waiting", THREAD_DELETED);
+  }
   const failure = await gateFailure(trx, change, loop);
   if (failure) {
     return finish("dropped", failure);
@@ -564,6 +572,9 @@ export const runDecideLoopAction = async (
       const { outcome, reason } = execution;
       if (outcome === "waiting" && reason === UNSEEN_MESSAGES) {
         throw errors.conflict("LOOP_ACTION_UNSEEN_MESSAGES", reason);
+      }
+      if (outcome === "waiting" && reason === THREAD_DELETED) {
+        throw errors.conflict("LOOP_ACTION_THREAD_DELETED", reason);
       }
       if (outcome === "waiting") {
         throw errors.conflict(
