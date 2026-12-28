@@ -112,7 +112,7 @@ const runCase = async (
       actions: [
         {
           ...action,
-          dependsOnActionId: null,
+          dependsOnActionIds: [],
           id: "action",
           isByPerson: false,
           isWrittenByPerson: false,

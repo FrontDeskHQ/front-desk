@@ -1,7 +1,7 @@
 import type { ServerDB } from "@live-state/sync/server";
 import { undoableEntries } from "@workspace/schemas/loop-history";
 import type { UndoableEntry } from "@workspace/schemas/loop-history";
-import { loopChangeTarget } from "@workspace/schemas/loops";
+import { isLoopReply, loopChangeTarget } from "@workspace/schemas/loops";
 import type { LoopBefore } from "@workspace/schemas/loops";
 import { z } from "zod";
 
@@ -119,10 +119,10 @@ export const runMarkNotNeeded = async (
     if (waiting.some(({ sendAt }) => sendAt)) {
       throw errors.conflict("REPLY_ON_ITS_WAY", "A reply is being sent");
     }
-    for (const { id } of waiting) {
+    for (const { change, id } of waiting) {
       await trx.loopAction.update(id, {
         decidedByUserId: userId,
-        status: "rejected",
+        status: isLoopReply(change) ? "rejected" : "withdrawn",
         updatedAt: now,
       });
     }

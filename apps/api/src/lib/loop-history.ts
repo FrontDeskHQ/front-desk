@@ -1,8 +1,10 @@
 import type { ServerDB } from "@live-state/sync/server";
 import type { LoopHistoryEntry } from "@workspace/schemas/loop-history";
+import { isLoopReply } from "@workspace/schemas/loops";
 import type {
   ConcernUpdate,
   LoopActionExecution,
+  LoopReply,
 } from "@workspace/schemas/loops";
 import { monotonicFactory } from "ulid";
 
@@ -68,13 +70,13 @@ export const recordConcernUpdates = async (
 
 /** One that nobody was ever shown leaves no trace when it is dropped. */
 export interface ExecutionToRecord extends LoopActionExecution {
-  dependsOnActionId: string | null;
+  dependsOnActionIds: string[];
   isNew: boolean;
 }
 
 const followedBy = (actionId: string, executions: ExecutionToRecord[]) =>
   executions.flatMap(({ before, outcome, ...execution }) =>
-    execution.dependsOnActionId === actionId && outcome !== "waiting"
+    execution.dependsOnActionIds.includes(actionId) && outcome !== "waiting"
       ? [
           {
             actionId: execution.actionId,
@@ -87,8 +89,9 @@ const followedBy = (actionId: string, executions: ExecutionToRecord[]) =>
   );
 
 /**
- * What the execute block did. What depended on another action is part of that
- * one's entry.
+ * What the execute block did. What depended on another change to the loop is part
+ * of that one's entry. What a reply led to is not: a sent message can't be undone,
+ * and closing the loop can.
  */
 export const recordExecutions = async (
   trx: Db,
@@ -98,13 +101,15 @@ export const recordExecutions = async (
 ): Promise<void> => {
   const settled = new Set(
     executions
-      .filter(({ outcome }) => outcome !== "waiting")
+      .filter(
+        ({ change, outcome }) => outcome !== "waiting" && !isLoopReply(change)
+      )
       .map(({ actionId }) => actionId)
   );
   for (const execution of executions) {
-    const { actionId, before, change, dependsOnActionId, isNew, outcome } =
+    const { actionId, before, change, dependsOnActionIds, isNew, outcome } =
       execution;
-    if (dependsOnActionId && settled.has(dependsOnActionId)) {
+    if (dependsOnActionIds.some((id) => settled.has(id))) {
       continue;
     }
     if (outcome === "executed") {
@@ -112,11 +117,11 @@ export const recordExecutions = async (
         actionId,
         before,
         change,
-        followed: followedBy(actionId, executions),
+        followed: isLoopReply(change) ? [] : followedBy(actionId, executions),
         type: "action_executed",
         userId,
       });
-    } else if (outcome !== "waiting" && !isNew) {
+    } else if (outcome !== "waiting" && !isNew && isLoopReply(change)) {
       await recordLoopHistory(trx, loop, {
         actionId,
         change,
@@ -136,7 +141,7 @@ export const recordRejection = async (
     dependents,
     userId,
   }: {
-    action: { change: LoopActionExecution["change"]; id: string };
+    action: { change: LoopReply; id: string };
     dependents: ExecutionToRecord[];
     userId: string;
   }

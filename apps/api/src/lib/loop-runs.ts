@@ -1,5 +1,6 @@
 import type { ServerDB } from "@live-state/sync/server";
 import {
+  isLoopReply,
   loopActionOutcomeSchema,
   loopNextStepsSchema,
   loopSnapshotSchema,
@@ -116,7 +117,8 @@ export const runStartLoopRun = async (
 /**
  * Somebody can decide about an action while the run is deciding, send it or edit
  * it. The save is then refused, and the retry decides with the loop as it is now.
- * An edit only matters to a run that would replace it.
+ * An edit only matters to a run that would replace it, or make something depend on
+ * what it said.
  */
 const requireSameActions = async (
   trx: Db,
@@ -133,17 +135,20 @@ const requireSameActions = async (
   const seen = new Map(
     waitingActions.map(({ id, updatedAt }) => [id, updatedAt.getTime()])
   );
-  const replaced = new Set(
-    actions.flatMap(({ actionId, outcome }) =>
-      outcome === "updated" || outcome === "withdrawn" ? actionId : []
-    )
+  const countedOn = new Set(
+    actions.flatMap((action) => [
+      ...(action.outcome === "updated" || action.outcome === "withdrawn"
+        ? [action.actionId]
+        : []),
+      ...("dependsOnActionIds" in action ? action.dependsOnActionIds : []),
+    ])
   );
   if (
     waiting.length !== seen.size ||
     waiting.some(
       ({ id, sendAt, updatedAt }) =>
         !seen.has(id) ||
-        (replaced.has(id) && (sendAt || seen.get(id) !== updatedAt.getTime()))
+        (countedOn.has(id) && (sendAt || seen.get(id) !== updatedAt.getTime()))
     )
   ) {
     throw errors.conflict(
@@ -176,7 +181,7 @@ const applyActionOutcome = async (
         createdAt: updatedAt,
         createdByUserId: null,
         decidedByUserId: null,
-        dependsOnActionId: action.dependsOnActionId,
+        dependsOnActionIds: action.dependsOnActionIds,
         editedAt: null,
         editedByUserId: null,
         id,
@@ -193,7 +198,7 @@ const applyActionOutcome = async (
     case "updated": {
       await trx.loopAction.update(id, {
         change,
-        dependsOnActionId: action.dependsOnActionId,
+        dependsOnActionIds: action.dependsOnActionIds,
         reason,
         updatedAt,
       });
@@ -201,11 +206,14 @@ const applyActionOutcome = async (
     }
     case "withdrawn": {
       await trx.loopAction.update(id, { status: "withdrawn", updatedAt });
-      await recordLoopHistory(
-        trx,
-        { loopId, organizationId },
-        { actionId: id, change, reason, type: "action_withdrawn" }
-      );
+      // That a reply would have closed the loop is no news by itself.
+      if (isLoopReply(change)) {
+        await recordLoopHistory(
+          trx,
+          { loopId, organizationId },
+          { actionId: id, change, reason, type: "action_withdrawn" }
+        );
+      }
       break;
     }
     default: {

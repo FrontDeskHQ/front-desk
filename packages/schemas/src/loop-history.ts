@@ -4,11 +4,16 @@ import type {
   LoopActionStatus,
   LoopBefore,
   LoopChange,
+  LoopReply,
 } from "./loops";
 
 interface ActionRef {
   actionId: string;
   change: LoopChange;
+}
+
+interface ReplyRef extends ActionRef {
+  change: LoopReply;
 }
 
 /** What became of an action that depended on the one the entry is about. */
@@ -33,14 +38,14 @@ export type LoopHistoryEntry =
       /** Null when the Agent did it by itself. */
       userId: string | null;
     })
-  | (ActionRef & {
+  | (ReplyRef & {
       followed: FollowedAction[];
       type: "action_rejected";
       userId: string;
     })
-  | (ActionRef & { reason: string; type: "action_withdrawn" })
+  | (ReplyRef & { reason: string; type: "action_withdrawn" })
   /** A reply somebody sent didn't go out. It waits for them again. */
-  | (ActionRef & { reason: string; type: "send_stopped"; userId: string })
+  | (ReplyRef & { reason: string; type: "send_stopped"; userId: string })
   | { actionId: string; type: "draft_edited"; userId: string }
   | {
       before: string | null;

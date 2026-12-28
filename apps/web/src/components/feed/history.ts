@@ -59,12 +59,7 @@ const actorNames = (loop: FeedLoop, { members, userId }: FeedData) => {
 const did = (loop: FeedLoop, change: LoopChange): string =>
   isLoopReply(change)
     ? `replied to ${customerName(loop, change.concernId)}`
-    : changeWords(loop, change).past;
-
-const didNot = (loop: FeedLoop, change: LoopChange): string =>
-  isLoopReply(change)
-    ? `turned down the draft to ${customerName(loop, change.concernId)}`
-    : `decided not to ${changeWords(loop, change).infinitive}`;
+    : changeWords(loop, change);
 
 const draftOf = (loop: FeedLoop, actionId: string): string => {
   const change = loop.actions.find(({ id }) => id === actionId)?.change;
@@ -88,24 +83,21 @@ export const describeEntry = (
       };
     }
     case "action_rejected": {
-      return { actor: nameOf(entry.userId), text: didNot(loop, entry.change) };
+      return {
+        actor: nameOf(entry.userId),
+        text: `turned down the draft to ${customerName(loop, entry.change.concernId)}`,
+      };
     }
     case "action_withdrawn": {
-      const { change } = entry;
       return {
         actor: AGENT,
-        text: isLoopReply(change)
-          ? `withdrew the draft to ${customerName(loop, change.concernId)}`
-          : `no longer suggests to ${changeWords(loop, change).infinitive}`,
+        text: `withdrew the draft to ${customerName(loop, entry.change.concernId)}`,
       };
     }
     case "send_stopped": {
-      const to = isLoopReply(entry.change)
-        ? ` to ${customerName(loop, entry.change.concernId)}`
-        : "";
       const by = entry.userId === data.userId ? "Your" : "A";
       return {
-        actor: `${by} reply${to}`,
+        actor: `${by} reply to ${customerName(loop, entry.change.concernId)}`,
         text: `wasn't sent. ${entry.reason}`,
       };
     }

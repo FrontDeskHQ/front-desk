@@ -100,7 +100,15 @@ export const standingOf = (
   if (loop.notNeededAt) {
     return lastDone(loop, now, ({ type }) => type === "marked_not_needed");
   }
-  if (!isLoopOpen(loop)) {
+  const isOpen = isLoopOpen({
+    ...loop,
+    concerns: loop.concerns.map((concern) =>
+      isJustAnswered(loop, concern, now)
+        ? { ...concern, state: "current" }
+        : concern
+    ),
+  });
+  if (!isOpen) {
     return lastDone(loop, now, (entry) => hasClosed(loop, entry));
   }
 

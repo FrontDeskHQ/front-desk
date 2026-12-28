@@ -7,31 +7,13 @@ import type {
 import { customerOfConcern, firstName } from "./feed-loop";
 import type { FeedLoop } from "./feed-loop";
 
-/** One change, as "The Agent <past>" and "You decided not to <infinitive>". */
-interface ChangeWords {
-  infinitive: string;
-  past: string;
-}
-
-const RESOLUTIONS: Record<LoopResolution, ChangeWords> = {
-  answered: {
-    infinitive: "mark it as answered",
-    past: "marked it as answered",
-  },
-  declined: {
-    infinitive: "mark it as something you won't do",
-    past: "marked it as something you won't do",
-  },
-  delivered: { infinitive: "mark it as done", past: "marked it as done" },
-  unresolved: { infinitive: "open it again", past: "opened it again" },
-  went_quiet: {
-    infinitive: "close it, because they stopped replying",
-    past: "closed it, because they stopped replying",
-  },
-  withdrawn: {
-    infinitive: "close it, because nobody needs it anymore",
-    past: "closed it, because nobody needs it anymore",
-  },
+const RESOLUTIONS: Record<LoopResolution, string> = {
+  answered: "marked it as answered",
+  declined: "marked it as something you won't do",
+  delivered: "marked it as done",
+  unresolved: "opened it again",
+  went_quiet: "closed it, because they stopped replying",
+  withdrawn: "closed it, because nobody needs it anymore",
 };
 
 const BLOCKERS: Record<LoopBlocker, string> = {
@@ -45,38 +27,32 @@ export const customerName = (loop: FeedLoop, concernId: string): string => {
   return customer ? firstName(customer.name) : "the customer";
 };
 
-/** How the team would say it. */
+/** One change, as in "The Agent <changed it>". */
 export const changeWords = (
   loop: FeedLoop,
   change: LoopRecordChange
-): ChangeWords => {
+): string => {
   switch (change.kind) {
     case "set_title": {
-      const to = `it to “${change.to}”`;
-      return { infinitive: `rename ${to}`, past: `renamed ${to}` };
+      return `renamed it to “${change.to}”`;
     }
     case "set_priority": {
-      const words = `set the priority to ${change.to}`;
-      return { infinitive: words, past: words };
+      return `set the priority to ${change.to}`;
     }
     case "set_resolution": {
       return RESOLUTIONS[change.to];
     }
     case "set_blocker": {
-      const what = `that it waits on ${BLOCKERS[change.to]}`;
-      return { infinitive: `note ${what}`, past: `noted ${what}` };
+      return `noted that it waits on ${BLOCKERS[change.to]}`;
     }
     case "add_label": {
-      const label = `the label “${change.label.name}”`;
-      return { infinitive: `add ${label}`, past: `added ${label}` };
+      return `added the label “${change.label.name}”`;
     }
     case "remove_label": {
-      const label = `the label “${change.label.name}”`;
-      return { infinitive: `remove ${label}`, past: `removed ${label}` };
+      return `removed the label “${change.label.name}”`;
     }
     case "mark_owed": {
-      const what = `that ${customerName(loop, change.concernId)} is owed an update`;
-      return { infinitive: `note ${what}`, past: `noted ${what}` };
+      return `noted that ${customerName(loop, change.concernId)} is owed an update`;
     }
     default: {
       return change satisfies never;

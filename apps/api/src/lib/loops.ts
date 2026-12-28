@@ -139,7 +139,7 @@ export const runReadLoop = async (
       .toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())
       .map((action) => ({
         change: action.change,
-        dependsOnActionId: action.dependsOnActionId,
+        dependsOnActionIds: action.dependsOnActionIds,
         id: action.id,
         /** Somebody wrote or edited it, so the Agent leaves it alone. */
         isByPerson: isByPerson(action),

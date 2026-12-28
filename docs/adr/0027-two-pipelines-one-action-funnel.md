@@ -45,6 +45,14 @@ The first version asked about every action on its own. One answered question too
 
 The cost is that nobody confirms a wrong resolution. It shows as done for seven days and can be undone, which counts as rejecting it, and a customer who comes back with something that needs an answer reopens the loop.
 
+### One reply closes the loop (2026-12-28)
+
+A reply that settles everything is also the end of the loop, so sending it shouldn't lead to a second step.
+
+- **The Agent says whether the replies settle the loop** when it decides the next steps. Code can only refuse: a reply that leaves something open, a customer who is owed one and has none, or a message that nobody has read yet.
+- **Closing is an action that depends on the replies.** It executes when the last of them is sent, with that message as its witness. Undoing the send stops both. When a customer is left out, it keeps waiting for their reply. Rejecting a reply or editing one withdraws it, because nobody has judged the new text (a run that plans the close while somebody edits is refused); the next run then reads what was sent and closes the loop if it is a full answer.
+- **There is no plan object.** What waits on a loop is its replies and what depends on them. A stored plan would be a second place that says what is going to happen, and could disagree with the actions.
+
 ### Instant actions and jobs (direction, not built)
 
 Every action so far is instant: accepting it approves the result. Deep investigations and fixes by a coding agent take minutes or hours, so nobody can approve their result up front. Those are **jobs**. The action starts one, and accepting it approves the attempt. The job runs outside the loop's run, and the loop goes on meanwhile. Its result comes back as an event, which starts a run that proposes what to do with it. Letting the Agent try a fix therefore never lets it ship one. This needs an action that can be in progress, fail or be cancelled, and results as a trigger.
