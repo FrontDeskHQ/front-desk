@@ -5,22 +5,11 @@ import { Update } from "~/components/threads/updates";
 
 type UpdateItem = InferLiveObject<typeof schema.update, { user: true }>;
 
-export function ThreadUpdates({
-  updates,
-  user,
-}: {
-  updates: UpdateItem[];
-  user?: { id: string; name: string };
-}) {
+export function ThreadUpdates({ updates }: { updates: UpdateItem[] }) {
   return (
     <div className="flex flex-col gap-4 pl-3">
       {updates.map((update, i) => (
-        <Update
-          key={update.id}
-          update={update}
-          user={user}
-          connectTop={i > 0}
-        />
+        <Update key={update.id} update={update} connectTop={i > 0} />
       ))}
     </div>
   );

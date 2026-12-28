@@ -78,7 +78,6 @@ function RouteComponent() {
         id,
       })
       .include({
-        assignedUser: true,
         messages: { include: { author: true } },
         organization: true,
       })

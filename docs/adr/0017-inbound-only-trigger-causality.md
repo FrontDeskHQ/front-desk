@@ -24,7 +24,7 @@ Membership was chosen over the two cheaper predicates. `author.userId != null` i
 
 **An unplaceable author is inbound.** A connector-relayed identity has an external id and no membership, so a teammate answering in Discord is indistinguishable from a second customer. Those are counted inbound.
 
-**An autonomous reply sends as the thread's assignee.** With no Agent identity, an unassigned thread has nobody to send as. This is a condition of reply's [action gate](../../CONTEXT.md#action-gate), not of [action availability](../../CONTEXT.md#action-availability): a human accepting the read supplies themselves as sender, so the action stays available and only autonomous execution falls back to `suggest`.
+**An autonomous reply sends as the loop's owner** (the thread's assignee until 2026-12-28, when ownership moved to the loop). With no Agent identity, a loop without an owner has nobody to send as. This is a condition of reply's [action gate](../../CONTEXT.md#action-gate), not of [action availability](../../CONTEXT.md#action-availability): a human accepting the read supplies themselves as sender, so the action stays available and only autonomous execution falls back to `suggest`.
 
 ## Consequences
 

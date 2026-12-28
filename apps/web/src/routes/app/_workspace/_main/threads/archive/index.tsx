@@ -89,7 +89,6 @@ function RouteComponent() {
     useLiveQuery(
       threadsQuery
         .include({
-          assignedUser: true,
           author: true,
           messages: { include: { author: true } },
           ...includeThreadLoops,

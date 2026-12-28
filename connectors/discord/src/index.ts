@@ -349,7 +349,6 @@ const deliverDiscordMessage = async (
 
 interface UpdateMetadata {
   userName?: string;
-  newAssignedUserName?: string;
 }
 
 const formatUpdateMessage = (update: OutboundUpdate): string => {
@@ -362,13 +361,6 @@ const formatUpdateMessage = (update: OutboundUpdate): string => {
     }
   }
   const userName = update.user?.name ?? metadata?.userName ?? "Someone";
-
-  if (update.type === "assigned_changed") {
-    if (!metadata?.newAssignedUserName) {
-      return `**${userName}** unassigned the thread`;
-    }
-    return `**${userName}** assigned the thread to **${metadata.newAssignedUserName}**`;
-  }
 
   return `**${userName}** updated the thread`;
 };

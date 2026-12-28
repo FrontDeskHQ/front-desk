@@ -18,7 +18,10 @@ import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
 import { retryHeldReplies } from "./loop-actions";
 import { recordLoopEvent } from "./loop-runs";
-import { organizationMemberUserIds } from "./organization-membership";
+import {
+  defaultLoopOwnerId,
+  organizationMemberUserIds,
+} from "./organization-membership";
 import { enqueueLoopRun } from "./queue";
 
 export const nextThreadRunInputSchema = z.object({ threadId: z.string() });
@@ -310,6 +313,7 @@ export const runSaveThreadRun = async (
               createdAt: now,
               id: loop.id,
               organizationId,
+              ownerUserId: await defaultLoopOwnerId(trx, organizationId),
               priority: null,
               regressionOfLoopId: loop.regressionOfLoopId,
               resolution: "unresolved",

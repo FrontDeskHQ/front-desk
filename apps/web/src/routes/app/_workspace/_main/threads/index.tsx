@@ -61,6 +61,7 @@ import { seo } from "~/utils/seo";
 import {
   buildThreadParam,
   getThreadLabels,
+  getThreadOwners,
   getThreadPriority,
   getThreadStatus,
   includeThreadLoops,
@@ -99,9 +100,10 @@ function ThreadsList() {
     organizationId: organization?.id,
   });
 
-  // Status and priority come from the thread's loops, so they can't be part of
+  // Owner, status and priority come from the thread's loops, so they can't be part of
   // the query; they are applied to the result below.
   const {
+    owner: ownerFilter = [],
     priority: priorityFilter = [],
     status: statusFilter = [],
     ...columnFilters
@@ -119,10 +121,10 @@ function ThreadsList() {
   }
 
   const filterOptions: FilterOptions = {
-    assignedUserId: {
+    owner: {
       icon: <CircleUser className="size-4" />,
-      key: "assignedUserId",
-      label: "Assigned User",
+      key: "owner",
+      label: "Owner",
       options: (organizationUsers ?? []).map((user) => ({
         label: user.user.name,
         value: user.userId,
@@ -162,7 +164,6 @@ function ThreadsList() {
   const matchingThreads = useLiveQuery(
     threadsQuery
       .include({
-        assignedUser: true,
         author: true,
         messages: { include: { author: true } },
         ...includeThreadLoops,
@@ -180,7 +181,9 @@ function ThreadsList() {
       (statusFilter.length === 0 ||
         statusFilter.includes(getThreadStatus(thread))) &&
       (priorityFilter.length === 0 ||
-        priorityFilter.includes(getThreadPriority(thread)))
+        priorityFilter.includes(getThreadPriority(thread))) &&
+      (ownerFilter.length === 0 ||
+        getThreadOwners(thread).some(({ id }) => ownerFilter.includes(id)))
   );
   const threads = sortsByPriority
     ? sortByPriority(filteredThreads, orderDirection)
@@ -362,15 +365,18 @@ function ThreadsList() {
                             />
                           ))}
                         </div>
-                        {thread?.assignedUserId ? (
-                          <Avatar
-                            variant="user"
-                            size="md"
-                            fallback={thread.assignedUser?.name}
-                          />
-                        ) : (
+                        {getThreadOwners(thread).length === 0 && (
                           <CircleUser className="size-4" />
                         )}
+                        {getThreadOwners(thread).map(({ id, image, name }) => (
+                          <Avatar
+                            key={id}
+                            variant="user"
+                            size="md"
+                            fallback={name}
+                            src={image}
+                          />
+                        ))}
                         <PriorityIndicator
                           priority={getThreadPriority(thread)}
                         />

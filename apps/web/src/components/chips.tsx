@@ -42,7 +42,11 @@ import {
   getIssueStateLabel,
   IssueStateIndicator,
 } from "~/components/threads/issue-state";
-import { getThreadPriority, getThreadStatus } from "~/utils/thread";
+import {
+  getThreadOwners,
+  getThreadPriority,
+  getThreadStatus,
+} from "~/utils/thread";
 import type { includeThreadLoops } from "~/utils/thread";
 
 const threadChipVariants = cva(
@@ -69,7 +73,6 @@ type ThreadSummaryThread = InferLiveObject<
   typeof schema.thread,
   {
     author: { include: { user: true } };
-    assignedUser: { include: { user: true } };
     concerns: typeof includeThreadLoops.concerns;
   }
 >;
@@ -107,6 +110,7 @@ export function ThreadChip({
 }
 
 export function ThreadSummaryCard({ thread }: { thread: ThreadSummaryThread }) {
+  const owners = getThreadOwners(thread);
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -154,24 +158,24 @@ export function ThreadSummaryCard({ thread }: { thread: ThreadSummaryThread }) {
           </div>
         </div>
         <div className="flex flex-col gap-1">
-          <div className="text-xs text-muted-foreground">Assignee</div>
-          <div className="flex items-center gap-2">
-            {thread.assignedUserId && thread.assignedUser?.name ? (
-              <>
-                <Avatar
-                  variant="user"
-                  size="md"
-                  fallback={thread.author?.name}
-                  src={thread.author?.user?.image ?? undefined}
-                />
-                <span className="text-sm">{thread.assignedUser?.name}</span>
-              </>
+          <div className="text-xs text-muted-foreground">Owner</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {owners.length > 0 ? (
+              owners.map(({ id, image, name }) => (
+                <span key={id} className="flex items-center gap-2 text-sm">
+                  <Avatar
+                    variant="user"
+                    size="md"
+                    fallback={name}
+                    src={image}
+                  />
+                  {name}
+                </span>
+              ))
             ) : (
               <>
                 <CircleUser className="size-4 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">
-                  Unassigned
-                </span>
+                <span className="text-sm text-muted-foreground">No owner</span>
               </>
             )}
           </div>

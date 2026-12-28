@@ -16,7 +16,6 @@ import { z } from "zod";
 import { requireInternalApiKey } from "../../lib/authorize";
 import { errors } from "../../lib/errors";
 import { ensureExternalAuthor } from "../../lib/external-author";
-import { firstOrganizationAssigneeId } from "../../lib/organization-membership";
 import { enqueueThreadRun } from "../../lib/queue";
 import { nextThreadShortId } from "../../lib/thread-short-id";
 import { serializeMessageContent } from "../../lib/tiptap-content";
@@ -153,13 +152,8 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
 
         const threadId = ulid().toLowerCase();
         const shortId = await nextThreadShortId(trx, organizationId);
-        const assignedUserId = await firstOrganizationAssigneeId(
-          trx,
-          organizationId
-        );
 
         await trx.thread.insert({
-          assignedUserId,
           authorId,
           createdAt: message.createdAt,
           deletedAt: null,
@@ -338,7 +332,6 @@ export const ingestRoute = publicRoute.withProcedures(({ mutation }) => ({
 
         const threadId = ulid().toLowerCase();
         await trx.thread.insert({
-          assignedUserId: null,
           authorId: await authorIdFor(root.author.externalId, root.author.name),
           createdAt: root.createdAt,
           deletedAt: null,

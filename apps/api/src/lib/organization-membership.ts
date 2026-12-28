@@ -31,13 +31,13 @@ export const organizationMemberUserIds = async (
 };
 
 /**
- * Temporary default assignee until FRO-215 (assignment routing) lands.
+ * Who owns a new loop, until FRO-215 (routing) lands.
  *
  * Picks the earliest enabled membership in the org (`organizationUser.id` is a
  * ULID, so lexicographic order is insertion order). The org creator is
  * typically that row. Returns null when the org has no enabled members.
  */
-export const firstOrganizationAssigneeId = async (
+export const defaultLoopOwnerId = async (
   db: MembershipDb,
   organizationId: string
 ): Promise<string | null> => {

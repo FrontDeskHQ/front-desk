@@ -17,19 +17,19 @@ const replyRequiresSender = (message: string) =>
 /**
  * Who a reply goes out as. The Agent has no identity of its own and never
  * authors a message (ADR 0017): an accepted reply is sent by whoever accepted
- * it, an autonomous one by the thread's assignee.
+ * it, an autonomous one by the loop's owner.
  */
 const resolveSender = async (
   db: Db,
   {
     acceptedByUserId,
-    assignedUserId,
-  }: { acceptedByUserId: string | null; assignedUserId: string | null }
+    ownerUserId,
+  }: { acceptedByUserId: string | null; ownerUserId: string | null }
 ): Promise<{ id: string; name: string }> => {
-  const userId = acceptedByUserId ?? assignedUserId;
+  const userId = acceptedByUserId ?? ownerUserId;
   if (!userId) {
     throw replyRequiresSender(
-      "Assign this thread to a teammate so the Agent can reply on their behalf"
+      "Assign this to a teammate so the Agent can reply on their behalf"
     );
   }
   const user = await db.user.one(userId).get();
@@ -47,12 +47,15 @@ export const sendReply = async (
     acceptedByUserId,
     draft,
     organizationId,
+    ownerUserId,
     threadId,
   }: {
     /** Null when the Agent sends it by itself. */
     acceptedByUserId: string | null;
     draft: string;
     organizationId: string;
+    /** Whose name it goes out under when the Agent sends it. */
+    ownerUserId: string | null;
     threadId: string;
   }
 ): Promise<string> => {
@@ -66,7 +69,7 @@ export const sendReply = async (
   }
   const sender = await resolveSender(db, {
     acceptedByUserId,
-    assignedUserId: thread.assignedUserId,
+    ownerUserId,
   });
 
   const author = await db.author

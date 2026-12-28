@@ -214,23 +214,20 @@ const gateFailure = async (
 /** Why the Agent can't send a reply by itself. Null when it can. */
 const replyHoldReason = async (
   trx: Db,
-  { concernId, sources }: LoopReply,
-  loop: LoopRef
+  { sources }: LoopReply,
+  { loopId, organizationId }: LoopRef
 ): Promise<string | null> => {
   if (sources.length === 0) {
     return "Nothing in the docs backs it.";
   }
-  const assignee = (await findConcern(trx, concernId, loop))?.thread
-    .assignedUserId;
-  const members = await organizationMemberUserIds(trx, loop.organizationId, [
-    assignee ?? null,
-  ]);
-  if (!assignee || !members.has(assignee)) {
-    return "Nobody is assigned to the thread to send it as.";
+  const owner = (await trx.loop.one(loopId).get())?.ownerUserId;
+  const members = await organizationMemberUserIds(trx, organizationId, [owner]);
+  if (!owner || !members.has(owner)) {
+    return "Nobody owns the loop to send it as.";
   }
-  return (await trx.user.one(assignee).get())?.name
+  return (await trx.user.one(owner).get())?.name
     ? null
-    : "The assignee has no name to send it as.";
+    : "The loop's owner has no name to send it as.";
 };
 
 /** Why the Agent may not make this change by itself. Null when it may. */
@@ -355,10 +352,14 @@ const sendLoopReply = async (
   { concernId, draft }: LoopReply,
   {
     acceptedByUserId,
+    loopId,
     organizationId,
   }: LoopRef & { acceptedByUserId: string | null }
 ): Promise<string> => {
-  const concern = await trx.concern.one(concernId).get();
+  const [concern, loop] = await Promise.all([
+    trx.concern.one(concernId).get(),
+    trx.loop.one(loopId).get(),
+  ]);
   if (!concern) {
     throw errors.notFound("concern", { id: concernId });
   }
@@ -366,6 +367,7 @@ const sendLoopReply = async (
     acceptedByUserId,
     draft,
     organizationId,
+    ownerUserId: loop?.ownerUserId ?? null,
     threadId: concern.threadId,
   });
 };

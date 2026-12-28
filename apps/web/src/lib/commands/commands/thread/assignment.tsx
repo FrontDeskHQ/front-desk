@@ -1,60 +1,60 @@
 import { Avatar } from "@workspace/ui/components/avatar";
-import { ChevronRight, CircleUser, User } from "lucide-react";
+import { ChevronRight, User } from "lucide-react";
 
 import { mutate } from "~/lib/live-state";
 
 import type { Command, CommandPage } from "../../types";
 
 interface AssignmentCommandsParams {
-  threadId: string;
-  organizationId: string;
-  thread:
-    | {
-        assignedUser?: {
-          id: string;
-          name: string;
-        } | null;
-      }
-    | null
-    | undefined;
-  user: {
-    id: string;
-    name: string;
-  };
-  orgUsers:
-    | {
-        userId: string;
-        user: {
-          id: string;
-          name: string;
-          image: string | null;
-        };
-      }[]
-    | null;
+  /** The thread's loops. Assigning a thread assigns every one of them. */
+  loops: { id: string; ownerUserId: string | null }[];
+  orgUsers: {
+    user: { image: string | null; name: string };
+    userId: string;
+  }[];
+  user: { id: string };
 }
 
 export const createAssignmentCommands = ({
-  threadId,
-  organizationId,
-  thread,
-  user,
+  loops,
   orgUsers,
+  user,
 }: AssignmentCommandsParams): {
   commands: Command[];
   assignUserPage: CommandPage;
 } => {
-  const handleAssign = (newAssignedUser: {
-    id: string | null;
-    name: string | null;
-  }) => {
-    mutate.thread.assignUser({
-      assignedUserId: newAssignedUser.id,
-      organizationId,
-      threadId,
-      userId: user.id,
-      userName: user.name,
-    });
+  const assignTo = (ownerUserId: string) => {
+    for (const loop of loops) {
+      if (loop.ownerUserId !== ownerUserId) {
+        mutate.loop.assign({ loopId: loop.id, ownerUserId });
+      }
+    }
   };
+  const avatarOf = ({
+    image,
+    name,
+  }: {
+    image: string | null;
+    name: string;
+  }) => <Avatar variant="user" size="md" fallback={name} src={image} />;
+  const assignUserPage: CommandPage = {
+    commands: orgUsers.map(({ user: member, userId }) => ({
+      checked:
+        loops.length > 0 &&
+        loops.every(({ ownerUserId }) => ownerUserId === userId),
+      icon: avatarOf(member),
+      id: userId,
+      label: member.name,
+      onSelect: () => assignTo(userId),
+    })),
+    icon: <User />,
+    id: "assign-user",
+    label: "Assign to user",
+  };
+  // A thread nobody asked anything on is in no loop, so there is nothing to own.
+  if (loops.length === 0) {
+    return { assignUserPage, commands: [] };
+  }
 
   const commands: Command[] = [
     {
@@ -68,88 +68,25 @@ export const createAssignmentCommands = ({
       icon: <User />,
       id: "quick-self-assign",
       label: "Self assign",
-      onSelect: async () => {
-        await handleAssign({ id: user.id, name: user.name });
-      },
+      onSelect: () => assignTo(user.id),
     },
-    {
-      icon: <CircleUser />,
-      id: "quick-unassign",
-      label: "Unassign",
-      onSelect: async () => {
-        await handleAssign({ id: null, name: null });
-      },
-      visible: (state) => {
-        return !!state.search;
-      },
-    },
-    ...(orgUsers?.map(
-      (orgUser) =>
+    ...orgUsers.map(
+      ({ user: member, userId }) =>
         ({
-          icon: (
-            <Avatar
-              variant="user"
-              size="md"
-              fallback={orgUser.user.name}
-              src={orgUser.user.image}
-            />
-          ),
-          id: `quick-assign-to-${orgUser.userId}`,
-          keywords: [orgUser.user.name, "assign to", "user"],
+          icon: avatarOf(member),
+          id: `quick-assign-to-${userId}`,
+          keywords: [member.name, "assign to", "user"],
           label: (
             <div className="flex items-center gap-0.5 text-foreground-secondary">
               Assign to <ChevronRight />
-              <div className="text-foreground-primary">{orgUser.user.name}</div>
+              <div className="text-foreground-primary">{member.name}</div>
             </div>
           ),
-          onSelect: async () => {
-            await handleAssign({
-              id: orgUser.userId,
-              name: orgUser.user.name,
-            });
-          },
-          visible: (state) => {
-            return !!state.search;
-          },
+          onSelect: () => assignTo(userId),
+          visible: (state) => !!state.search,
         }) satisfies Command
-    ) ?? []),
+    ),
   ];
-
-  const assignUserPage: CommandPage = {
-    commands: [
-      {
-        id: "unassigned",
-        label: "Unassigned",
-        icon: <CircleUser />,
-        checked: !thread?.assignedUser,
-        onSelect: async () => {
-          await handleAssign({ id: null, name: null });
-        },
-      },
-      ...(orgUsers?.map((orgUser) => ({
-        id: orgUser.userId,
-        label: orgUser.user.name,
-        icon: (
-          <Avatar
-            variant="user"
-            size="md"
-            fallback={orgUser.user.name}
-            src={orgUser.user.image}
-          />
-        ),
-        checked: thread?.assignedUser?.id === orgUser.userId,
-        onSelect: async () => {
-          await handleAssign({
-            id: orgUser.userId,
-            name: orgUser.user.name,
-          });
-        },
-      })) ?? []),
-    ],
-    icon: <User />,
-    id: "assign-user",
-    label: "Assign to user",
-  };
 
   return { assignUserPage, commands };
 };

@@ -110,7 +110,6 @@ function RouteComponent() {
 
   const thread = useLiveQuery(
     query.thread.where(where).include({
-      assignedUser: true,
       author: true,
       messages: { include: { author: { include: { user: true } } } },
       organization: true,
@@ -354,7 +353,7 @@ function RouteComponent() {
                     <Fragment key={group.key}>
                       {/* {gi > 0 && <Separator className="bg-border/50" />} */}
                       {group.type === "updates" ? (
-                        <ThreadUpdates updates={group.items} user={user} />
+                        <ThreadUpdates updates={group.items} />
                       ) : (
                         <ThreadReply message={group.item} />
                       )}
@@ -378,9 +377,7 @@ function RouteComponent() {
           <SidebarContent className="gap-4 p-4">
             <PropertiesSection
               thread={thread}
-              id={id}
               organizationUsers={organizationUsers}
-              user={user as InferLiveObject<typeof schema.user>}
               captureThreadEvent={captureThreadEvent}
             />
             <LabelsSection thread={thread} />

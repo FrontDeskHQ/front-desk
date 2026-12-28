@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { schema } from "../live-state/schema";
-import { firstOrganizationAssigneeId } from "./organization-membership";
+import { defaultLoopOwnerId } from "./organization-membership";
 
 const organizationId = "org-a";
 
@@ -23,16 +23,16 @@ const makeDb = (rows: ReturnType<typeof membership>[]) => ({
   }),
 });
 
-describe("firstOrganizationAssigneeId", () => {
+describe(defaultLoopOwnerId, () => {
   it("returns the earliest enabled member by id", async () => {
     const db = makeDb([
       membership("02later", "user-later"),
       membership("01first", "user-first"),
     ]);
 
-    await expect(
-      firstOrganizationAssigneeId(db, organizationId)
-    ).resolves.toBe("user-first");
+    await expect(defaultLoopOwnerId(db, organizationId)).resolves.toBe(
+      "user-first"
+    );
     expect(db.find).toHaveBeenCalledWith(schema.organizationUser, {
       where: { enabled: true, organizationId },
     });
@@ -41,8 +41,6 @@ describe("firstOrganizationAssigneeId", () => {
   it("returns null when the org has no enabled members", async () => {
     const db = makeDb([]);
 
-    await expect(
-      firstOrganizationAssigneeId(db, organizationId)
-    ).resolves.toBeNull();
+    await expect(defaultLoopOwnerId(db, organizationId)).resolves.toBeNull();
   });
 });

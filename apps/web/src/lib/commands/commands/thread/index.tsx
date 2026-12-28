@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { useOrganizationSwitcher } from "~/lib/hooks/query/use-organization-switcher";
 import { query } from "~/lib/live-state";
+import { getThreadLoops, includeThreadLoops } from "~/utils/thread";
 
 import { useCommandContext } from "../..";
 import { createAssignmentCommands } from "./assignment";
@@ -25,7 +26,7 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
 
   const thread = useLiveQuery(
     query.thread.first({ id: threadId }).include({
-      assignedUser: true,
+      ...includeThreadLoops,
     })
   );
 
@@ -33,10 +34,8 @@ export const ThreadCommands = ({ threadId }: { threadId: string }) => {
     () => {
       const { commands: assignmentCommands, assignUserPage } =
         createAssignmentCommands({
-          orgUsers: orgUsers ?? null,
-          organizationId,
-          thread,
-          threadId,
+          loops: thread ? getThreadLoops(thread) : [],
+          orgUsers: orgUsers ?? [],
           user,
         });
 

@@ -290,48 +290,12 @@ const { client, store } = createClient<Router>({
         storage.label.update(labelId, { ...fields, updatedAt });
       },
     },
-    thread: {
-      assignUser: ({ input, storage }) => {
-        const thread = storage.thread.where({ id: input.threadId }).get()[0];
-        if (!thread) return;
-
-        const oldAssignedUserId = thread.assignedUserId ?? null;
-        const newAssignedUserId = input.assignedUserId;
-        if (oldAssignedUserId === newAssignedUserId) return;
-
-        storage.thread.update(input.threadId, {
-          assignedUserId: newAssignedUserId,
-        });
-
-        if (!input.userId) return;
-
-        const oldAssignedUserName =
-          storage.user.where({ id: oldAssignedUserId ?? "" }).get()[0]?.name ??
-          null;
-        const newAssignedUserName =
-          storage.user.where({ id: newAssignedUserId ?? "" }).get()[0]?.name ??
-          null;
-
-        storage.update.insert({
-          id: ulid().toLowerCase(),
-          threadId: input.threadId,
-          userId: input.userId,
-          type: "assigned_changed",
-          createdAt: new Date(),
-          metadataStr: JSON.stringify({
-            oldAssignedUserId,
-            newAssignedUserId,
-            oldAssignedUserName:
-              oldAssignedUserName ??
-              (oldAssignedUserId ? "Unknown user" : null),
-            newAssignedUserName:
-              newAssignedUserName ??
-              (newAssignedUserId ? "Unknown user" : null),
-            ...(input.userName ? { userName: input.userName } : {}),
-          }),
-          replicatedStr: JSON.stringify({}),
-        });
+    loop: {
+      assign: ({ input, storage }) => {
+        storage.loop.update(input.loopId, { ownerUserId: input.ownerUserId });
       },
+    },
+    thread: {
       linkIssue: ({ input, storage }) => {
         handleOptimisticLinkExternalEntity({
           input,

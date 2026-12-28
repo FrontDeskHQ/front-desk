@@ -860,7 +860,6 @@ export const router = createRouter({
             include: {
               threads: {
                 include: {
-                  assignedUser: true,
                   author: true,
                   messages: {
                     include: { author: true },
