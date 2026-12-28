@@ -1,0 +1,80 @@
+apps/loop-engine/src/thread-pipeline/eval/judge.ts
+  s_602bd1b7334e62::t_6659530617008d 6
+apps/loop-engine/src/loop-pipeline/eval/next-steps.eval.ts
+  s_602bd1b7334e62::t_6659530617008d 1-17,19-30,45-86,89-120,122-173
+  s_602bd1b7334e62::t_2d590c82c2c16e 18,31-44,87-88
+  s_602bd1b7334e62::t_dd03acdbe84716 121
+apps/loop-engine/src/loop-pipeline/decide-next-steps.ts
+  s_602bd1b7334e62::t_f74c18e9529ca2 50
+  s_602bd1b7334e62::t_2d590c82c2c16e 58
+  s_602bd1b7334e62::t_6659530617008d 119-121
+  s_602bd1b7334e62::t_6274708115741b 1-49,51-57,59-118,122-132
+apps/api/src/live-state/schema.ts
+  s_602bd1b7334e62::t_1171fe80be1574 21,348-349,371,374-375
+apps/loop-engine/src/loop-pipeline/eval/next-steps.dataset.ts
+  s_602bd1b7334e62::t_6659530617008d 1-21,24-106,121-157,159-178,191-197,199-212,214-322,337-340
+  s_602bd1b7334e62::t_76763b02ec6cad 158,198,213
+  s_602bd1b7334e62::t_f74c18e9529ca2 184
+  s_602bd1b7334e62::t_2d590c82c2c16e 22-23,107-120,179-183,185-190,323-336
+apps/api/src/live-state/router/loop-action.ts
+  s_602bd1b7334e62::t_76763b02ec6cad 34
+packages/schemas/src/loops.ts
+  s_602bd1b7334e62::t_1171fe80be1574 218-227,230-235,247-249,256,341-368
+apps/loop-engine/src/loop-pipeline/eval/propose.dataset.ts
+  s_602bd1b7334e62::t_1171fe80be1574 18,23
+  s_602bd1b7334e62::t_6659530617008d 1-4,35-37
+apps/loop-engine/src/loop-pipeline/propose-next-steps.ts
+  s_602bd1b7334e62::t_6274708115741b 1-14,16-64,66-71,74-101,103-129,133-176,183-186
+  s_602bd1b7334e62::t_6659530617008d 15,65,72-73,102,130-132,177-182
+apps/loop-engine/src/loop-pipeline/eval/propose.eval.ts
+  s_602bd1b7334e62::t_1171fe80be1574 6,122
+apps/loop-engine/src/loop-pipeline/run.ts
+  s_602bd1b7334e62::t_6274708115741b 4,14,24-28,41-43,48-51,53,70
+  s_602bd1b7334e62::t_6659530617008d 15,44-47
+apps/loop-engine/src/loop-pipeline/describe-loop.ts
+  s_602bd1b7334e62::t_6274708115741b 25-56,126
+apps/loop-engine/src/loop-pipeline/read-docs-pages.ts
+  s_602bd1b7334e62::t_1171fe80be1574 1-56
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  s_602bd1b7334e62::t_6659530617008d 107-110,241-244,253-256
+  s_602bd1b7334e62::t_1171fe80be1574 4,12,17,22-24,27,35,39,165,193,289-290,376-377,390,396,400-405,462
+apps/loop-engine/src/loop-pipeline/find-answers.ts
+  s_602bd1b7334e62::t_6274708115741b 1-61,63-67,69-89,102-145,149-164
+  s_602bd1b7334e62::t_6659530617008d 146-148
+  s_602bd1b7334e62::t_dd03acdbe84716 68
+  s_602bd1b7334e62::t_f74c18e9529ca2 62,90-101
+apps/loop-engine/src/loop-pipeline/write-reply.ts
+  s_602bd1b7334e62::t_dde53f2ca30856 103-106
+  s_602bd1b7334e62::t_dd03acdbe84716 18,34-63,90-91,94-97,113-118
+  s_602bd1b7334e62::t_6274708115741b 1-17,19-33,64-89,92-93,98-102,107-112,119-123
+apps/loop-engine/src/loop-pipeline/find-related.ts
+  s_602bd1b7334e62::t_1171fe80be1574 8
+apps/loop-engine/src/lib/model.ts
+  s_602bd1b7334e62::t_6274708115741b 14-16
+  s_602bd1b7334e62::t_b9eee80800b44f 44,65-71
+apps/loop-engine/package.json
+  s_602bd1b7334e62::t_6659530617008d 14
+apps/api/src/lib/loop-actions.ts
+  s_602bd1b7334e62::t_895cb28189a740 227-230,232
+  s_602bd1b7334e62::t_d88aab1203c7c3 496-499,504-506,509
+  s_602bd1b7334e62::t_76763b02ec6cad 5,14-16,18,25-27,35-36,94-95,99,110-142,186,190-192,196-201,213-226,231,261-263,299,351-371,409-411,416-424,464-495,500-503,507-508,510-517,534-535,542-544,557,559,563-567,574,581,585,588,590-592
+apps/api/src/lib/loop-runs.ts
+  s_602bd1b7334e62::t_1171fe80be1574 4,28-29,106,171,207,232
+  s_602bd1b7334e62::t_76763b02ec6cad 7-11,19-23,218-219,222,235-238,240-241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6f49ae761c60ca3f7dcb7529124f6114142a2079",
+  "prompts": {},
+  "sessions": {
+    "s_602bd1b7334e62": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "90f52485-8207-44af-a5c5-d91e186d3930",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
