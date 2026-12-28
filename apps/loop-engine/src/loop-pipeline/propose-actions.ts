@@ -1,5 +1,6 @@
 import {
   autonomyKindOf,
+  isConcernEvent,
   isConclusiveWitness,
   isLoopReply,
   isRejectedLoopChange,
@@ -16,7 +17,7 @@ import type {
 
 import type { Loop as FullLoop } from "./describe-loop";
 import { judgeChanges } from "./judge-changes";
-import type { Conflict } from "./judge-changes";
+import type { Conflict, Verdict } from "./judge-changes";
 import type { LinkedWork } from "./linked-work";
 
 type Action = FullLoop["actions"][number] & { change: LoopRecordChange };
@@ -30,6 +31,12 @@ interface Wanted {
 
 const RESOLUTION = "set_resolution";
 const BLOCKER = "set_blocker";
+
+/** What a person decided is no evidence for changing anything else. */
+const NOTHING_NEW: Verdict = {
+  isChanged: false,
+  reason: "Nothing new was said since.",
+};
 
 /** A fact about the concerns, so there is nothing to judge about it. */
 const isWithdrawal = (change: LoopRecordChange | undefined): boolean =>
@@ -449,10 +456,9 @@ export const proposeActions = async ({
   if (resolutionConflict) {
     conflicts.unshift({ ...resolutionConflict, target: RESOLUTION });
   }
-  const verdicts =
-    conflicts.length > 0
-      ? await judgeChanges(conflicts, { events, linkedWork, loop })
-      : new Map<string, never>();
+  const verdicts = events.some(isConcernEvent)
+    ? await judgeChanges(conflicts, { events, linkedWork, loop })
+    : new Map(conflicts.map(({ target }) => [target, NOTHING_NEW]));
 
   /** The resolution action that waits, once it is settled below. */
   let root: { change: LoopRecordChange; id: string } | null = null;

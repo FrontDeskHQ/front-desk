@@ -1,4 +1,7 @@
-import type { LoopNextSteps } from "@workspace/schemas/loops";
+import type {
+  HumanDecisionEvent,
+  LoopNextSteps,
+} from "@workspace/schemas/loops";
 
 import type { DocsPage } from "../read-docs-pages";
 import type { SnapshotCase } from "./snapshot.dataset";
@@ -7,12 +10,20 @@ type Choice = LoopNextSteps["decisions"][number]["choice"];
 
 /** A loop with one owed concern, and the docs pages that search found for it. */
 export interface NextStepsCase extends Pick<SnapshotCase, "title"> {
+  /** The run was started by this instead of the last message. */
+  decided?: HumanDecisionEvent;
   /** A reply from before the last message. */
-  earlier?: { draft: string; status: "executed" | "rejected" | "waiting" };
+  earlier?: {
+    draft: string;
+    /** A person changed the draft. */
+    isEdited?: boolean;
+    status: "executed" | "rejected" | "waiting";
+  };
   expected: {
     /** `none` also when there was nothing to choose from. */
     choice: Choice;
-    coverage: LoopNextSteps["answers"][number]["coverage"];
+    /** Left out when it isn't even looked up. */
+    coverage?: LoopNextSteps["answers"][number]["coverage"];
     /** What a judge has to find in the draft, or not. */
     draft?: string;
   };
@@ -349,6 +360,44 @@ export const nextStepsCases: NextStepsCase[] = [
     ],
     name: "another question does not bring a rejected draft back",
     otherConcern: "Wants to know whether PDF exports have a limit.",
+    pages: [EXPORTS],
+    title: "CSV export fails with EXPORT_TOO_LARGE",
+  },
+  {
+    decided: {
+      change: {
+        concernId: "concern-0",
+        draft: EXPORT_DRAFT,
+        kind: "reply",
+        missing: null,
+        sources: [],
+      },
+      decision: "rejected",
+      kind: "human_decision",
+    },
+    earlier: { draft: EXPORT_DRAFT, status: "rejected" },
+    expected: { choice: "none" },
+    gist: "CSV export of a report with 25k rows fails with EXPORT_TOO_LARGE.",
+    messages: [
+      "c: Exporting our orders report to CSV fails with EXPORT_TOO_LARGE. It has about 25k rows.",
+    ],
+    name: "rejecting a draft does not bring a new one",
+    pages: [EXPORTS],
+    title: "CSV export fails with EXPORT_TOO_LARGE",
+  },
+  {
+    earlier: {
+      draft: "Set a date filter and export it in parts.",
+      isEdited: true,
+      status: "waiting",
+    },
+    expected: { choice: "none" },
+    gist: "CSV export of a report with 25k rows fails with EXPORT_TOO_LARGE. Also asks for the limit of PDF exports.",
+    messages: [
+      "c: Exporting our orders report to CSV fails with EXPORT_TOO_LARGE. It has about 25k rows.",
+      "c: And what is the limit for PDF exports?",
+    ],
+    name: "a draft somebody edited is left alone",
     pages: [EXPORTS],
     title: "CSV export fails with EXPORT_TOO_LARGE",
   },

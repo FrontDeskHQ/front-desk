@@ -55,6 +55,8 @@ const organizationUser = object("organizationUser", {
 
 const thread = object("thread", {
   id: id(),
+  /** The newest message that the Agent has read. */
+  agentReadMessageId: string().nullable(),
   organizationId: reference("organization.id"),
   name: string(),
   authorId: reference("author.id"),
@@ -273,15 +275,21 @@ const loop = object("loop", {
   blocker: string().nullable(),
   createdAt: timestamp(),
   id: id(),
+  /** When somebody said it needs nothing. Null again once anything happens. */
+  notNeededAt: timestamp().nullable(),
   organizationId: reference("organization.id").index(),
   /** Who moves it to resolution. Null only when the workspace has no members. */
   ownerUserId: reference("user.id").nullable().index(),
+  /** Since when something waits that no finished run has looked at. */
+  pendingSince: timestamp().nullable(),
   /** `LoopPriority`. Null until a run judged it. */
   priority: string().nullable(),
   /** Closed loop this one may be a regression of. */
   regressionOfLoopId: reference("loop.id").nullable(),
   /** `LoopResolution`. Whether the loop is open is derived, never stored. */
   resolution: string().default("unresolved"),
+  /** Hidden until then. Null again once a customer writes about it. */
+  snoozedUntil: timestamp().nullable(),
   title: string(),
   updatedAt: timestamp(),
 });
@@ -361,22 +369,29 @@ const loopRun = object("loopRun", {
 
 /**
  * Something the Agent wants to change on a loop. Later runs update or withdraw
- * it, and leave it alone otherwise. Server-only. See Action in CONTEXT.md.
+ * it, and leave it alone otherwise. See Action in CONTEXT.md.
  */
 const loopAction = object("loopAction", {
   change: json<LoopChange>(),
   createdAt: timestamp(),
-  /** Who accepted or rejected it. Null while it waits or when the Agent did it. */
+  /** Who wrote it. Null for what the Agent proposed. */
+  createdByUserId: reference("user.id").nullable(),
+  /** Who sent, accepted or rejected it. Null before that, or when the Agent did it. */
   decidedByUserId: reference("user.id").nullable(),
   /** Waits until this one is executed, and goes if it is rejected. */
   dependsOnActionId: reference("loopAction.id").nullable(),
-  /** Starts with the id of the run that proposed it. */
+  editedAt: timestamp().nullable(),
+  /** Who changed the draft. From then on the Agent leaves it alone. */
+  editedByUserId: reference("user.id").nullable(),
+  /** The Agent's start with the id of the run that proposed it. */
   id: id(),
   loopId: reference("loop.id").index(),
   /** The message an executed reply sent. */
   messageId: reference("message.id").nullable(),
   organizationId: reference("organization.id").index(),
   reason: string(),
+  /** A reply is on its way: it goes out then. It can be stopped until it does. */
+  sendAt: timestamp().nullable().index(),
   /** `LoopActionStatus` */
   status: string(),
   updatedAt: timestamp(),
@@ -436,6 +451,7 @@ const threadRelations = createRelations(thread, ({ one, many }) => ({
 }));
 
 const loopRelations = createRelations(loop, ({ one, many }) => ({
+  actions: many(loopAction, "loopId"),
   concerns: many(concern, "loopId"),
   history: many(loopHistoryEntry, "loopId"),
   labels: many(loopLabel, "loopId"),
@@ -443,6 +459,9 @@ const loopRelations = createRelations(loop, ({ one, many }) => ({
   owner: one(user, "ownerUserId"),
 }));
 
+const loopActionRelations = createRelations(loopAction, ({ one }) => ({
+  loop: one(loop, "loopId"),
+}));
 const loopHistoryEntryRelations = createRelations(
   loopHistoryEntry,
   ({ one }) => ({ loop: one(loop, "loopId") })
@@ -584,6 +603,7 @@ export const schema = createSchema({
   organizationRelations,
   threadRelations,
   loopRelations,
+  loopActionRelations,
   loopHistoryEntryRelations,
   loopLabelRelations,
   concernRelations,

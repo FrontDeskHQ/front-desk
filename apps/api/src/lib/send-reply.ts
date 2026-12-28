@@ -40,12 +40,13 @@ const resolveSender = async (
   return { id: userId, name: user.name };
 };
 
-/** Sends a reply the Agent wrote, in Markdown. Returns the message's id. */
+/** Sends a reply, in Markdown. Returns the message's id. */
 export const sendReply = async (
   db: Db,
   {
     acceptedByUserId,
     draft,
+    isAgentWritten = true,
     organizationId,
     ownerUserId,
     threadId,
@@ -53,6 +54,8 @@ export const sendReply = async (
     /** Null when the Agent sends it by itself. */
     acceptedByUserId: string | null;
     draft: string;
+    /** Not when the person who sends it wrote it themselves. */
+    isAgentWritten?: boolean;
     organizationId: string;
     /** Whose name it goes out under when the Agent sends it. */
     ownerUserId: string | null;
@@ -87,15 +90,16 @@ export const sendReply = async (
   }
 
   const id = ulid().toLowerCase();
+  const agentOrigin: MessageOrigin = acceptedByUserId
+    ? "agent_read"
+    : "agent_auto";
   await db.message.insert({
     authorId,
     content: JSON.stringify(parse(text)),
     createdAt: new Date(),
     externalMessageId: null,
     id,
-    origin: (acceptedByUserId
-      ? "agent_read"
-      : "agent_auto") satisfies MessageOrigin,
+    origin: isAgentWritten ? agentOrigin : null,
     threadId,
   });
   return id;

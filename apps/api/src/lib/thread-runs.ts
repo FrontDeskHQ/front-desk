@@ -8,7 +8,7 @@ import {
   isLoopShareable,
   withoutDeletedThreads,
 } from "@workspace/schemas/loops";
-import type { ConcernChange, LoopEvent } from "@workspace/schemas/loops";
+import type { ConcernChange, ConcernEvent } from "@workspace/schemas/loops";
 import { decodeTime, encodeTime, isValid } from "ulid";
 import { z } from "zod";
 
@@ -17,13 +17,12 @@ import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
 import { retryHeldReplies } from "./loop-actions";
+import { recordLoopEvent, wakeLoop } from "./loop-events";
 import { recordConcernUpdates } from "./loop-history";
-import { recordLoopEvent } from "./loop-runs";
 import {
   defaultLoopOwnerId,
   organizationMemberUserIds,
 } from "./organization-membership";
-import { enqueueLoopRun } from "./queue";
 
 export const nextThreadRunInputSchema = z.object({ threadId: z.string() });
 export const saveThreadRunInputSchema = z.object({
@@ -60,6 +59,13 @@ const storedAt = (message: { createdAt: Date; id: string }): number =>
 const skipped = (reason: SkipReason) =>
   ({ outcome: "skipped", reason }) as const;
 
+/** Imported messages can share a time, so the id settles their order. */
+const byAge = (
+  a: { createdAt: Date; id: string },
+  b: { createdAt: Date; id: string }
+): number =>
+  a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
+
 /** The thread's messages, oldest first, with which side wrote each. */
 export const readThreadMessages = async (
   db: Db,
@@ -74,26 +80,17 @@ export const readThreadMessages = async (
     organizationId,
     rows.map((message) => message.author.userId)
   );
-  return (
-    rows
-      // Imported messages can share a time, so the id settles their order.
-      .toSorted(
-        (a, b) =>
-          a.createdAt.getTime() - b.createdAt.getTime() ||
-          a.id.localeCompare(b.id)
-      )
-      .map(({ author, content, createdAt, id }) => ({
-        authorName: author.name,
-        content,
-        // Only workspace members are known teammates (ADR 0017).
-        from:
-          author.userId && memberIds.has(author.userId)
-            ? ("team" as const)
-            : ("customer" as const),
-        id,
-        sentAt: createdAt.toISOString(),
-      }))
-  );
+  return rows.toSorted(byAge).map(({ author, content, createdAt, id }) => ({
+    authorName: author.name,
+    content,
+    // Only workspace members are known teammates (ADR 0017).
+    from:
+      author.userId && memberIds.has(author.userId)
+        ? ("team" as const)
+        : ("customer" as const),
+    id,
+    sentAt: createdAt.toISOString(),
+  }));
 };
 
 /** What sent replies left unanswered, oldest first, for each concern. */
@@ -219,8 +216,8 @@ const loopEventsOfChange = (
     stateBefore,
   }: ConcernChange,
   newMessageIds: string[]
-): LoopEvent[] => {
-  const events: LoopEvent[] = [];
+): ConcernEvent[] => {
+  const events: ConcernEvent[] = [];
   const isNewState = state !== stateBefore;
   // Only the customer can make a concern owed again or withdraw it.
   if (followUpMessageIds.length > 0 || (isNewState && state !== "current")) {
@@ -243,6 +240,18 @@ const loopEventsOfChange = (
   return events;
 };
 
+/** Something happened on a loop that a person had put out of the way. */
+const bringLoopBack = async (
+  trx: Db,
+  loopId: string,
+  { isFromCustomer }: { isFromCustomer: boolean }
+): Promise<void> => {
+  await trx.loop.update(loopId, {
+    notNeededAt: null,
+    ...(isFromCustomer && { snoozedUntil: null }),
+  });
+};
+
 /**
  * Saves a finished run, once, with everything it found. The id is the thread
  * and the run's number, so when two workers did the same run the second insert
@@ -260,18 +269,22 @@ export const runSaveThreadRun = async (
   const { organizationId } = thread;
   const now = new Date();
   const wokenLoopIds = new Set<string>();
+  const knownConcerns = await db.concern.where({ threadId }).get();
   // Held, so an action cannot close a loop while a concern joins it.
-  const joinedLoopIds = [
-    ...new Set(
-      placements.flatMap(({ loop }) => (loop.kind === "joined" ? loop.id : []))
-    ),
+  const touchedLoopIds = [
+    ...new Set([
+      ...knownConcerns.map(({ loopId }) => loopId),
+      ...placements.flatMap(({ loop }) =>
+        loop.kind === "joined" ? loop.id : []
+      ),
+    ]),
   ].toSorted();
 
   try {
     await withLockedRows(
       [
         // Loops before concerns, as `withLockedLoop` does, so neither deadlocks.
-        ...joinedLoopIds.map((value) => ({
+        ...touchedLoopIds.map((value) => ({
           column: "id",
           table: "loop" as const,
           value,
@@ -290,6 +303,19 @@ export const runSaveThreadRun = async (
           placements,
           startedAt: run.startedAt,
           threadId,
+        });
+        const read = await trx.message
+          .where({
+            id: {
+              $in: [...messageIds, thread.agentReadMessageId].filter(
+                (id) => id !== null
+              ),
+            },
+          })
+          .get();
+        // An older one can be read last, when a thread is imported.
+        await trx.thread.update(threadId, {
+          agentReadMessageId: read.toSorted(byAge).at(-1)?.id,
         });
 
         // Before the changes, so loops are checked as the run saw them. A change
@@ -314,11 +340,14 @@ export const runSaveThreadRun = async (
               blocker: null,
               createdAt: now,
               id: loop.id,
+              notNeededAt: null,
               organizationId,
               ownerUserId: await defaultLoopOwnerId(trx, organizationId),
+              pendingSince: null,
               priority: null,
               regressionOfLoopId: loop.regressionOfLoopId,
               resolution: "unresolved",
+              snoozedUntil: null,
               title: loop.title,
               updatedAt: now,
             });
@@ -349,6 +378,7 @@ export const runSaveThreadRun = async (
             threadId,
             updatedAt: now,
           });
+          await bringLoopBack(trx, loop.id, { isFromCustomer: true });
           await recordLoopEvent(trx, {
             event: { concernId, kind: "concern_attached", messageIds },
             loopId: loop.id,
@@ -362,6 +392,11 @@ export const runSaveThreadRun = async (
           wokenLoopIds.add(loop.id);
         }
 
+        const sentFromLoops = new Set(
+          (
+            await trx.loopAction.where({ messageId: { $in: messageIds } }).get()
+          ).map(({ messageId }) => messageId)
+        );
         for (const change of concernChanges) {
           const { accountSpecific, concernId, gist, state, stateBefore } =
             change;
@@ -382,6 +417,20 @@ export const runSaveThreadRun = async (
             state,
             updatedAt: now,
           });
+          const about = [
+            ...change.followUpMessageIds,
+            ...change.replyMessageIds,
+          ];
+          // Reading what was sent from a loop is no news about it.
+          if (
+            (about.length > 0 ? about : messageIds).some(
+              (id) => !sentFromLoops.has(id)
+            )
+          ) {
+            await bringLoopBack(trx, concern.loopId, {
+              isFromCustomer: change.followUpMessageIds.length > 0,
+            });
+          }
           await recordConcernUpdates(
             trx,
             { loopId: concern.loopId, organizationId },
@@ -400,9 +449,7 @@ export const runSaveThreadRun = async (
     );
     // Only after the commit: an earlier job could run before the events exist.
     for (const loopId of wokenLoopIds) {
-      enqueueLoopRun(loopId).catch((error) => {
-        console.error(`Failed to queue a run for loop ${loopId}`, error);
-      });
+      wakeLoop(loopId);
     }
     // The run is saved, so this must not make it look failed.
     retryHeldReplies(db, threadId).catch((error) => {

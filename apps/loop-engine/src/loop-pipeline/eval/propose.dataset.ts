@@ -1,4 +1,5 @@
 import type {
+  HumanDecisionEvent,
   LoopActionOutcome,
   LoopRecordChange,
 } from "@workspace/schemas/loops";
@@ -21,6 +22,8 @@ export interface ProposeCase extends Pick<
   };
   /** What the snapshot asks for instead, or that it asks for nothing. */
   belief: { change?: LoopRecordChange; reason: string };
+  /** The run was started by this instead of the last message. */
+  decided?: HumanDecisionEvent;
   expected: LoopActionOutcome["outcome"];
   /** The run was started by something other than a message. */
   isNothingNew?: boolean;
@@ -754,6 +757,63 @@ export const proposeCases: ProposeCase[] = [
           "t: I can reproduce it. Our engineers are on it.",
           "c: Any news?",
         ],
+        state: "owed",
+      },
+    ],
+    title: EXPORT.title,
+  },
+
+  // Started by what a person decided, which is no evidence
+  {
+    action: {
+      change: { kind: "set_resolution", to: "delivered" },
+      reason: "Sam said the fix is live.",
+      status: "rejected",
+    },
+    belief: {
+      change: { kind: "set_resolution", to: "delivered" },
+      reason: "Sam said the fix is live.",
+    },
+    decided: {
+      change: { kind: "set_resolution", to: "delivered" },
+      decision: "rejected",
+      kind: "human_decision",
+    },
+    expected: "still_rejected",
+    name: "a rejected resolution does not come straight back",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: The fix is live, please try again.",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: priority("high"),
+      reason: "Exports of large reports fail, and Priya needs them.",
+      status: "waiting",
+    },
+    belief: {
+      change: priority("low"),
+      reason: "Only very large reports are affected.",
+    },
+    decided: {
+      change: { kind: "set_title", to: "Exports fail" },
+      decision: "rejected",
+      kind: "human_decision",
+    },
+    expected: "kept",
+    name: "deciding about the title does not change the priority",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: ["c: CSV export times out over 10k rows."],
         state: "owed",
       },
     ],

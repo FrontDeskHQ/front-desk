@@ -28,6 +28,12 @@ Propose asks two questions about the same snapshot, and puts the answers in one 
 
 They are apart because they compare differently. A priority is the same or it isn't. A reply is worded differently every time, so comparing a fresh one with the one that waits would find a conflict on every run.
 
+### What a person decides (2026-12-28)
+
+- **A reply is sent, not accepted.** It waits five seconds, in which the person can still stop it, and then goes through the action gates like everything else. It is still a waiting action meanwhile, with a time to send it, so a run sees it as one. A run that wants to change it is refused and tries again. The API keeps the time, so a closed tab doesn't stop a reply. When a new message came in meanwhile, it waits for the person again and the history says why.
+- **What a person writes is an action too.** It gets the same delay, gates and history. The one gate it skips is that somebody has to be owed a reply. A draft that a person changed is left alone and never sends by itself.
+- **Approving, rejecting and undoing start a run**, because the rest of the loop can depend on it. The decision isn't evidence. In a run that nothing else started, whatever the Agent now believes, what is waiting, recorded or rejected stays as it is.
+
 ### Instant actions and jobs (direction, not built)
 
 Every action so far is instant: accepting it approves the result. Deep investigations and fixes by a coding agent take minutes or hours, so nobody can approve their result up front. Those are **jobs**. The action starts one, and accepting it approves the attempt. The job runs outside the loop's run, and the loop goes on meanwhile. Its result comes back as an event, which starts a run that proposes what to do with it. Letting the Agent try a fix therefore never lets it ship one. This needs an action that can be in progress, fail or be cancelled, and results as a trigger.

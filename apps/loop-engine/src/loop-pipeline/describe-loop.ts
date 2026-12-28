@@ -1,4 +1,5 @@
-import type { LoopEvent } from "@workspace/schemas/loops";
+import { isConcernEvent } from "@workspace/schemas/loops";
+import type { HumanDecisionEvent, LoopEvent } from "@workspace/schemas/loops";
 import { jsonContentToPlainText, safeParseJSON } from "@workspace/utils/tiptap";
 
 import type { api } from "../lib/api";
@@ -34,6 +35,7 @@ export const describeConcern = (
 ): string => {
   const newIds = new Set(
     events
+      .filter(isConcernEvent)
       .filter(({ concernId }) => concernId === id)
       .flatMap(({ messageIds }) => messageIds)
   );
@@ -58,6 +60,16 @@ ${lines(
 )}`;
 };
 
+const describeDecision = ({ change, decision }: HumanDecisionEvent) => ({
+  event: `a teammate ${decision === "undone" ? "took back their decision on" : decision} a suggestion of the Agent`,
+  suggestion: {
+    kind: change.kind,
+    ...("to" in change && { value: change.to }),
+    ...("label" in change && { label: change.label.name }),
+    ...("draft" in change && { draft: change.draft }),
+  },
+});
+
 /**
  * The loop, its conversations and its linked work, as every prompt shows them,
  * with the messages and the linked work behind the ids it uses.
@@ -71,7 +83,9 @@ export const describeLoop = ({
   linkedWork: LinkedWork[];
   loop: Loop;
 }) => {
-  const newIds = new Set(events.flatMap((event) => event.messageIds));
+  const newIds = new Set(
+    events.filter(isConcernEvent).flatMap((event) => event.messageIds)
+  );
   const concerns = labeled(loop.concerns, "c");
   const threadLabels = new Map(
     labeled(loop.threads, "t").map(({ item, label }) => [item.id, label])
@@ -96,10 +110,13 @@ ${JSON.stringify({
 
 # What just happened
 ${lines(
-  events.flatMap(({ concernId, kind }) => {
-    const concern = concernLabels.get(concernId);
+  events.flatMap((event): object[] => {
+    if (!isConcernEvent(event)) {
+      return [describeDecision(event)];
+    }
+    const concern = concernLabels.get(event.concernId);
     // Its thread was deleted.
-    return concern ? [{ concern, event: kind }] : [];
+    return concern ? [{ concern, event: event.kind }] : [];
   })
 )}
 

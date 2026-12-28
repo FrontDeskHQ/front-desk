@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { loopChangeTarget } from "@workspace/schemas/loops";
+import { isConcernEvent, loopChangeTarget } from "@workspace/schemas/loops";
 import type {
   LoopActionOutcome,
   LoopRecordChange,
@@ -84,7 +84,7 @@ const setOnLoop = ({ change, status }: ProposeCase["action"]) => {
 const runCase = async (
   input: ProposeCase
 ): Promise<LoopActionOutcome | undefined> => {
-  const { action, isNothingNew, linked, name, threads, title } = input;
+  const { action, decided, isNothingNew, linked, name, threads, title } = input;
   const { events, linkedWork, loop } = toSnapshotInput({
     expected: { owed: [], resolution: "unresolved" },
     linked,
@@ -99,16 +99,25 @@ const runCase = async (
     lastSentAt + (isNothingNew ? HALF_AN_HOUR_MS : -HALF_AN_HOUR_MS)
   ).toISOString();
   const outcomes = await proposeActions({
-    events: events.map((event) => ({
-      ...event,
-      messageIds: isNothingNew ? [] : event.messageIds,
-    })),
+    events: decided
+      ? [decided]
+      : events.filter(isConcernEvent).map((event) => ({
+          ...event,
+          messageIds: isNothingNew ? [] : event.messageIds,
+        })),
     linkedWork,
     loop: {
       ...loop,
       ...setOnLoop(action),
       actions: [
-        { ...action, dependsOnActionId: null, id: "action", updatedAt },
+        {
+          ...action,
+          dependsOnActionId: null,
+          id: "action",
+          isByPerson: false,
+          isWrittenByPerson: false,
+          updatedAt,
+        },
       ],
     },
     runId: "run",

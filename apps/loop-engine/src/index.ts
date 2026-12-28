@@ -3,6 +3,7 @@ import {
   createLoopRunQueue,
   loopRunJobSchema,
 } from "@workspace/queue/loop-run";
+import { createLoopSendQueue } from "@workspace/queue/loop-send";
 import {
   createThreadRunQueue,
   threadRunJobSchema,
@@ -18,6 +19,7 @@ import { createRunWorker } from "./lib/run-worker";
 import { startSweep } from "./lib/sweep";
 import { runLoopPipeline } from "./loop-pipeline/run";
 import { sweepLoops } from "./loop-pipeline/sweep";
+import { createSendWorker, sweepSends } from "./send-replies";
 import { runThreadPipeline } from "./thread-pipeline/run";
 import { sweepThreads } from "./thread-pipeline/sweep";
 
@@ -55,8 +57,11 @@ const loopRunWorker = createRunWorker({
   run: runLoopPipeline,
   schema: loopRunJobSchema,
 });
+const loopSendQueue = createLoopSendQueue(redis);
+const loopSendWorker = createSendWorker(redis, loopSendQueue);
 const stopThreadSweep = startSweep(() => sweepThreads(threadRunQueue));
 const stopLoopSweep = startSweep(() => sweepLoops(loopRunQueue));
+const stopSendSweep = startSweep(() => sweepSends(loopSendQueue));
 log.info({ action: "loop_engine.started" });
 
 let stopping = false;
@@ -67,9 +72,18 @@ const shutdown = async () => {
   stopping = true;
   stopThreadSweep();
   stopLoopSweep();
+  stopSendSweep();
   // Waits for the runs in progress.
-  await Promise.all([threadRunWorker.close(), loopRunWorker.close()]);
-  await Promise.all([threadRunQueue.close(), loopRunQueue.close()]);
+  await Promise.all([
+    threadRunWorker.close(),
+    loopRunWorker.close(),
+    loopSendWorker.close(),
+  ]);
+  await Promise.all([
+    threadRunQueue.close(),
+    loopRunQueue.close(),
+    loopSendQueue.close(),
+  ]);
   await redis.quit();
   await flushSharedLogger().catch((error: unknown) => {
     process.stderr.write(`Log flush failed on shutdown: ${String(error)}\n`);

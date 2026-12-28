@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import type { schema } from "../live-state/schema";
 import { errors } from "./errors";
+import { isByPerson } from "./loop-actions";
 import { readThreadMessages } from "./thread-runs";
 
 export const loopsOfConcernsInputSchema = z.object({
@@ -130,13 +131,17 @@ export const runReadLoop = async (
     /** The ones that wait, were executed or a person rejected. Oldest first. */
     actions: actions
       .toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())
-      .map(({ change, dependsOnActionId, id, reason, status, updatedAt }) => ({
-        change,
-        dependsOnActionId,
-        id,
-        reason,
-        status: loopActionStatusSchema.parse(status),
-        updatedAt: updatedAt.toISOString(),
+      .map((action) => ({
+        change: action.change,
+        dependsOnActionId: action.dependsOnActionId,
+        id: action.id,
+        /** Somebody wrote or edited it, so the Agent leaves it alone. */
+        isByPerson: isByPerson(action),
+        /** Somebody wrote it: it needs nobody to be owed anything. */
+        isWrittenByPerson: action.createdByUserId !== null,
+        reason: action.reason,
+        status: loopActionStatusSchema.parse(action.status),
+        updatedAt: action.updatedAt.toISOString(),
       })),
     autonomy: readActionAutonomy(organization?.settings),
     blocker: loopBlockerSchema.nullable().parse(loop.blocker),

@@ -130,13 +130,26 @@ export const concernPlacementSchema = z.object({
 });
 export type ConcernPlacement = z.infer<typeof concernPlacementSchema>;
 
-/** Something that starts a run of the loop pipeline. See Trigger in CONTEXT.md. */
-export interface LoopEvent {
+/** Messages did something to a concern. */
+export interface ConcernEvent {
   concernId: string;
   kind: "concern_attached" | "concern_current" | "follow_up";
   /** The new messages it comes from. */
   messageIds: string[];
 }
+
+/** A person decided about something the Agent suggested. */
+export interface HumanDecisionEvent {
+  change: LoopChange;
+  decision: "approved" | "rejected" | "undone";
+  kind: "human_decision";
+}
+
+/** Something that starts a run of the loop pipeline. See Trigger in CONTEXT.md. */
+export type LoopEvent = ConcernEvent | HumanDecisionEvent;
+
+export const isConcernEvent = (event: LoopEvent): event is ConcernEvent =>
+  event.kind !== "human_decision";
 
 /** What shows that a loop is resolved. See Witness in CONTEXT.md. */
 export const loopWitnessSchema = z.discriminatedUnion("kind", [
@@ -253,6 +266,9 @@ export type LoopChange = z.infer<typeof loopChangeSchema>;
 /** A message to a customer, instead of a change to what the loop says. */
 export type LoopReply = Extract<LoopChange, { kind: "reply" }>;
 export type LoopRecordChange = Exclude<LoopChange, LoopReply>;
+
+/** How long a person can still stop a reply they sent. */
+export const UNDO_SEND_MS = 5000;
 
 export const isLoopReply = (change: LoopChange): change is LoopReply =>
   change.kind === "reply";

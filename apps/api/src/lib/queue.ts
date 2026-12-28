@@ -9,6 +9,11 @@ import { createQueueRedisConnection } from "@workspace/queue/connection";
 import { addLoopRunJob, createLoopRunQueue } from "@workspace/queue/loop-run";
 import type { LoopRunQueue } from "@workspace/queue/loop-run";
 import {
+  addLoopSendJob,
+  createLoopSendQueue,
+} from "@workspace/queue/loop-send";
+import type { LoopSendQueue } from "@workspace/queue/loop-send";
+import {
   addThreadRunJob,
   createThreadRunQueue,
 } from "@workspace/queue/thread-run";
@@ -75,6 +80,26 @@ export const enqueueLoopRun = async (loopId: string): Promise<void> => {
     loopRunQueue = createLoopRunQueue(connection);
   }
   await addLoopRunJob(loopRunQueue, loopId, "live");
+};
+
+// Loop send queue (replies people sent, apps/loop-engine)
+
+let loopSendQueue: LoopSendQueue | null = null;
+
+/** Has the loop engine send the loop's replies once they are due. */
+export const enqueueLoopSend = async (
+  loopId: string,
+  sendAt: Date
+): Promise<void> => {
+  if (!loopSendQueue) {
+    connection ??= createApiRedisConnection();
+    if (!connection) {
+      console.warn(`Redis unavailable; no send queued for loop ${loopId}`);
+      return;
+    }
+    loopSendQueue = createLoopSendQueue(connection);
+  }
+  await addLoopSendJob(loopSendQueue, loopId, sendAt);
 };
 
 // Crawl Documentation Queue

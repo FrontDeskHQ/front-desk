@@ -1,4 +1,4 @@
-import { isLoopReply } from "@workspace/schemas/loops";
+import { isConcernEvent, isLoopReply } from "@workspace/schemas/loops";
 import type {
   LoopActionOutcome,
   LoopEvent,
@@ -22,10 +22,13 @@ type ReplyAction = Omit<Loop["actions"][number], "change"> & {
 
 /** Why a waiting draft makes no sense any more, whatever anyone believes. */
 const obsoleteReason = (
-  { change: { concernId } }: ReplyAction,
+  { change: { concernId }, isByPerson, isWrittenByPerson }: ReplyAction,
   loop: Loop
 ): string | null => {
-  if (loop.autonomy.reply === "off") {
+  if (isWrittenByPerson) {
+    return null;
+  }
+  if (loop.autonomy.reply === "off" && !isByPerson) {
     return "The team turned replies off.";
   }
   const concern = loop.concerns.find(({ id }) => id === concernId);
@@ -37,7 +40,8 @@ const obsoleteReason = (
 
 /**
  * Whether to look at a concern now. A draft that waits, was sent or was rejected
- * is only looked at again when its customer wrote something since.
+ * is only looked at again when its customer wrote something since, and one that a
+ * person works on never is.
  */
 const isUpForDecision = (
   { id, state }: Concern,
@@ -49,10 +53,14 @@ const isUpForDecision = (
 ): boolean =>
   state === "owed" &&
   loop.autonomy.reply !== "off" &&
+  !replies.some(
+    ({ change, isByPerson, status }) =>
+      change.concernId === id && isByPerson && status === "waiting"
+  ) &&
   (replies.every(({ change }) => change.concernId !== id) ||
-    events.some(
-      ({ concernId, kind }) => concernId === id && kind === "follow_up"
-    ));
+    events
+      .filter(isConcernEvent)
+      .some(({ concernId, kind }) => concernId === id && kind === "follow_up"));
 
 /**
  * The half of the propose block that moves the loop towards being resolved. It

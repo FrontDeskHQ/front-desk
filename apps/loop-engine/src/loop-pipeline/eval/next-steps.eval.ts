@@ -15,7 +15,8 @@ const HALF_AN_HOUR_MS = 1_800_000;
 type Output = Awaited<ReturnType<typeof proposeNextSteps>>;
 
 const runCase = async (input: NextStepsCase): Promise<Output> => {
-  const { earlier, gist, messages, name, otherConcern, pages, title } = input;
+  const { decided, earlier, gist, messages, name, otherConcern, pages, title } =
+    input;
   const { events, linkedWork, loop } = toSnapshotInput({
     expected: { owed: [], resolution: "unresolved" },
     name,
@@ -24,7 +25,7 @@ const runCase = async (input: NextStepsCase): Promise<Output> => {
   });
   const lastSentAt = Date.parse(loop.threads[0]?.messages.at(-1)?.sentAt ?? "");
   return await proposeNextSteps({
-    events,
+    events: decided ? [decided] : events,
     linkedWork,
     loop: {
       ...loop,
@@ -54,6 +55,8 @@ const runCase = async (input: NextStepsCase): Promise<Output> => {
               },
               dependsOnActionId: null,
               id: "action",
+              isByPerson: earlier.isEdited ?? false,
+              isWrittenByPerson: false,
               reason: "The docs answer it.",
               status: earlier.status,
               updatedAt: new Date(lastSentAt - HALF_AN_HOUR_MS).toISOString(),
