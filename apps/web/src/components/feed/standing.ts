@@ -61,7 +61,7 @@ const lastDone = (
 const hasClosed = (loop: FeedLoop, entry: LoopHistoryEntry): boolean =>
   entry.type === "action_executed"
     ? isLoopReply(entry.change) || entry.change.kind === "set_resolution"
-    : entry.type !== "owner_changed" && personBehind(loop, entry) !== null;
+    : entry.type === "team_replied" && personBehind(loop, entry) !== null;
 
 /**
  * Whether the customer was answered from this loop a moment ago, and the Agent

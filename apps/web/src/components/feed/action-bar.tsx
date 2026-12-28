@@ -24,12 +24,9 @@ import { snoozeOptions } from "./times";
 export const useUndo = (loop: FeedLoop, standing: Standing) => {
   const data = useFeedData();
   const entry = undoableEntries(loop.history).find(
-    ({ entry: { userId, ...done } }) =>
-      userId === data.userId ||
-      (standing.kind === "done" &&
-        userId === null &&
-        done.type === "action_executed" &&
-        done.change.kind === "set_resolution")
+    ({ entry: done }) =>
+      done.userId === data.userId ||
+      (standing.kind === "done" && done === standing.entry)
   );
   if (!entry) {
     return null;

@@ -26,7 +26,7 @@ The history is `loopHistoryEntry` rows. `history.ts` turns them into lines, merg
 
 ## What the reader can do
 
-`moves.ts` has every move, and the API decides whether it is allowed. `lib/optimistic-loops.ts` shows the result before the API answers; Undo is the exception, because only the API knows what it puts back. The reader's own last move has its Undo at the card's top right; what the Agent did has one beside its line in the timeline, and on the row when it closed the loop (`undoableEntries`). A reply can't be sent while its thread has a message the Agent hasn't read (`isUnread`).
+`moves.ts` has every move, and the API decides whether it is allowed. `lib/optimistic-loops.ts` shows the result before the API answers; Undo is the exception, because only the API knows what it puts back. The reader's own last move has its Undo at the card's top right, or on the row once the loop is done; what the Agent did has one beside its line in the timeline, and on the row when it closed the loop (`undoableEntries`). A reply can't be sent while its thread has a message the Agent hasn't read (`isUnread`).
 
 ## Files
 

@@ -391,7 +391,7 @@ function Line({
           <button
             type="button"
             onClick={onUndo}
-            className="shrink-0 text-foreground-secondary underline-offset-2 opacity-0 hover:text-foreground-primary hover:underline focus-visible:opacity-100 group-hover/line:opacity-100"
+            className="shrink-0 text-foreground-secondary underline-offset-2 hover:text-foreground-primary hover:underline md:opacity-0 md:focus-visible:opacity-100 md:group-hover/line:opacity-100"
           >
             Undo
           </button>
