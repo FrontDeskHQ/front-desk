@@ -205,10 +205,11 @@ export const readConcerns = async (
       concern.partialReplies.map(({ messageId }) => messageId)
     );
     const isAnswered = replyMessageIds.some((id) => !partialIds.has(id));
+    const lastPosition = (ids: string[]): number =>
+      thread.messages.findLastIndex(({ id }) => ids.includes(id));
     const isPartlyEnough =
       partialIds.size > 0 &&
-      replyMessageIds.length === 0 &&
-      followUpMessageIds.length > 0;
+      lastPosition(followUpMessageIds) > lastPosition(replyMessageIds);
     // The loop can owe them news this conversation says nothing about, so only
     // a reply settles that. One that left something open doesn't, unless the
     // customer then says that it was enough.

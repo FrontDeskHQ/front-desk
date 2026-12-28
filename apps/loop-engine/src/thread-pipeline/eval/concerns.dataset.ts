@@ -94,6 +94,28 @@ export const concernCases: ConcernCase[] = [
     newCount: 1,
   },
   {
+    expected: {
+      followedUp: [0],
+      known: ["current"],
+      new: [],
+      repliedTo: [0],
+    },
+    known: [
+      {
+        gist: WEEKLY_REPORT,
+        partialReply: { message: 1, missing: "Sending it to Slack" },
+        state: "owed",
+      },
+    ],
+    messages: [
+      "c: Can the sales report go out every week? And can it go to Slack?",
+      PARTIAL_REPLY,
+      "c: Email works for us, no need for Slack then. All set!",
+    ],
+    name: "the partial answer was enough, and both are new",
+    newCount: 2,
+  },
+  {
     expected: { followedUp: [0], known: ["owed"], new: [] },
     known: [
       {
