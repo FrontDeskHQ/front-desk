@@ -1,24 +1,21 @@
-/**
- * /app/feed — PROTOTYPE. All data is mocked (components/feed/mock-loops.ts).
- * Start reading at components/feed/README.md, then machine.ts.
- */
+/** The feed: every loop the reader owns. Start at components/feed/README.md. */
 
+import { useLiveQuery } from "@live-state/sync/client";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import { Button } from "@workspace/ui/components/button";
 import {
-  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card";
-import { Workflow } from "lucide-react";
-import { useState } from "react";
+import { useAtomValue } from "jotai/react";
+import { useMemo } from "react";
 
 import { FeedList } from "~/components/feed/feed-list";
-import { MachineControls } from "~/components/feed/machine-controls";
-import { MOCK_LOOPS } from "~/components/feed/mock-loops";
-import { useFeed } from "~/components/feed/use-feed";
+import { FeedDataContext, includeFeed } from "~/components/feed/feed-loop";
+import type { FeedData } from "~/components/feed/feed-loop";
 import { WorkspaceBreadcrumbs } from "~/components/workspace-breadcrumbs";
+import { activeOrganizationAtom } from "~/lib/atoms";
+import { query } from "~/lib/live-state";
 
 export const Route = createFileRoute("/app/_workspace/_main/feed/")({
   component: FeedPage,
@@ -29,11 +26,37 @@ export const Route = createFileRoute("/app/_workspace/_main/feed/")({
 
 function FeedPage() {
   const { user } = getRouteApi("/app").useRouteContext();
-  const [autoTimers, setAutoTimers] = useState(true);
-  const [controlsOpen, setControlsOpen] = useState(true);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const store = useFeed(MOCK_LOOPS, { autoTimers });
-  const handleEvent = store.send;
+  const organizationId = useAtomValue(activeOrganizationAtom)?.id;
+  const organization = useLiveQuery(
+    query.organization.where({ id: organizationId }).include({
+      externalEntities: true,
+      organizationUsers: { include: { user: true } },
+    })
+  )?.[0];
+  const loops = useLiveQuery(
+    query.loop.where({ organizationId }).include(includeFeed)
+  );
+
+  const data = useMemo(
+    (): FeedData => ({
+      entities: new Map(
+        organization?.externalEntities.map((entity) => [
+          entity.externalKey,
+          entity,
+        ])
+      ),
+      members: new Map(
+        organization?.organizationUsers.map(
+          ({ enabled, user: { image, name }, userId }) => [
+            userId,
+            { image, isActive: enabled, name },
+          ]
+        )
+      ),
+      userId: user.id,
+    }),
+    [organization, user.id]
+  );
 
   return (
     <>
@@ -41,40 +64,15 @@ function FeedPage() {
         <CardTitle>
           <WorkspaceBreadcrumbs />
         </CardTitle>
-        <CardAction side="right">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-pressed={controlsOpen}
-            onClick={() => setControlsOpen((open) => !open)}
-          >
-            <Workflow />
-            State machine
-          </Button>
-        </CardAction>
       </CardHeader>
-      <div className="flex min-h-0 flex-1">
-        <CardContent className="overflow-y-auto py-10! [scrollbar-gutter:stable]">
-          <FeedList
-            loops={MOCK_LOOPS}
-            cards={store.cards}
-            userName={user.name}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onEvent={handleEvent}
-          />
-        </CardContent>
-        {controlsOpen && (
-          <MachineControls
-            loops={MOCK_LOOPS}
-            store={store}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            autoTimers={autoTimers}
-            onAutoTimersChange={setAutoTimers}
-          />
+      <CardContent className="overflow-y-auto py-10! [scrollbar-gutter:stable]">
+        {/* Until the data is here, "all caught up" would be a guess. */}
+        {organization && loops && (
+          <FeedDataContext value={data}>
+            <FeedList loops={loops} userName={user.name} />
+          </FeedDataContext>
         )}
-      </div>
+      </CardContent>
     </>
   );
 }

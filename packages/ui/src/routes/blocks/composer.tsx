@@ -696,7 +696,7 @@ function RouteComponent() {
               description:
                 "The platform the draft goes to. Colors the frame and sets the brand color inside it, so primary buttons match.",
               name: "Composer.channel",
-              type: '"slack" | "discord" | "github" | "linear" | "email"',
+              type: '"slack" | "discord" | "github" | "linear" | "email" | "thread"',
             },
             {
               description:
@@ -714,7 +714,7 @@ function RouteComponent() {
             {
               description: "Which icon to draw.",
               name: "ComposerChannelIcon.channel",
-              type: '"slack" | "discord" | "github" | "linear" | "email"',
+              type: '"slack" | "discord" | "github" | "linear" | "email" | "thread"',
             },
             {
               default: "false",

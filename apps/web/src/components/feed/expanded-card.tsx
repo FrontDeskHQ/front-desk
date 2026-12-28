@@ -2,305 +2,291 @@
  * The EXPANDED feed card. Locked layout: "Heading" (picked 2026-12-09 after
  * two rounds of variants; the alternatives were never committed).
  *
- * The collapsed card shows just enough to decide (card-content.ts,
- * `DISCLOSURE`). Expanded is where everything else lives, top to bottom:
+ * The collapsed card shows just enough to decide. Expanded is where everything
+ * else lives, top to bottom:
  *
- *   1. The subject title as a heading, with the loop's facts right under it
- *      as one row of chips: priority, people, companies, the issue or PR.
- *      Facts cluster here and nowhere else.
- *   2. Needs you: one timeline that reads past → now → next (2026-12-12).
- *      The history (folded by importance, not age: see `historyRows`)
- *      runs into a "now" step: where things stand
- *      (`now.needsYou`, nothing the history already says), then the move
- *      as an instruction ("Send Priya the fix."), where the collapsed row
- *      asks a question. The draft hangs
- *      off that step on a dashed rail, the main move bottom-right in its
- *      footer. Snooze, Assign and Not needed are icons at the card's top
- *      right (2026-12-15). The move is plain text, no wave (the draft's
- *      Send button is the action here). No separate story paragraph: the timeline already tells it.
- *      Why: in story → history → draft, the history sat between the
- *      Agent's question and your answer, and the expanded card had dropped
- *      the question. Rejected: history above the story (a GitHub event
- *      opened the card), the Agent's line as the composer's header (history
- *      became an appendix), history as a fact chip (hid the trail).
- *   3. Every other status: the story, the history, then the moves alone.
+ *   1. The title as a heading, with the facts right under it as one row of
+ *      chips: priority, people (they open the thread), the issue or PR.
+ *   2. Needs you: one timeline that reads past → now → next (2026-12-12). The
+ *      history (folded by importance, not age: see `rowsOf`) runs into a "now"
+ *      step: where things stand, then the move as an instruction ("Send Priya
+ *      the fix."), where the collapsed row asks a question. What does the move
+ *      hangs off that step on a dashed rail: the draft, or the decision.
+ *   3. Every other standing: one line, the history, then its move.
  *
- * Carried over from the collapsed card: people and companies are pills with
- * avatars (org avatars are rounded squares); no wait time; no PR or stack
- * icons.
+ * Why, and what was rejected: README.md.
  */
 
+import { Link } from "@tanstack/react-router";
+import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
+import { loopPrioritySchema } from "@workspace/schemas/loops";
 import { Avatar } from "@workspace/ui/components/avatar";
-import { PriorityIndicator } from "@workspace/ui/components/indicator";
+import { ActionButton } from "@workspace/ui/components/button";
+import {
+  PriorityIndicator,
+  priorityText,
+} from "@workspace/ui/components/indicator";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { ActionBar, CardMoves } from "./action-bar";
-import type { CardContent } from "./card-content";
-import { ORG_AVATAR, PILL, Story } from "./card-pieces";
-import type { CardEvent, CardState } from "./machine";
-import type {
-  AgentLine,
-  FeedLoop,
-  HistoryEntry,
-  Priority,
-} from "./mock-loops";
+import { buildThreadParam } from "~/utils/thread";
+
+import { CardMoves, QuietMove } from "./action-bar";
+import { PILL } from "./card-pieces";
+import { cardTextOf, decisionLabel, decisionOf, quietLine } from "./card-text";
 import { DraftComposer } from "./draft-composer";
+import { customerOf, threadsOf, useFeedData } from "./feed-loop";
+import type { FeedAction, FeedLoop } from "./feed-loop";
+import { historyOf } from "./history";
+import type { HistoryLine } from "./history";
+import { movesFor } from "./moves";
+import { repliesOf } from "./replies";
 import { AgentText, mentionIds } from "./rich-text";
+import { Sending } from "./sending";
+import type { FeedItem, Standing } from "./standing";
+import { StoppedNote } from "./stopped-note";
+import { ago } from "./times";
 
-export interface ExpandedProps {
-  loop: FeedLoop;
-  state: CardState;
-  content: CardContent;
-  onEvent: (event: CardEvent) => void;
-  /** Click target that collapses the card. Wraps the header. */
-  onCollapse: () => void;
-}
-
-// ---------------------------------------------------------------------------
-// Layout
-// ---------------------------------------------------------------------------
-
-export function ExpandedCard(props: ExpandedProps) {
-  const { loop, content, state } = props;
-  const line = state.status === "needs_you" ? content.line : undefined;
+export function ExpandedCard({
+  loop,
+  onCollapse,
+  standing,
+}: FeedItem & { onCollapse: () => void }) {
   return (
     <div className="flex flex-col gap-4">
-      <Header onCollapse={props.onCollapse}>
+      <Header onCollapse={onCollapse}>
         <div className="flex flex-col gap-2.5">
           <div className="flex items-start gap-2">
             <h2 className="min-w-0 flex-1 text-base text-foreground-primary">
-              {content.subject.title}
+              {loop.title}
             </h2>
             {/* Pulled up so the icons sit on the title's line. */}
             <div className="-my-1 -mr-1.5">
-              <CardMoves state={state} onEvent={props.onEvent} />
+              <CardMoves loop={loop} standing={standing} withAssign />
             </div>
           </div>
           <FactChips loop={loop} />
         </div>
       </Header>
-      {line ? (
-        <NeedsYouTimeline {...props} line={line} />
-      ) : (
-        <>
-          <Story content={{ ...content, context: loop.context }} />
-          <History entries={loop.history} />
-          <Bottom {...props} />
-        </>
-      )}
+      <Body loop={loop} standing={standing} />
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Facts — the cluster
-// ---------------------------------------------------------------------------
-
-const PRIORITY_LABEL: Record<Priority, string> = {
-  high: "High",
-  low: "Low",
-  medium: "Medium",
-  urgent: "Urgent",
-};
-
-/**
- * Bars for the shared `PriorityIndicator` (1 low … 3 high). Urgent
- * shows full bars like high, and the label says the rest.
- */
-const PRIORITY_BARS: Record<Priority, number> = {
-  high: 3,
-  low: 1,
-  medium: 2,
-  urgent: 3,
-};
-
-/** What the loop waits on: the PR it is about, or its issue. */
-function waitingOn(loop: FeedLoop) {
-  if (loop.subject.kind === "pr") {
-    return {
-      key: `PR #${loop.subject.number}`,
-      title: `${loop.subject.title} · by ${loop.subject.author}`,
-    };
+function Body({ loop, standing }: FeedItem) {
+  const data = useFeedData();
+  switch (standing.kind) {
+    case "needs_you": {
+      return (
+        <History loop={loop} now={<NextStep loop={loop} {...standing} />} />
+      );
+    }
+    case "sending": {
+      return (
+        <History
+          loop={loop}
+          now={<Sending loop={loop} standing={standing} />}
+        />
+      );
+    }
+    default: {
+      return (
+        <>
+          <p className="text-foreground-primary text-sm">
+            {quietLine(loop, standing, data)}
+          </p>
+          <History loop={loop} />
+          <div className="flex justify-end empty:hidden">
+            <QuietMove loop={loop} standing={standing} />
+          </div>
+        </>
+      );
+    }
   }
-  return loop.issue;
 }
 
-function uniqueCompanies(loop: FeedLoop) {
-  return [
-    ...new Set(loop.threads.map((t) => t.customer.company ?? t.customer.name)),
-  ];
-}
+// ---------------------------------------------------------------------------
+// Facts: the cluster
+// ---------------------------------------------------------------------------
 
 /** Every fact as one wrapping row of chips. */
 function FactChips({ loop }: { loop: FeedLoop }) {
-  const on = waitingOn(loop);
+  const { entities } = useFeedData();
+  const threads = threadsOf(loop);
+  const linked = new Set(
+    threads.flatMap(({ externalIssueId, externalPrId }) => [
+      externalIssueId,
+      externalPrId,
+    ])
+  );
+  const priorities: readonly string[] = loopPrioritySchema.options;
+  const priority = priorities.indexOf(loop.priority ?? "") + 1;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className={cn(PILL, "pl-[3px]")}>
-        {/* Same 12px box as the avatars on the other pills. */}
-        <span className="flex size-3 shrink-0 items-center justify-center">
-          <span className="scale-75">
-            <PriorityIndicator priority={PRIORITY_BARS[loop.priority]} />
+      {priority > 0 && (
+        <span className={cn(PILL, "pl-[3px]")}>
+          {/* Same 12px box as the avatars on the other pills. */}
+          <span className="flex size-3 shrink-0 items-center justify-center">
+            <span className="scale-75">
+              <PriorityIndicator priority={priority} />
+            </span>
           </span>
-        </span>
-        {PRIORITY_LABEL[loop.priority]}
-      </span>
-      {loop.threads.map((t) => (
-        <PersonPill key={t.id} name={t.customer.name} />
-      ))}
-      {uniqueCompanies(loop).map((c) => (
-        <CompanyPill key={c} name={c} />
-      ))}
-      {on && (
-        <span className={PILL} title={on.title}>
-          {on.key}
+          {priorityText[priority]}
         </span>
       )}
+      {threads.map((thread) => {
+        const { name } = customerOf(thread);
+        return (
+          <Link
+            key={thread.id}
+            to="/app/threads/$id"
+            params={{ id: buildThreadParam(thread) }}
+            title={`Open “${thread.name}”`}
+            className={cn(PILL, "pl-[3px] hover:border-foreground-tertiary")}
+          >
+            <Avatar variant="user" size="sm" fallback={name} />
+            {name}
+          </Link>
+        );
+      })}
+      {[...linked].map((key) => {
+        const entity = key ? entities.get(key) : undefined;
+        return (
+          entity && (
+            <a
+              key={entity.id}
+              href={entity.url}
+              target="_blank"
+              rel="noreferrer"
+              title={entity.title}
+              className={cn(PILL, "hover:border-foreground-tertiary")}
+            >
+              {formatExternalEntityLabel(entity)}
+            </a>
+          )
+        );
+      })}
     </div>
   );
 }
 
-function PersonPill({ name }: { name: string }) {
-  return (
-    <span className={cn(PILL, "pl-[3px]")}>
-      <Avatar variant="user" size="sm" fallback={name} />
-      {name}
-    </span>
-  );
-}
-
-function CompanyPill({ name }: { name: string }) {
-  return (
-    <span className={cn(PILL, "pl-[3px]")}>
-      <Avatar variant="org" size="sm" className={ORG_AVATAR} fallback={name} />
-      {name}
-    </span>
-  );
-}
-
 // ---------------------------------------------------------------------------
-// History — fold the noise, not the old
+// History: fold the noise, not the old
 // ---------------------------------------------------------------------------
 
 /** Past this many rows, the middle folds too. */
 const MAX_ROWS = 4;
 
 type Row =
-  | { kind: "entry"; entry: HistoryEntry }
-  /** A run of minor entries, folded where it happened. */
-  | { kind: "minor"; key: string; entries: HistoryEntry[] }
+  | { kind: "line"; line: HistoryLine }
+  /** A run of minor lines, folded where it happened. */
+  | { key: string; kind: "minor"; lines: HistoryLine[] }
   /** The middle, folded when there are still too many rows. */
-  | { kind: "earlier"; hidden: number }
+  | { hidden: number; kind: "earlier" }
   | { kind: "fewer" };
 
 /**
  * What the timeline shows (2026-12-12), in order:
- *   1. The first entry always shows: it's what the loop is about.
- *   2. Runs of minor entries fold in place ("1 update from the Agent").
- *      Merging repeats happens in the data (`since`), where the Agent
- *      writes it.
+ *   1. The first line always shows: it's what the loop is about.
+ *   2. Runs of minor lines fold in place ("1 update from the Agent").
  *   3. If there are still more than MAX_ROWS rows, the middle folds into
  *      "N earlier updates", keeping the first row and the latest two.
  */
-function historyRows(
-  entries: HistoryEntry[],
-  openRuns: ReadonlySet<string>,
-  all: boolean
-): Row[] {
+const rowsOf = (
+  lines: HistoryLine[],
+  { openRuns, showsAll }: { openRuns: ReadonlySet<string>; showsAll: boolean }
+): Row[] => {
   const rows: Row[] = [];
-  entries.forEach((entry, i) => {
-    const prev = rows.at(-1);
-    if (!entry.minor || i === 0) {
-      rows.push({ entry, kind: "entry" });
-    } else if (prev?.kind === "minor") {
-      prev.entries.push(entry);
+  for (const [index, line] of lines.entries()) {
+    const previous = rows.at(-1);
+    if (!line.isMinor || index === 0) {
+      rows.push({ kind: "line", line });
+    } else if (previous?.kind === "minor") {
+      previous.lines.push(line);
     } else {
-      rows.push({ entries: [entry], key: `${entry.at}-${i}`, kind: "minor" });
+      rows.push({ key: line.id, kind: "minor", lines: [line] });
     }
-  });
+  }
   const shown = rows.flatMap((row): Row[] =>
     row.kind === "minor" && openRuns.has(row.key)
-      ? row.entries.map((entry) => ({ entry, kind: "entry" }))
+      ? row.lines.map((line) => ({ kind: "line", line }))
       : [row]
   );
-  if (shown.length <= MAX_ROWS) {
-    return shown;
-  }
   const [first, ...rest] = shown;
-  if (!first) {
+  if (!first || shown.length <= MAX_ROWS) {
     return shown;
   }
-  if (all) {
+  if (showsAll) {
     return [first, { kind: "fewer" }, ...rest];
   }
-  const middle = rest.slice(0, -2);
-  const hidden = middle.reduce(
-    (n, row) => n + (row.kind === "minor" ? row.entries.length : 1),
-    0
-  );
+  const hidden = rest
+    .slice(0, -2)
+    .reduce((n, row) => n + (row.kind === "minor" ? row.lines.length : 1), 0);
   return [first, { hidden, kind: "earlier" }, ...rest.slice(-2)];
-}
+};
 
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
-}
+const plural = (n: number, one: string, many: string): string =>
+  `${n} ${n === 1 ? one : many}`;
 
-/** "1 update from the Agent" when it's all the Agent's, else "2 follow-ups". */
-function minorLabel(entries: HistoryEntry[]) {
-  const n = entries.length;
-  return entries.every((e) => e.actor === "The Agent")
-    ? `${plural(n, "update", "updates")} from the Agent`
-    : plural(n, "follow-up", "follow-ups");
-}
+const minorLabel = (lines: HistoryLine[]): string => {
+  const updates = plural(lines.length, "update", "updates");
+  return lines.every(({ actor }) => actor === "The Agent")
+    ? `${updates} from the Agent`
+    : plural(lines.length, "small change", "small changes");
+};
 
 /**
  * The timeline, oldest at the top. With `now`, the history runs into one
  * more step: the loop as it stands, which the history leads to.
  */
-function History({
-  entries,
-  now,
-}: {
-  entries: HistoryEntry[];
-  now?: ReactNode;
-}) {
-  const [all, setAll] = useState(false);
+function History({ loop, now }: { loop: FeedLoop; now?: ReactNode }) {
+  const [showsAll, setShowsAll] = useState(false);
   const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set());
-  const rows = historyRows(entries, openRuns, all);
+  const rows = rowsOf(historyOf(loop, useFeedData()), { openRuns, showsAll });
+  const foldOf = (row: Exclude<Row, { kind: "line" }>) => {
+    switch (row.kind) {
+      case "minor": {
+        return {
+          label: minorLabel(row.lines),
+          toggle: () => setOpenRuns(new Set(openRuns).add(row.key)),
+        };
+      }
+      case "earlier": {
+        return {
+          label: plural(row.hidden, "earlier update", "earlier updates"),
+          toggle: () => setShowsAll(true),
+        };
+      }
+      default: {
+        return {
+          label: "Show fewer",
+          toggle: () => {
+            setShowsAll(false);
+            setOpenRuns(new Set());
+          },
+        };
+      }
+    }
+  };
   return (
     <ol className="flex flex-col">
       {rows.map((row, i) => {
         const last = !now && i === rows.length - 1;
-        if (row.kind === "entry") {
+        if (row.kind === "line") {
           return (
-            <TimelineItem key={`${row.entry.at}-${i}`} last={last}>
-              <HistoryLine entry={row.entry} />
+            <TimelineItem key={row.line.id} last={last}>
+              <Line line={row.line} />
             </TimelineItem>
           );
         }
-        let label: string;
-        let onClick: () => void;
-        if (row.kind === "minor") {
-          label = minorLabel(row.entries);
-          onClick = () => setOpenRuns(new Set(openRuns).add(row.key));
-        } else if (row.kind === "earlier") {
-          label = `${plural(row.hidden, "earlier update", "earlier updates")}`;
-          onClick = () => setAll(true);
-        } else {
-          label = "Show fewer";
-          onClick = () => {
-            setAll(false);
-            setOpenRuns(new Set());
-          };
-        }
+        const { label, toggle } = foldOf(row);
         return (
           <TimelineItem key={`${row.kind}-${i}`} last={last} dot="dashed">
             <button
               type="button"
-              onClick={onClick}
-              className="text-sm text-foreground-secondary hover:text-foreground-primary"
+              onClick={toggle}
+              className="text-foreground-secondary text-sm hover:text-foreground-primary"
             >
               {label}
             </button>
@@ -355,95 +341,115 @@ function TimelineItem({
   );
 }
 
-function HistoryLine({ entry }: { entry: HistoryEntry }) {
-  return (
-    <p className="flex gap-2 text-sm">
-      <span className="min-w-0 flex-1">
-        <span className="text-foreground-primary">{entry.actor}</span>{" "}
-        <span className="text-foreground-secondary">{entry.text}</span>
-      </span>
-      <span className="shrink-0 text-foreground-tertiary tabular-nums">
-        {entry.since ? `${agoShort(entry.since)}–${ago(entry.at)}` : ago(entry.at)}
-      </span>
-    </p>
+/** A merged line opens to what each of them said. */
+function Line({ line }: { line: HistoryLine }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { actor, at, parts, text } = line;
+  const [first] = parts;
+  const words = (
+    <>
+      <span className="text-foreground-primary">{actor}</span>{" "}
+      <span className="text-foreground-secondary">{text}</span>
+    </>
   );
-}
-
-/** "26h–9h ago": the range's start without the "ago". */
-function agoShort(at: number) {
-  return ago(at).replace(" ago", "");
-}
-
-function ago(at: number) {
-  const mins = Math.max(1, Math.round((Date.now() - at) / 60_000));
-  if (mins < 60) {
-    return `${mins}m ago`;
-  }
-  const hrs = Math.round(mins / 60);
-  if (hrs < 48) {
-    return `${hrs}h ago`;
-  }
-  return `${Math.round(hrs / 24)}d ago`;
-}
-
-// ---------------------------------------------------------------------------
-// Needs you — past → now → next on one rail
-// ---------------------------------------------------------------------------
-
-/**
- * The history, then the "now" step: where things stand plus the move, and
- * under it the draft that does the move. History
- * entries where the Agent drafted are left out: the draft is that step.
- */
-function NeedsYouTimeline(props: ExpandedProps & { line: AgentLine }) {
-  const { loop, line, content } = props;
-  // The history already tells the cause and the timing, so the step says
-  // only where things stand (`now.needsYou`), then the move as an
-  // instruction (`line.move`): the draft that does it is right below.
-  const state = content.now;
-  const entries = loop.history.filter((h) => !h.drafted);
   return (
-    <History
-      entries={entries}
-      now={
-        <div className="flex flex-col gap-3">
-          <p className="text-foreground-primary text-sm leading-6">
-            {state && (
-              <>
-                <AgentText loop={loop} segments={[{ text: state }]} />{" "}
-              </>
-            )}
-            <AgentText
-              loop={loop}
-              segments={[{ text: line.move }]}
-              exclude={mentionIds(state)}
-            />
-          </p>
-          <DraftComposer {...props} />
+    <div className="flex flex-col gap-1">
+      <div className="flex gap-2 text-sm">
+        {first ? (
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen(!isOpen)}
+            className="min-w-0 flex-1 text-left [&:hover>span]:text-foreground-primary"
+          >
+            {words}
+          </button>
+        ) : (
+          <p className="min-w-0 flex-1">{words}</p>
+        )}
+        <span className="shrink-0 text-foreground-tertiary tabular-nums">
+          {first && ago(first.at) !== ago(at)
+            ? `${ago(first.at).replace(" ago", "")}–${ago(at)}`
+            : ago(at)}
+        </span>
+      </div>
+      {isOpen && (
+        <div className="flex flex-col gap-1 border-l pl-3">
+          {parts.map((part) => (
+            <Line key={part.id} line={part} />
+          ))}
         </div>
-      }
-    />
+      )}
+    </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Bottom — the action part: draft + moves, always last
+// Needs you: past → now → next on one rail
 // ---------------------------------------------------------------------------
 
-/** "Needs you" gets the composer with the moves in its footer; every other
- * status gets the moves alone. */
-function Bottom(props: ExpandedProps) {
-  if (props.state.status === "needs_you") {
-    return <DraftComposer {...props} />;
-  }
-  return <ActionBar {...props} />;
+/** Where things stand plus the move, and under it what does the move. */
+function NextStep({
+  ask,
+  loop,
+}: { loop: FeedLoop } & Extract<Standing, { kind: "needs_you" }>) {
+  const { move, now } = cardTextOf(loop, ask);
+  const action = decisionOf(loop, ask);
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="text-foreground-primary text-sm leading-6">
+          {now && (
+            <>
+              <AgentText loop={loop} text={now} />{" "}
+            </>
+          )}
+          <AgentText loop={loop} text={move} exclude={mentionIds(now)} />
+        </p>
+        <StoppedNote loop={loop} ask={ask} />
+      </div>
+      {action ? (
+        <Decision loop={loop} action={action} />
+      ) : (
+        <DraftComposer loop={loop} replies={repliesOf(loop, ask)} />
+      )}
+    </div>
+  );
+}
+
+/** A suggested change to the loop: why, and yes or no. */
+function Decision({ action, loop }: { action: FeedAction; loop: FeedLoop }) {
+  const moves = movesFor(loop);
+  return (
+    <div className="flex items-end gap-4">
+      <p className="min-w-0 flex-1 text-foreground-secondary text-sm">
+        {action.reason}
+      </p>
+      <div className="flex shrink-0 items-center gap-1">
+        <ActionButton
+          size="sm"
+          variant="secondary"
+          onClick={() => moves.reject(action)}
+        >
+          Reject
+        </ActionButton>
+        <ActionButton
+          size="sm"
+          variant="primary"
+          onClick={() => moves.accept(action)}
+        >
+          {decisionLabel(loop, action)}
+        </ActionButton>
+      </div>
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------
 // Header
 // ---------------------------------------------------------------------------
 
-/** The variant's header; clicking it collapses the card. */
+/** Clicking it collapses the card. */
 function Header({
   onCollapse,
   children,
@@ -460,7 +466,7 @@ function Header({
         onClick={onCollapse}
         className="-inset-x-4 -top-4 absolute bottom-0 cursor-pointer rounded-t-lg outline-none"
       />
-      <div className="pointer-events-none relative [&_button]:pointer-events-auto">
+      <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
         {children}
       </div>
     </div>

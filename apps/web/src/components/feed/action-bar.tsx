@@ -1,53 +1,76 @@
+import { undoableEntry } from "@workspace/schemas/loop-history";
+import { Avatar } from "@workspace/ui/components/avatar";
 import { ActionButton } from "@workspace/ui/components/button";
-import { AlarmClock, UserPlus, X } from "lucide-react";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+} from "@workspace/ui/components/menu";
+import { AlarmClock, Undo2, UserPlus, X } from "lucide-react";
 
-import type { CardContent } from "./card-content";
-import { can, EXAMPLE_EVENTS } from "./machine";
-import type { CardEvent, CardState } from "./machine";
+import { useFeedData } from "./feed-loop";
+import type { FeedLoop } from "./feed-loop";
+import { describeEntry } from "./history";
+import { movesFor } from "./moves";
+import type { Standing } from "./standing";
+import { snoozeOptions } from "./times";
 
-const SNOOZE = EXAMPLE_EVENTS.SNOOZE;
-const ASSIGN = EXAMPLE_EVENTS.ASSIGN;
-const NOT_NEEDED: CardEvent = { type: "MARK_NOT_NEEDED" };
+/** What the reader did last, while nothing else has happened since. */
+export const useUndo = (loop: FeedLoop) => {
+  const data = useFeedData();
+  const last = undoableEntry(loop.history);
+  if (!last || last.entry.userId !== data.userId) {
+    return null;
+  }
+  return {
+    label: `Undo: you ${describeEntry(loop, last.entry, data).text}`,
+    run: () => movesFor(loop).undo(last.id),
+  };
+};
 
 /**
- * Snooze, Assign and Not needed as ghost icons, for the expanded card's
- * top-right corner (2026-12-15). Each shows only when the machine accepts it.
+ * Undo, Snooze, Assign and Not needed as ghost icons: on hover on a row, always
+ * in the expanded card's top-right corner (2026-12-15). Each shows only where
+ * it does something.
  */
 export function CardMoves({
-  state,
-  onEvent,
+  loop,
+  standing,
+  withAssign = false,
 }: {
-  state: CardState;
-  onEvent: (event: CardEvent) => void;
+  loop: FeedLoop;
+  standing: Standing;
+  withAssign?: boolean;
 }) {
+  const undo = useUndo(loop);
+  const moves = movesFor(loop);
+  const isOpen =
+    standing.kind === "needs_you" || standing.kind === "agent_on_it";
   return (
     <div className="flex shrink-0 items-center">
-      {can(state, SNOOZE) && (
+      {undo && isOpen && (
         <ActionButton
           size="sm"
           variant="ghost"
-          tooltip="Snooze until tomorrow 9am"
-          onClick={() => onEvent(SNOOZE)}
+          tooltip={undo.label}
+          aria-label="Undo"
+          onClick={() => undo.run()}
         >
-          <AlarmClock className="size-3.5" />
+          <Undo2 className="size-3.5" />
         </ActionButton>
       )}
-      {can(state, ASSIGN) && (
-        <ActionButton
-          size="sm"
-          variant="ghost"
-          tooltip="Assign"
-          onClick={() => onEvent(ASSIGN)}
-        >
-          <UserPlus className="size-3.5" />
-        </ActionButton>
+      {isOpen && <SnoozeMenu onSnooze={(until) => moves.snooze(until)} />}
+      {withAssign && (isOpen || standing.kind === "snoozed") && (
+        <AssignMenu loop={loop} />
       )}
-      {can(state, NOT_NEEDED) && (
+      {isOpen && (
         <ActionButton
           size="sm"
           variant="ghost"
           tooltip="Not needed"
-          onClick={() => onEvent(NOT_NEEDED)}
+          aria-label="Not needed"
+          onClick={() => moves.markNotNeeded()}
         >
           <X className="size-3.5" />
         </ActionButton>
@@ -56,62 +79,88 @@ export function CardMoves({
   );
 }
 
-/**
- * The moves under the draft or the story: the main one last
- * (bottom-right). Snooze, Assign and Not needed live in `CardMoves`. The main one comes from
- * `content.actions` (Send all 3, Nudge Ana, Undo…), shown only when the
- * machine accepts it.
- *
- * The composer passes `mainLabel` when the recipients changed ("Send 2",
- * "Nudge Maya") and `mainDisabled` when nobody is left.
- */
-export function ActionBar({
-  state,
-  content,
-  onEvent,
-  mainLabel,
-  mainDisabled,
-}: {
-  state: CardState;
-  content: CardContent;
-  onEvent: (event: CardEvent) => void;
-  mainLabel?: string;
-  mainDisabled?: boolean;
-}) {
-  const primary = content.actions.find((a) => a.emphasis === "primary");
-  const others = content.actions.filter(
-    (a) => a !== primary && !["snooze", "not-needed"].includes(a.id)
-  );
-  // No draft: the collapsed card's main move opens this card. Here the
-  // composer is already open, so the move is to send what you wrote.
-  const main =
-    primary?.event.type === "EXPAND"
-      ? { ...primary, event: { type: "SEND" } as CardEvent, label: "Send" }
-      : primary;
+function SnoozeMenu({ onSnooze }: { onSnooze: (until: Date) => void }) {
   return (
-    <div className="flex items-center gap-0.5">
-      <div className="ml-auto flex min-w-0 items-center gap-1">
-        {others.map((a) => (
+    <Menu>
+      <MenuTrigger
+        render={
           <ActionButton
-            key={a.id}
             size="sm"
-            variant="secondary"
-            onClick={() => onEvent(a.event)}
+            variant="ghost"
+            tooltip="Snooze"
+            aria-label="Snooze"
           >
-            {a.label}
+            <AlarmClock className="size-3.5" />
           </ActionButton>
+        }
+      />
+      <MenuContent positionerProps={{ align: "end" }}>
+        {snoozeOptions().map(({ label, until }) => (
+          <MenuItem key={label} onClick={() => onSnooze(until)}>
+            {label}
+          </MenuItem>
         ))}
-        {main && can(state, main.event) && (
+      </MenuContent>
+    </Menu>
+  );
+}
+
+function AssignMenu({ loop }: { loop: FeedLoop }) {
+  const { members } = useFeedData();
+  const others = [...members].filter(
+    ([id, { isActive }]) => isActive && id !== loop.ownerUserId
+  );
+  if (others.length === 0) {
+    return null;
+  }
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
           <ActionButton
             size="sm"
-            variant={content.tone === "ask" ? "primary" : "secondary"}
-            disabled={mainDisabled}
-            onClick={() => onEvent(main.event)}
+            variant="ghost"
+            tooltip="Assign"
+            aria-label="Assign"
           >
-            {mainLabel ?? main.label}
+            <UserPlus className="size-3.5" />
           </ActionButton>
-        )}
-      </div>
-    </div>
+        }
+      />
+      <MenuContent positionerProps={{ align: "end" }}>
+        {others.map(([id, { image, name }]) => (
+          <MenuItem key={id} onClick={() => movesFor(loop).assign(id)}>
+            <Avatar variant="user" size="md" fallback={name} src={image} />
+            {name}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
   );
+}
+
+/** The one button that a loop which doesn't need you can have. */
+export function QuietMove({
+  loop,
+  standing,
+}: {
+  loop: FeedLoop;
+  standing: Standing;
+}) {
+  const undo = useUndo(loop);
+  const move = {
+    agent_on_it: null,
+    done: undo && { label: "Undo", run: undo.run },
+    needs_you: null,
+    sending: null,
+    snoozed: {
+      label: "Unsnooze",
+      run: () => movesFor(loop).snooze(null),
+    },
+  }[standing.kind];
+  return move ? (
+    <ActionButton size="sm" variant="secondary" onClick={() => move.run()}>
+      {move.label}
+    </ActionButton>
+  ) : null;
 }

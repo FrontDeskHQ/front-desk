@@ -14,6 +14,7 @@ import { calculateDeletionDate } from "~/utils/thread";
 
 import { authClient } from "./auth-client";
 import { createLiveStateDevtoolsStore } from "./live-state-devtools-store";
+import { loopActionMutations, loopMutations } from "./optimistic-loops";
 import { getLiveStateApiUrl } from "./urls";
 
 type ExternalEntityKind = "issue" | "pull_request";
@@ -290,11 +291,8 @@ const { client, store } = createClient<Router>({
         storage.label.update(labelId, { ...fields, updatedAt });
       },
     },
-    loop: {
-      assign: ({ input, storage }) => {
-        storage.loop.update(input.loopId, { ownerUserId: input.ownerUserId });
-      },
-    },
+    loop: loopMutations,
+    loopAction: loopActionMutations,
     thread: {
       linkIssue: ({ input, storage }) => {
         handleOptimisticLinkExternalEntity({

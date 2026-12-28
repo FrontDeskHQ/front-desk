@@ -1,75 +1,79 @@
 /**
- * The feed: cards grouped by where each loop stands for the current user.
- * Grouping is derived from machine status via `groupFor()`; nothing stores it.
+ * The feed: loops grouped by where each stands for the reader (standing.ts).
  *
- * Layout: greeting, a count sentence, then the cards
- * that need you. The other groups sit below, quieter, and fold.
- *
- * Order inside "Needs you": priority, then longest wait first (spec).
- * Other groups: longest wait first.
+ * Layout: greeting, a count sentence, then the cards that need you. The other
+ * groups sit below, quieter, and fold.
  */
 
 import { cn } from "@workspace/ui/lib/utils";
 import { ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { CaughtUpEmpty } from "~/components/feed/empty-state";
 import { Greeting } from "~/components/feed/greeting";
 
-import { PRIORITY_RANK } from "./card-content";
 import { FeedCard } from "./feed-card";
-import { FEED_GROUPS, groupFor } from "./machine";
-import type { CardEvent, CardState, FeedGroupId } from "./machine";
-import type { FeedLoop } from "./mock-loops";
+import { useFeedData } from "./feed-loop";
+import type { FeedLoop } from "./feed-loop";
+import { FEED_GROUPS, groupLoops } from "./standing";
+import type { FeedGroupId, FeedItem } from "./standing";
 
 const EASE_OUT_CUBIC = [0.215, 0.61, 0.355, 1] as const;
 const EASE_IN_OUT_CUBIC = [0.645, 0.045, 0.355, 1] as const;
 const ENTER_S = 0.2;
-
 const EXIT_S = 0.16;
 
-interface Props {
-  loops: FeedLoop[];
-  cards: Record<string, CardState>;
+const TICK_MS = 15_000;
+
+/** Snoozes end and "2h ago" ages while nothing in the data changes. */
+const useNow = (): Date => {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  // Data can be newer than the last tick.
+  return new Date(Math.max(now.getTime(), Date.now()));
+};
+
+export function FeedList({
+  loops,
+  userName,
+}: {
+  loops: readonly FeedLoop[];
   userName: string;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  onEvent: (id: string, event: CardEvent) => void;
-}
-
-export function FeedList(props: Props) {
-  const { loops, cards } = props;
-  const [folded, setFolded] = useState<Record<FeedGroupId, boolean>>(
+}) {
+  const now = useNow();
+  const { userId } = useFeedData();
+  // One card is expanded at a time.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<FeedGroupId>>(
     () =>
-      Object.fromEntries(
-        FEED_GROUPS.map((g) => [g.id, g.foldedByDefault])
-      ) as Record<FeedGroupId, boolean>
+      new Set(FEED_GROUPS.flatMap(({ id, isFolded }) => (isFolded ? [id] : [])))
   );
+  const groups = groupLoops(loops, { now, userId });
+  const stack = (items: FeedItem[]) => (
+    <CardStack
+      expandedId={expandedId}
+      items={items}
+      onExpandedChange={setExpandedId}
+    />
+  );
+  const toggle = (id: FeedGroupId) => {
+    const next = new Set(folded);
+    if (!next.delete(id)) {
+      next.add(id);
+    }
+    setFolded(next);
+  };
 
-  const grouped = FEED_GROUPS.map((group) => {
-    const items = loops
-      .filter((loop) => {
-        const card = cards[loop.id];
-        return card && groupFor(card.status) === group.id;
-      })
-      .sort((a, b) =>
-        group.id === "needs_you"
-          ? PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
-            a.waitingSince - b.waitingSince
-          : a.waitingSince - b.waitingSince
-      );
-    return { ...group, items };
-  });
-
-  const [needsYou, ...rest] = grouped;
-  const count = needsYou?.items.length ?? 0;
-
+  const count = groups.needs_you.length;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
       {count > 0 ? (
         <div className="flex flex-col gap-3">
-          <Greeting userName={props.userName} />
+          <Greeting userName={userName} />
           <div className="px-1 text-lg text-foreground-primary">
             {count === 1
               ? "Here's 1 thing that needs you"
@@ -79,47 +83,45 @@ export function FeedList(props: Props) {
       ) : (
         <CaughtUpEmpty />
       )}
-      {needsYou && <CardStack {...props} items={needsYou.items} />}
+      {stack(groups.needs_you)}
 
       <div className="mt-6 flex flex-col gap-4">
-        {rest.map((group) => {
-          if (group.items.length === 0) {
-            return null;
-          }
-          const isFolded = folded[group.id];
-          return (
-            <section key={group.id} className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setFolded((f) => ({ ...f, [group.id]: !f[group.id] }))
-                }
-                className="flex items-center gap-1.5 self-start px-1 text-sm text-foreground-secondary hover:text-foreground-primary"
-              >
-                <ChevronRight
-                  className={cn(
-                    "size-3.5 transition-transform",
-                    !isFolded && "rotate-90"
-                  )}
-                />
-                {group.label}
-                <span className="tabular-nums">{group.items.length}</span>
-              </button>
-              {!isFolded && <CardStack {...props} items={group.items} />}
-            </section>
-          );
-        })}
+        {FEED_GROUPS.filter(
+          ({ id }) => id !== "needs_you" && groups[id].length > 0
+        ).map(({ id, label }) => (
+          <section key={id} className="flex flex-col gap-2">
+            <button
+              type="button"
+              aria-expanded={!folded.has(id)}
+              onClick={() => toggle(id)}
+              className="flex items-center gap-1.5 self-start px-1 text-foreground-secondary text-sm hover:text-foreground-primary"
+            >
+              <ChevronRight
+                className={cn(
+                  "size-3.5 transition-transform",
+                  !folded.has(id) && "rotate-90"
+                )}
+              />
+              {label}
+              <span className="tabular-nums">{groups[id].length}</span>
+            </button>
+            {!folded.has(id) && stack(groups[id])}
+          </section>
+        ))}
       </div>
     </div>
   );
 }
 
 function CardStack({
+  expandedId,
   items,
-  cards,
-  onSelect,
-  onEvent,
-}: Props & { items: FeedLoop[] }) {
+  onExpandedChange,
+}: {
+  expandedId: string | null;
+  items: FeedItem[];
+  onExpandedChange: (loopId: string | null) => void;
+}) {
   const reduce = useReducedMotion();
   const enter = reduce
     ? { duration: 0 }
@@ -134,21 +136,16 @@ function CardStack({
   return (
     <div className="flex flex-col">
       <AnimatePresence initial={false} mode="popLayout">
-        {items.map((loop, i) => {
-          const card = cards[loop.id];
-          if (!card) {
-            return null;
-          }
+        {items.map((item, i) => {
+          const { id } = item.loop;
           // An expanded card is framed, so no divider touches it. Same for a
           // hovered row (its own divider, and the next row's via `*:hover+&`).
-          const prev = items[i - 1];
+          const previous = items[i - 1];
           const divider =
-            i > 0 &&
-            card.view !== "expanded" &&
-            (!prev || cards[prev.id]?.view !== "expanded");
+            previous && expandedId !== id && expandedId !== previous.loop.id;
           return (
             <motion.div
-              key={loop.id}
+              key={id}
               layout={reduce ? false : "position"}
               initial={{ opacity: 0, scale: 0.95, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -161,13 +158,11 @@ function CardStack({
               )}
             >
               <FeedCard
-                loop={loop}
-                state={card}
-                onSelect={() => onSelect(loop.id)}
-                onEvent={(event) => {
-                  onSelect(loop.id);
-                  onEvent(loop.id, event);
-                }}
+                {...item}
+                isExpanded={expandedId === id}
+                onExpandedChange={(isExpanded) =>
+                  onExpandedChange(isExpanded ? id : null)
+                }
               />
             </motion.div>
           );

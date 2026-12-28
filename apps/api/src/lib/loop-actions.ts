@@ -42,7 +42,7 @@ export const loopActionInputSchema = z.object({
 });
 
 const THREAD_DELETED = "Its thread is deleted.";
-const UNSEEN_MESSAGES = "The Agent hasn't read the latest messages yet.";
+const UNSEEN_MESSAGES = "A new message came in first.";
 
 type Db = ServerDB<typeof schema>;
 type ResolutionChange = Extract<LoopChange, { kind: "set_resolution" }>;

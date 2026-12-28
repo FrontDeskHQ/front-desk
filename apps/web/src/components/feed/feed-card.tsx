@@ -2,80 +2,63 @@
  * The COLLAPSED feed card. The needs-you row is locked to "Who first + ask"
  * (2026-12-10, see README.md).
  *
- * WHAT a card shows per status is fixed in card-content.ts (`DISCLOSURE`).
- * This file only decides HOW, with two shapes:
+ * - `NeedsYouRow`: cardless. One paragraph in the Agent's words, no button: the
+ *   lead (person first, stakes in words), then the ask, a question marked by a
+ *   faint wavy underline that IS the main move (`InlineAsk`). The other moves
+ *   are ghost icons on hover. While a reply is on its way, the row is the
+ *   countdown with Undo.
+ * - `QuietRow` (everything else): one line, the title and what's happening or
+ *   how it ended. Its move shows on hover.
  *
- * - `NeedsYouRow` (needs_you, sending): cardless. One paragraph in the
- *   Agent's words, no button: the lead (person first, stakes in words), then
- *   the ask, a question marked by a faint wavy underline that IS the main
- *   move (`InlineAsk`). Snooze / Not needed are ghost icons on hover. People,
- *   companies, issues and PRs are mention chips with hover cards
- *   (rich-text.tsx). Without an Agent line (sending, or a loop that has
- *   none) it falls back to context (muted) + now with the buttons, so Undo
- *   stays visible. Rows are separated by dividers in feed-list.tsx; no
- *   border or background.
- * - `QuietRow` (agent_working, snoozed, handled, done): one line, subject +
- *   what's happening or how it ended. Actions show on hover.
- *
- * Clicking a row swaps it for the expanded card (expanded-card.tsx),
- * a surface frame that sits 12px outside the row. One card is expanded at a
- * time (use-feed.ts). Clicking the expanded card's header, or Escape,
- * collapses it.
- *
- * `SubjectMark` is the face: one customer → their avatar. A group of threads
- * or a PR gets no mark at all; a single avatar never stands in for a group.
+ * Clicking a row swaps it for the expanded card (expanded-card.tsx), a surface
+ * frame that sits 12px outside the row. Clicking the expanded card's header, or
+ * Escape, collapses it.
  */
 
-import { ActionButton } from "@workspace/ui/components/button";
 import { SurfaceFrame } from "@workspace/ui/components/surface-frame";
-import { AlarmClock, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-import { cardContent } from "./card-content";
-import { SubjectMark } from "./card-pieces";
+import { CardMoves, QuietMove } from "./action-bar";
+import { LoopMark } from "./card-pieces";
+import { cardTextOf, decisionOf, quietLine } from "./card-text";
 import { ExpandedCard } from "./expanded-card";
+import { useFeedData } from "./feed-loop";
+import type { FeedLoop } from "./feed-loop";
+import { movesFor } from "./moves";
+import { isReady, repliesOf, textOf, toSend } from "./replies";
 import { AgentText, mentionIds } from "./rich-text";
-import type { CardAction, CardContent } from "./card-content";
-import type { CardEvent, CardState, CardStatus } from "./machine";
-import type { FeedLoop } from "./mock-loops";
+import { Sending } from "./sending";
+import type { FeedItem, Standing } from "./standing";
+import { StoppedNote } from "./stopped-note";
 
-/** Statuses that never ask for a decision render as a `QuietRow`. */
-export const QUIET_STATUSES: ReadonlySet<CardStatus> = new Set([
-  "agent_working",
-  "snoozed",
-  "handled",
-  "done",
-]);
-
-export interface FeedCardProps {
-  loop: FeedLoop;
-  state: CardState;
-  onEvent: (event: CardEvent) => void;
-  onSelect: () => void;
+export interface FeedCardProps extends FeedItem {
+  isExpanded: boolean;
+  onExpandedChange: (isExpanded: boolean) => void;
 }
 
-type RowProps = FeedCardProps & { content: CardContent };
-
-export function FeedCard(props: FeedCardProps) {
-  const { state, onEvent, onSelect } = props;
-  const content = useCardContent(props.loop, state);
-  const Row = QUIET_STATUSES.has(state.status) ? QuietRow : NeedsYouRow;
-  const expanded = state.view === "expanded";
-
+export function FeedCard({
+  isExpanded,
+  loop,
+  onExpandedChange,
+  standing,
+}: FeedCardProps) {
   useEffect(() => {
-    if (!expanded) {
+    if (!isExpanded) {
       return;
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onEvent({ type: "COLLAPSE" });
+    const onKey = (event: KeyboardEvent) => {
+      const isInMenu =
+        event.target instanceof Element && event.target.closest("[role=menu]");
+      if (event.key === "Escape" && !isInMenu) {
+        onExpandedChange(false);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [expanded, onEvent]);
+    // Captured, because the editor keeps its keys to itself.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [isExpanded, onExpandedChange]);
 
-  if (expanded) {
+  if (isExpanded) {
     return (
       <SurfaceFrame
         radius="lg"
@@ -83,17 +66,15 @@ export function FeedCard(props: FeedCardProps) {
         className="-mx-3 my-2 p-4 before:bg-background-tertiary"
       >
         <ExpandedCard
-          {...props}
-          content={content}
-          onCollapse={() => {
-            onSelect();
-            onEvent({ type: "COLLAPSE" });
-          }}
+          loop={loop}
+          standing={standing}
+          onCollapse={() => onExpandedChange(false)}
         />
       </SurfaceFrame>
     );
   }
 
+  const expand = () => onExpandedChange(true);
   return (
     <div className="group/row relative">
       <div
@@ -103,68 +84,89 @@ export function FeedCard(props: FeedCardProps) {
       <button
         type="button"
         aria-expanded={false}
-        aria-label="Expand card"
-        onClick={() => {
-          onSelect();
-          onEvent({ type: "EXPAND" });
-        }}
+        aria-label={`Expand: ${loop.title}`}
+        onClick={expand}
         className="-inset-x-3 absolute inset-y-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
-        <Row {...props} content={content} />
+        <Row loop={loop} standing={standing} onExpand={expand} />
       </div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Needs you (and sending)
-// ---------------------------------------------------------------------------
-
-function NeedsYouRow({ loop, content, onEvent }: RowProps) {
-  const line = content.line;
-
-  // Rows without an Agent line (sending, or a loop that has none) keep the
-  // button: sending needs its Undo visible.
-  if (!line) {
-    const segments = [
-      ...(content.context
-        ? [{ className: "text-foreground-secondary", text: content.context }]
-        : []),
-      { className: "text-foreground-primary", text: content.now },
-    ];
-    return (
-      <div className="group/card flex items-end gap-4 px-1 py-4">
-        <p className="min-w-0 flex-1 text-sm leading-6">
-          <AgentText loop={loop} segments={segments} />
-        </p>
-        <Actions content={content} onEvent={onEvent} />
-      </div>
-    );
+function Row({
+  loop,
+  onExpand,
+  standing,
+}: FeedItem & { onExpand: () => void }) {
+  switch (standing.kind) {
+    case "needs_you": {
+      return (
+        <NeedsYouRow loop={loop} standing={standing} onExpand={onExpand} />
+      );
+    }
+    case "sending": {
+      return (
+        <div className="px-1 py-4">
+          <Sending loop={loop} standing={standing} />
+        </div>
+      );
+    }
+    default: {
+      return <QuietRow loop={loop} standing={standing} />;
+    }
   }
+}
 
-  // No button: the ask itself is the control. Snooze / Not needed stay as
-  // ghost icons on hover.
-  const main = content.actions.find(
-    (a) => a.emphasis === "primary" && !isIconAction(a)
-  );
+// ---------------------------------------------------------------------------
+// Needs you
+// ---------------------------------------------------------------------------
+
+/**
+ * What a yes to the question does. A question that can't be answered with one
+ * click, because somebody has to write or read first, opens the card.
+ */
+const answerYes = (
+  loop: FeedLoop,
+  { ask }: Extract<Standing, { kind: "needs_you" }>
+): (() => void) | null => {
+  const action = decisionOf(loop, ask);
+  if (action) {
+    return () => movesFor(loop).accept(action);
+  }
+  const replies = repliesOf(loop, ask);
+  return replies.length > 0 && replies.every(isReady)
+    ? () =>
+        movesFor(loop).send(
+          replies.map((reply) => toSend(reply, textOf(reply)))
+        )
+    : null;
+};
+
+function NeedsYouRow({
+  loop,
+  onExpand,
+  standing,
+}: {
+  loop: FeedLoop;
+  onExpand: () => void;
+  standing: Extract<Standing, { kind: "needs_you" }>;
+}) {
+  const { ask, lead } = cardTextOf(loop, standing.ask);
   return (
     <div className="group/card flex items-end gap-4 px-1 py-4">
-      <p className="min-w-0 flex-1 text-foreground-primary text-sm leading-6">
-        <AgentText loop={loop} segments={[{ text: line.lead }]} />{" "}
-        <InlineAsk
-          label={main?.label}
-          onAct={() => main && onEvent(main.event)}
-        >
-          <AgentText
-            loop={loop}
-            segments={[{ text: line.ask }]}
-            exclude={mentionIds(line.lead)}
-          />
-        </InlineAsk>
-      </p>
-      <div className="opacity-0 group-hover/card:opacity-100">
-        <IconActions content={content} onEvent={onEvent} />
+      <div className="min-w-0 flex-1">
+        <p className="text-foreground-primary text-sm leading-6">
+          <AgentText loop={loop} text={lead} />{" "}
+          <InlineAsk onAct={answerYes(loop, standing) ?? onExpand}>
+            <AgentText loop={loop} text={ask} exclude={mentionIds(lead)} />
+          </InlineAsk>
+        </p>
+        <StoppedNote loop={loop} ask={standing.ask} />
+      </div>
+      <div className="opacity-0 focus-within:opacity-100 group-hover/card:opacity-100 has-data-popup-open:opacity-100">
+        <CardMoves loop={loop} standing={standing} />
       </div>
     </div>
   );
@@ -199,19 +201,17 @@ const ASK_WAVES = {
  * their own hover targets, so a click on a chip doesn't fire the action.
  */
 function InlineAsk({
-  label,
-  onAct,
   children,
+  onAct,
 }: {
-  label?: string;
-  onAct: () => void;
   children: React.ReactNode;
+  onAct: () => void;
 }) {
   return (
     <span
+      // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- a <button> can't wrap like text
       role="button"
       tabIndex={0}
-      title={label}
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest("[data-mention]")) {
           onAct();
@@ -232,116 +232,23 @@ function InlineAsk({
 }
 
 // ---------------------------------------------------------------------------
-// Quiet row — every status that isn't asking for a decision
+// Quiet row: everything that isn't asking for a decision
 // ---------------------------------------------------------------------------
 
-function QuietRow({ content, onEvent }: RowProps) {
+function QuietRow({ loop, standing }: FeedItem) {
   return (
     <div className="group/card flex min-h-10 items-center gap-2 px-1 py-1.5 text-sm">
-      <SubjectMark subject={content.subject} />
+      <LoopMark loop={loop} />
       <span className="max-w-[40%] shrink-0 truncate text-foreground-primary">
-        {content.subject.title}
+        {loop.title}
       </span>
       <span className="min-w-0 flex-1 truncate text-foreground-secondary">
-        {content.now}
+        {quietLine(loop, standing, useFeedData())}
       </span>
-      <div className="opacity-0 group-hover/card:opacity-100">
-        <Actions content={content} onEvent={onEvent} />
+      <div className="flex items-center opacity-0 focus-within:opacity-100 group-hover/card:opacity-100 has-data-popup-open:opacity-100">
+        <CardMoves loop={loop} standing={standing} />
+        <QuietMove loop={loop} standing={standing} />
       </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Pieces
-// ---------------------------------------------------------------------------
-
-/** Re-renders every 250ms while sending, so the undo countdown ticks. */
-function useCardContent(loop: FeedLoop, state: CardState): CardContent {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (state.status !== "sending") {
-      return;
-    }
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, [state.status]);
-  return cardContent(loop, state, now);
-}
-
-function fire(onEvent: (e: CardEvent) => void, action: CardAction) {
-  return () => onEvent(action.event);
-}
-
-function isIconAction(action: CardAction) {
-  return action.id === "snooze" || action.id === "not-needed";
-}
-
-/** Snooze + Not needed as ghost icons. */
-function IconActions({
-  content,
-  onEvent,
-}: {
-  content: CardContent;
-  onEvent: (e: CardEvent) => void;
-}) {
-  const snooze = content.actions.find((a) => a.id === "snooze");
-  const notNeeded = content.actions.find((a) => a.id === "not-needed");
-  return (
-    <div className="flex">
-      {snooze && (
-        <ActionButton
-          size="sm"
-          variant="ghost"
-          tooltip="Snooze until tomorrow 9am"
-          onClick={fire(onEvent, snooze)}
-        >
-          <AlarmClock className="size-3.5" />
-        </ActionButton>
-      )}
-      {notNeeded && (
-        <ActionButton
-          size="sm"
-          variant="ghost"
-          tooltip="Not needed"
-          onClick={fire(onEvent, notNeeded)}
-        >
-          <X className="size-3.5" />
-        </ActionButton>
-      )}
-    </div>
-  );
-}
-
-/** Snooze + Not needed as ghost icons on hover, then the main move. */
-function Actions({
-  content,
-  onEvent,
-}: {
-  content: CardContent;
-  onEvent: (e: CardEvent) => void;
-}) {
-  return (
-    <div className="flex shrink-0 items-center gap-0.5">
-      <div className="opacity-0 group-hover/card:opacity-100">
-        <IconActions content={content} onEvent={onEvent} />
-      </div>
-      {content.actions
-        .filter((a) => !isIconAction(a))
-        .map((action) => (
-          <ActionButton
-            key={action.id}
-            size="sm"
-            variant={
-              content.tone === "ask" && action.emphasis === "primary"
-                ? "primary"
-                : "secondary"
-            }
-            onClick={fire(onEvent, action)}
-          >
-            {action.label}
-          </ActionButton>
-        ))}
     </div>
   );
 }

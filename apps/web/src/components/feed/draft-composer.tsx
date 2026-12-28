@@ -2,17 +2,16 @@
  * The draft composer on the expanded needs-you card.
  *
  * - Says where the message goes in the platform's color and a sentence:
- *   "Reply to Lena in the thread · #acme-support" (contacts.ts: a person on
- *   a channel). The platform name is left to the color and icon.
- * - Lets you change it: the person and the place in the sentence each open
- *   the contact menu (every contact of the loop's people and your
- *   teammates, grouped by person). They look like the rest of the sentence
- *   until hovered; a tooltip says what they change.
- * - A group keeps one draft per person ("N of M"). The strip above the
- *   chrome picks whose draft you edit; any can be left out from their menu,
- *   and the main move follows ("Send all 3" → "Send 2").
- * - New emails get a subject the Agent drafted; email thread replies keep
- *   the thread's "Re:" subject.
+ *   "Reply to Lena in #1832". A reply always goes to the customer's thread.
+ * - Several customers have one draft each ("N of M"). The strip above the
+ *   frame picks whose draft you edit; any can be left out, and the main move
+ *   follows ("Send all 3" → "Send 2").
+ * - A draft saves while you type. What you write yourself is kept until it is
+ *   sent, also when you close the card.
+ * - Reject turns down the draft you are looking at. Whoever still waits is then
+ *   yours to answer.
+ * - When the Agent drafts another reply than the one you wrote over, yours
+ *   stays, and the card offers the new one.
  * - The editor is the thread reply composer's (`EditorInput`): the same
  *   formatting menu on selection, and Mod-Enter sends.
  *
@@ -20,208 +19,275 @@
  * (Blocks → Composer explorations). Replaces the To pills of 2026-12-15.
  */
 
+import { Link } from "@tanstack/react-router";
 import {
   Composer,
   ComposerAvatar,
   ComposerBand,
   ComposerBody,
-  ComposerChannelIcon,
   ComposerCard,
-  ComposerContactGroup,
-  ComposerContactGroupLabel,
-  ComposerContactMenu,
-  ComposerContactMenuContent,
-  ComposerContactMenuSeparator,
-  ComposerContactMenuTrigger,
-  ComposerContactOption,
-  ComposerContactOptions,
-  ComposerField,
-  ComposerFieldInput,
+  ComposerChannelIcon,
   ComposerFooter,
   ComposerInput,
   ComposerSentence,
   ComposerSentencePart,
 } from "@workspace/ui/components/blocks/composer";
+import type { ComposerChannel } from "@workspace/ui/components/blocks/composer";
 import type { JSONContent } from "@workspace/ui/components/blocks/tiptap";
 import { Editor } from "@workspace/ui/components/blocks/tiptap";
-import { MenuCheckboxItem } from "@workspace/ui/components/menu";
+import { ActionButton } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { parse } from "@workspace/utils/md-tiptap";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { stringify } from "@workspace/utils/tiptap-md";
+import { useEffect, useRef, useState } from "react";
 
-import { ActionBar } from "./action-bar";
-import type { CardContent } from "./card-content";
+import { buildThreadParam } from "~/utils/thread";
+
+import type { FeedAction, FeedLoop, FeedThread } from "./feed-loop";
+import { movesFor } from "./moves";
+import type { Moves } from "./moves";
 import {
-  contactOptions,
-  defaultRecipients,
-  describeChannel,
-  firstName,
-} from "./contacts";
-import type { Contact } from "./contacts";
-import type { CardEvent, CardState } from "./machine";
-import type { FeedLoop } from "./mock-loops";
+  forgetTyped,
+  isOverNewDraft,
+  keepTyped,
+  textOf,
+  toSend,
+} from "./replies";
+import type { Reply } from "./replies";
 
-interface ComposerProps {
-  loop: FeedLoop;
-  state: CardState;
-  content: CardContent;
-  onEvent: (event: CardEvent) => void;
-}
+const SAVE_AFTER_MS = 600;
 
-// ---------------------------------------------------------------------------
-// State
-// ---------------------------------------------------------------------------
+/** Without the space somebody has just typed, which Markdown would escape. */
+const toMarkdown = (content: JSONContent[]): string =>
+  stringify(content).replace(/(?:&#x20;|\s)+$/, "");
 
-function useRecipients(loop: FeedLoop) {
-  const [recipients, setRecipients] = useState(() => defaultRecipients(loop));
-  const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
-  const [current, setCurrent] = useState(0);
+/** Saves a draft a moment after the last key, or when the card closes. */
+const useSaveDraft = (moves: Moves) => {
+  const pending = useRef(new Map<string, () => Promise<unknown>>());
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const flush = () => {
+    clearTimeout(timer.current);
+    const saves = [...pending.current.values()];
+    pending.current.clear();
+    saving.current = Promise.all([
+      saving.current,
+      ...saves.map((save) => save()),
+    ]);
+    return saving.current;
+  };
+  const flushLatest = useRef(flush);
+  useEffect(() => {
+    flushLatest.current = flush;
+  });
+  useEffect(() => () => void flushLatest.current(), []);
   return {
-    current,
-    recipients,
-    replace(i: number, contact: Contact) {
-      setRecipients(recipients.map((r, j) => (j === i ? contact : r)));
-    },
-    select: setCurrent,
-    skipped,
-    toggleSkip(i: number) {
-      const next = new Set(skipped);
-      if (next.has(i)) {
-        next.delete(i);
-      } else {
-        next.add(i);
+    drop: (concernId: string) => pending.current.delete(concernId),
+    /** Done when everything typed so far is saved. */
+    flush,
+    save: ({ action, concernId }: Reply, text: string) => {
+      if (!action || !text.trim()) {
+        pending.current.delete(concernId);
+        return;
       }
-      setSkipped(next);
+      pending.current.set(concernId, () => moves.saveDraft(action.id, text));
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
     },
   };
-}
+};
 
-type Recipients = ReturnType<typeof useRecipients>;
-
-/** The Agent's draft for this person; a group's opens with their name. */
-function draftFor(loop: FeedLoop, contact: Contact | undefined, many: boolean) {
-  if (loop.ready.kind !== "draft") {
-    return [];
+const sendLabel = (sending: Reply[], replies: Reply[]): string => {
+  const [only] = sending;
+  if (replies.length <= 1 || !only) {
+    return "Send";
   }
-  const body =
-    many && contact
-      ? `Hi ${firstName(contact.person)},\n\n${loop.ready.body}`
-      : loop.ready.body;
-  return parse(body);
-}
-
-/** "Send all 3" → "Send 2" / "Send to Lena"; "Nudge Ana" → "Nudge Maya". */
-function mainLabel(loop: FeedLoop, r: Recipients): string | undefined {
-  const sending = r.recipients.filter((_, i) => !r.skipped.has(i));
-  if (r.recipients.length > 1) {
-    if (sending.length === r.recipients.length) {
-      return undefined;
-    }
-    const only = sending[0];
-    return sending.length === 1 && only
-      ? `Send to ${firstName(only.person)}`
-      : `Send ${sending.length}`;
+  if (sending.length === 1) {
+    return `Send to ${only.name}`;
   }
-  const only = sending[0];
-  if (only && loop.primaryLabel.startsWith("Nudge ")) {
-    return `Nudge ${firstName(only.person)}`;
-  }
-  return undefined;
-}
+  return sending.length === replies.length
+    ? `Send all ${sending.length}`
+    : `Send ${sending.length}`;
+};
 
-// ---------------------------------------------------------------------------
-// The composer
-// ---------------------------------------------------------------------------
+export function DraftComposer({
+  loop,
+  replies,
+}: {
+  loop: FeedLoop;
+  replies: Reply[];
+}) {
+  const moves = movesFor(loop);
+  const drafts = useSaveDraft(moves);
+  const [currentId, setCurrentId] = useState(replies[0]?.concernId);
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  // The editor each draft was changed in, which has to stay the same one.
+  const [edited, setEdited] = useState<ReadonlyMap<string, string>>(new Map());
+  // What was typed lives outside React, for it to outlive the card.
+  const [, setVersion] = useState(0);
+  const [restarts, setRestarts] = useState(0);
+  const [isSending, setIsSending] = useState(false);
 
-export function DraftComposer(props: ComposerProps) {
-  const { loop } = props;
-  const r = useRecipients(loop);
-  const many = r.recipients.length > 1;
-  const contact = r.recipients[r.current];
-  const skippedNow = r.skipped.has(r.current);
-  // Edits survive switching people; changing the person starts over.
-  const [bodies, setBodies] = useState<Record<string, JSONContent[]>>({});
-  const bodyKey = `${r.current}:${contact?.id}`;
-  const allSkipped = r.skipped.size === r.recipients.length && many;
-
-  // Mod-Enter in the editor: the same move as the main button.
-  const send = () => {
-    if (!allSkipped) {
-      props.onEvent({ type: "SEND" } as CardEvent);
-    }
-  };
-
-  if (!contact) {
+  const reply =
+    replies.find(({ concernId }) => concernId === currentId) ?? replies[0];
+  if (!reply) {
     return null;
   }
-  const icon = describeChannel(contact.channel).icon;
-  const skip = many
-    ? {
-        on: r.skipped.has(r.current),
-        toggle: () => r.toggleSkip(r.current),
+  const { action, concernId, thread } = reply;
+  const isLeftOut = leftOut.has(concernId);
+  const sending = replies.filter(
+    (each) => !leftOut.has(each.concernId) && textOf(each).trim()
+  );
+  const hold = sending.find((each) => each.hold)?.hold;
+  const isDisabled = sending.length === 0 || Boolean(hold) || isSending;
+
+  const send = async () => {
+    if (isDisabled) {
+      return;
+    }
+    setIsSending(true);
+    // So a save never arrives after the reply went, and a failed send loses nothing.
+    await drafts.flush();
+    const isSent = await moves.send(
+      sending.map((each) => toSend(each, textOf(each)))
+    );
+    if (isSent) {
+      for (const each of sending) {
+        forgetTyped(each);
       }
-    : undefined;
-  const subject = subjectFor(loop, contact);
+    }
+    setIsSending(false);
+  };
+
+  /** Drops what they typed for this customer, and shows the draft there is. */
+  const startOver = () => {
+    forgetTyped(reply);
+    setEdited((before) => {
+      const others = new Map(before);
+      others.delete(concernId);
+      return others;
+    });
+    setRestarts((n) => n + 1);
+  };
+
+  const reject = async (draft: FeedAction) => {
+    drafts.drop(concernId);
+    if (await moves.reject(draft)) {
+      startOver();
+    }
+  };
+
+  const toggle = () => {
+    const next = new Set(leftOut);
+    if (!next.delete(concernId)) {
+      next.add(concernId);
+    }
+    setLeftOut(next);
+  };
+
+  const channel = channelOf(thread);
+  // The Agent can still change a draft that nobody touched: that starts over.
+  const editorKey =
+    edited.get(concernId) ??
+    `${concernId}:${action?.updatedAt.getTime() ?? "new"}:${restarts}`;
 
   return (
     <div className="flex flex-col gap-2">
-      {many && <PeopleStrip r={r} />}
-      <Composer channel={icon}>
+      {replies.length > 1 && (
+        <PeopleStrip
+          current={concernId}
+          leftOut={leftOut}
+          onSelect={setCurrentId}
+          replies={replies}
+        />
+      )}
+      <Composer channel={channel}>
         <ComposerBand>
-          <ComposerChannelIcon channel={icon} />
-          <ComposerSentence className={cn(skippedNow && "line-through")}>
-            <Sentence
-              contact={contact}
-              menu={{
-                loop,
-                onChange: (next) => r.replace(r.current, next),
-                skip,
-              }}
-            />
+          <ComposerChannelIcon channel={channel} />
+          <ComposerSentence className={cn(isLeftOut && "line-through")}>
+            Reply to {reply.name} in{" "}
+            <Link
+              to="/app/threads/$id"
+              params={{ id: buildThreadParam(thread) }}
+              className="rounded-sm hover:text-white"
+            >
+              {thread.shortId === null ? "their thread" : `#${thread.shortId}`}
+            </Link>
           </ComposerSentence>
+          {replies.length > 1 && (
+            <ComposerSentencePart
+              className="ml-auto"
+              hint={
+                isLeftOut
+                  ? `Send this one too`
+                  : `Don't send this one to ${reply.name}`
+              }
+              onClick={toggle}
+            >
+              {isLeftOut ? "Include" : "Leave out"}
+            </ComposerSentencePart>
+          )}
         </ComposerBand>
         <ComposerCard>
-          {subject && (
-            <ComposerField className="border-b pb-2.5">
-              {subject.editable ? (
-                <ComposerFieldInput
-                  key={bodyKey}
-                  aria-label="Subject"
-                  defaultValue={subject.text}
-                  className="font-medium"
-                />
-              ) : (
-                <span className="truncate text-foreground-secondary">
-                  {subject.text}
-                </span>
-              )}
-            </ComposerField>
-          )}
-          <ComposerBody className={cn(skippedNow && "opacity-50")}>
+          <ComposerBody className={cn(isLeftOut && "opacity-50")}>
             <Editor
-              key={`${loop.id}-${bodyKey}`}
-              initialValue={bodies[bodyKey] ?? draftFor(loop, contact, many)}
-              onValueChange={(v) => setBodies((b) => ({ ...b, [bodyKey]: v }))}
-              onSubmit={send}
-            >
-              <ComposerInput
-                placeholder={
-                  loop.ready.kind === "nothing"
-                    ? `${loop.ready.reason}. Write your reply…`
-                    : "Write a reply…"
+              key={editorKey}
+              initialValue={parse(textOf(reply))}
+              onValueChange={(content) => {
+                const text = toMarkdown(content);
+                keepTyped(reply, text);
+                setEdited((before) =>
+                  new Map(before).set(concernId, editorKey)
+                );
+                setVersion((n) => n + 1);
+                // The Agent's new draft stays until they choose.
+                if (!isOverNewDraft(reply)) {
+                  drafts.save(reply, text);
                 }
-              />
+              }}
+              onSubmit={() => void send()}
+            >
+              <ComposerInput placeholder={`Write ${reply.name} a reply…`} />
             </Editor>
           </ComposerBody>
+          {isOverNewDraft(reply) ? (
+            <p className="flex gap-x-2 px-3 pb-2.5 text-foreground-secondary text-xs">
+              The Agent has drafted another reply since you wrote this.
+              <button
+                type="button"
+                onClick={startOver}
+                className="underline underline-offset-2 hover:text-foreground-primary"
+              >
+                Use it instead
+              </button>
+            </p>
+          ) : (
+            <DraftFacts reply={reply} isEdited={edited.has(concernId)} />
+          )}
           <ComposerFooter>
-            <ActionBar
-              state={props.state}
-              content={props.content}
-              onEvent={props.onEvent}
-              mainLabel={mainLabel(loop, r)}
-              mainDisabled={allSkipped}
-            />
+            {hold && (
+              <span className="mr-auto truncate px-1 text-foreground-secondary text-xs">
+                {hold}
+              </span>
+            )}
+            {action && (
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={isSending}
+                onClick={() => void reject(action)}
+              >
+                {action.createdByUserId ? "Discard" : "Reject"}
+              </ActionButton>
+            )}
+            <ActionButton
+              size="sm"
+              variant="primary"
+              disabled={isDisabled}
+              onClick={() => void send()}
+            >
+              {sendLabel(sending, replies)}
+            </ActionButton>
           </ComposerFooter>
         </ComposerCard>
       </Composer>
@@ -229,206 +295,83 @@ export function DraftComposer(props: ComposerProps) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Where it goes, as a sentence
-// ---------------------------------------------------------------------------
+/** Where the thread came from. Everything else is written in FrontDesk. */
+const channelOf = ({ externalOrigin }: FeedThread): ComposerChannel =>
+  externalOrigin === "slack" || externalOrigin === "discord"
+    ? externalOrigin
+    : "thread";
 
-/** "#acme-support on Slack" → "#acme-support": the color says Slack. */
-const placeName = (place: string) => place.replace(/ on (Slack|Discord)$/, "");
-
-/**
- * The sentence for a contact. Each word you can change (the person, the
- * place) opens the contact menu.
- */
-function Sentence({
-  contact,
-  menu,
-}: {
-  contact: Contact;
-  menu: Omit<ContactMenuProps, "value" | "hint" | "children">;
-}) {
-  const part = (hint: string, children: ReactNode) => (
-    <ContactMenu {...menu} value={contact} hint={hint}>
-      {children}
-    </ContactMenu>
-  );
-  const who = part("Change who it goes to", firstName(contact.person));
-  const where = (text: string) => part("Change where it goes", text);
-  const c = contact.channel;
-  switch (c.kind) {
-    case "thread": {
-      return c.provider === "email" ? (
-        <>
-          Reply to {who} in {where("the email thread")}
-        </>
-      ) : (
-        <>
-          Reply to {who} in {where("the thread")} · {where(placeName(c.place))}
-        </>
-      );
-    }
-    case "slack_dm": {
-      return <>Message {who} directly</>;
-    }
-    case "slack_channel": {
-      return (
-        <>
-          Post in {where(c.name)} for {who}
-        </>
-      );
-    }
-    case "email": {
-      return (
-        <>
-          Email {who} at {where(c.address)}
-        </>
-      );
-    }
-    default: {
-      return (
-        <>
-          Comment on {where(c.ref)} for {who}
-        </>
-      );
-    }
-  }
-}
-
-/**
- * A new email gets the Agent's subject (editable); a reply in an email
- * thread keeps the thread's. Other channels have none.
- */
-function subjectFor(
-  loop: FeedLoop,
-  contact: Contact
-): { text: string; editable: boolean } | undefined {
-  const c = contact.channel;
-  if (c.kind === "thread" && c.provider === "email") {
-    const thread = loop.threads.find((t) => t.shortId === c.shortId);
-    return thread
-      ? { editable: false, text: `Re: ${thread.title}` }
-      : undefined;
-  }
-  if (c.kind === "email") {
-    const thread = loop.threads.find((t) => t.customer.name === contact.person);
-    const topic =
-      loop.subject.kind === "thread" ? thread?.title : loop.subject.title;
-    return { editable: true, text: topic ?? "" };
-  }
-  return undefined;
-}
-
-// ---------------------------------------------------------------------------
-// A group: whose draft you're editing
-// ---------------------------------------------------------------------------
-
-/**
- * One draft per person: pick whose you edit. Left-out people are struck
- * through. The block holds one draft; this strip is the feed's.
- */
-function PeopleStrip({ r }: { r: Recipients }) {
+/** What to know about a draft before sending it. */
+function DraftFacts({ isEdited, reply }: { isEdited: boolean; reply: Reply }) {
+  const { missing, name, sources, wasOvertaken } = reply;
   return (
-    <div className="flex items-center gap-1 text-xs">
-      {r.recipients.map((c, i) => (
-        <button
-          key={`${i}-${c.id}`}
-          type="button"
-          onClick={() => r.select(i)}
-          aria-pressed={i === r.current}
-          className={cn(
-            "flex h-6 items-center gap-1.5 rounded-full pr-2.5 pl-1 transition-colors",
-            i === r.current
-              ? "bg-background-tertiary text-foreground-primary"
-              : "text-foreground-tertiary hover:text-foreground-secondary",
-            r.skipped.has(i) && "line-through"
-          )}
-        >
-          <ComposerAvatar name={c.person} />
-          {firstName(c.person)}
-          <ComposerChannelIcon channel={describeChannel(c.channel).icon} />
-        </button>
-      ))}
-      <span className="ml-auto text-foreground-tertiary tabular-nums">
-        {r.current + 1} of {r.recipients.length}
-      </span>
+    <div className="flex flex-col gap-1 px-3 pb-2.5 text-foreground-secondary text-xs empty:hidden">
+      {wasOvertaken && (
+        <p className="text-foreground-primary">
+          {name} wrote again after this draft was changed.
+        </p>
+      )}
+      {missing && !isEdited && <p>Not answered: {missing}</p>}
+      {sources.length > 0 && (
+        <p className="flex flex-wrap gap-x-2">
+          From your docs:
+          {sources.map(({ title, url }) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2 hover:text-foreground-primary"
+            >
+              {title}
+            </a>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// The contact menu, opened from a word in the sentence
-// ---------------------------------------------------------------------------
-
 /**
- * Every contact you could send this draft to, grouped by person, the current
- * person first. In a group, also "Send to Lena".
+ * One draft per person: pick whose you edit. Left-out people are struck
+ * through.
  */
-interface ContactMenuProps {
-  loop: FeedLoop;
-  value: Contact;
-  onChange: (c: Contact) => void;
-  skip?: { on: boolean; toggle: () => void };
-  hint: string;
-  children: ReactNode;
-}
-
-function ContactMenu({
-  loop,
-  value,
-  onChange,
-  skip,
-  hint,
-  children,
-}: ContactMenuProps) {
-  const groups = contactOptions(loop, value);
-  const byId = new Map(groups.flatMap((g) => g.contacts).map((c) => [c.id, c]));
+function PeopleStrip({
+  current,
+  leftOut,
+  onSelect,
+  replies,
+}: {
+  current: string;
+  leftOut: ReadonlySet<string>;
+  onSelect: (concernId: string) => void;
+  replies: Reply[];
+}) {
   return (
-    <ComposerContactMenu>
-      <ComposerSentencePart hint={hint} render={<ComposerContactMenuTrigger />}>
-        {children}
-      </ComposerSentencePart>
-      <ComposerContactMenuContent>
-        {skip && (
-          <>
-            <MenuCheckboxItem
-              checked={!skip.on}
-              closeOnClick
-              onCheckedChange={() => skip.toggle()}
-            >
-              Send to {firstName(value.person)}
-            </MenuCheckboxItem>
-            <ComposerContactMenuSeparator />
-          </>
-        )}
-        <ComposerContactOptions
-          value={value.id}
-          onValueChange={(id: string) => {
-            const next = byId.get(id);
-            if (next) {
-              onChange(next);
-            }
-          }}
+    <div className="flex flex-wrap items-center gap-1 text-xs">
+      {replies.map(({ concernId, customer, name, thread }) => (
+        <button
+          key={concernId}
+          type="button"
+          onClick={() => onSelect(concernId)}
+          aria-pressed={concernId === current}
+          className={cn(
+            "flex h-6 items-center gap-1.5 rounded-full pr-2.5 pl-1 transition-colors",
+            concernId === current
+              ? "bg-foreground-primary/[0.07] text-foreground-primary"
+              : "text-foreground-tertiary hover:text-foreground-secondary",
+            leftOut.has(concernId) && "line-through"
+          )}
         >
-          {groups.map((g, gi) => (
-            <ComposerContactGroup key={g.person}>
-              {gi > 0 && <ComposerContactMenuSeparator />}
-              <ComposerContactGroupLabel>
-                <ComposerAvatar name={g.person} />
-                {g.person}
-              </ComposerContactGroupLabel>
-              {g.contacts.map((c) => {
-                const cd = describeChannel(c.channel);
-                return (
-                  <ComposerContactOption key={c.id} value={c.id}>
-                    <ComposerChannelIcon channel={cd.icon} />
-                    <span>{cd.detail}</span>
-                  </ComposerContactOption>
-                );
-              })}
-            </ComposerContactGroup>
-          ))}
-        </ComposerContactOptions>
-      </ComposerContactMenuContent>
-    </ComposerContactMenu>
+          <ComposerAvatar name={customer.name} />
+          {name}
+          <ComposerChannelIcon channel={channelOf(thread)} />
+        </button>
+      ))}
+      <span className="ml-auto text-foreground-tertiary tabular-nums">
+        {replies.findIndex(({ concernId }) => concernId === current) + 1} of{" "}
+        {replies.length}
+      </span>
+    </div>
   );
 }
