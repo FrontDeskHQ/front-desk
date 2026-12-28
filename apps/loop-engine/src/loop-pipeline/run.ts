@@ -70,9 +70,9 @@ export const runLoopPipeline = async (loopId: string): Promise<object> => {
       : { actions: [], nextSteps: null, snapshot: null };
   await api.mutate.loopRun.finish({
     runId,
-    waitingActionIds: loop.actions
+    waitingActions: loop.actions
       .filter(({ status }) => status === "waiting")
-      .map(({ id }) => id),
+      .map(({ id, updatedAt }) => ({ id, updatedAt: new Date(updatedAt) })),
     ...work,
   });
   // Newer events may have queued this very job, so nothing else would run them.

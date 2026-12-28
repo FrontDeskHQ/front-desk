@@ -10,7 +10,20 @@ import {
   assignLoopInputSchema,
   requireLoop,
   runAssignLoop,
+  runMarkNotNeeded,
+  runSnoozeLoop,
+  runUndo,
+  snoozeLoopInputSchema,
+  undoInputSchema,
 } from "../../lib/loop-interventions";
+import {
+  loopIdInputSchema,
+  runCancelSend,
+  runListOverdueSends,
+  runSendDueReplies,
+  runSendReplies,
+  sendRepliesInputSchema,
+} from "../../lib/loop-replies";
 import {
   loopsOfConcernsInputSchema,
   readLoopInputSchema,
@@ -20,24 +33,39 @@ import {
 import { publicRoute } from "../factories";
 import type { schema } from "../schema";
 
-/** Only a signed-in member acts on a loop. Returns who. */
+/** Only a signed-in member acts on a loop. */
 const requireMember = async (
   db: ServerDB<typeof schema>,
   req: AuthorizeReq & { input: { loopId: string } }
-): Promise<string> => {
-  const { organizationId } = await requireLoop(db, req.input.loopId);
+): Promise<{
+  loop: { loopId: string; organizationId: string };
+  userId: string;
+}> => {
+  const { loopId } = req.input;
+  const { organizationId } = await requireLoop(db, loopId);
   authorize(req, { allowInternalApiKey: false, organizationId });
   const userId = req.context?.session?.userId;
   if (!userId) {
     throw accessDenied(req.context);
   }
-  return userId;
+  return { loop: { loopId, organizationId }, userId };
 };
 
 export default publicRoute.withProcedures(({ mutation, query }) => ({
   assign: mutation(assignLoopInputSchema).handler(async ({ db, req }) => {
-    const userId = await requireMember(db, req);
-    await runAssignLoop(db, req.input, userId);
+    const { loop, userId } = await requireMember(db, req);
+    const { ownerUserId } = req.input;
+    await runAssignLoop(db, loop, { ownerUserId, userId });
+    return { success: true };
+  }),
+  cancelSend: mutation(loopIdInputSchema).handler(async ({ db, req }) => {
+    const { loop } = await requireMember(db, req);
+    await runCancelSend(loop.loopId);
+    return { success: true };
+  }),
+  markNotNeeded: mutation(loopIdInputSchema).handler(async ({ db, req }) => {
+    const { loop, userId } = await requireMember(db, req);
+    await runMarkNotNeeded(loop, userId);
     return { success: true };
   }),
   /** Loop candidates for the thread pipeline. Used by apps/loop-engine only. */
@@ -45,9 +73,35 @@ export default publicRoute.withProcedures(({ mutation, query }) => ({
     requireInternalApiKey(req.context);
     return runLoopsOfConcerns(db, req.input);
   }),
+  /** Used by apps/loop-engine only. */
+  overdueSends: query().handler(({ db, req }) => {
+    requireInternalApiKey(req.context);
+    return runListOverdueSends(db);
+  }),
   /** Everything a loop run looks at. Used by apps/loop-engine only. */
   read: query(readLoopInputSchema).handler(({ db, req }) => {
     requireInternalApiKey(req.context);
     return runReadLoop(db, req.input);
+  }),
+  send: mutation(sendRepliesInputSchema).handler(async ({ db, req }) => {
+    const { loop, userId } = await requireMember(db, req);
+    return runSendReplies(db, loop, { replies: req.input.replies, userId });
+  }),
+  /** Used by apps/loop-engine only. */
+  sendDue: mutation(loopIdInputSchema).handler(async ({ db, req }) => {
+    requireInternalApiKey(req.context);
+    const { loopId } = req.input;
+    const { organizationId } = await requireLoop(db, loopId);
+    return runSendDueReplies(db, { loopId, organizationId });
+  }),
+  snooze: mutation(snoozeLoopInputSchema).handler(async ({ db, req }) => {
+    const { loop, userId } = await requireMember(db, req);
+    await runSnoozeLoop(loop, { until: req.input.until, userId });
+    return { success: true };
+  }),
+  undo: mutation(undoInputSchema).handler(async ({ db, req }) => {
+    const { loop, userId } = await requireMember(db, req);
+    await runUndo(loop, { entryId: req.input.entryId, userId });
+    return { success: true };
   }),
 }));

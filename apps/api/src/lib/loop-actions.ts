@@ -2,6 +2,7 @@ import type { ServerDB } from "@live-state/sync/server";
 import {
   autonomyKindOf,
   concernStateSchema,
+  isConcernEvent,
   isConclusiveWitness,
   isLoopReply,
   isRejectedLoopChange,
@@ -12,11 +13,11 @@ import {
   withoutDeletedThreads,
 } from "@workspace/schemas/loops";
 import type {
+  ConcernEvent,
   LoopActionExecution,
   LoopActionStatus,
   LoopBefore,
   LoopChange,
-  LoopEvent,
   LoopRecordChange,
   LoopReply,
 } from "@workspace/schemas/loops";
@@ -27,6 +28,7 @@ import { z } from "zod";
 import { withLockedLoop } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors } from "./errors";
+import { recordHumanDecision, wakeLoop } from "./loop-events";
 import { recordExecutions, recordRejection } from "./loop-history";
 import type { ExecutionToRecord } from "./loop-history";
 import { organizationMemberUserIds } from "./organization-membership";
@@ -44,7 +46,7 @@ const UNSEEN_MESSAGES = "The Agent hasn't read the latest messages yet.";
 
 type Db = ServerDB<typeof schema>;
 type ResolutionChange = Extract<LoopChange, { kind: "set_resolution" }>;
-type LoopAction = NonNullable<
+export type LoopAction = NonNullable<
   Awaited<ReturnType<ReturnType<Db["loopAction"]["one"]>["get"]>>
 >;
 interface LoopRef {
@@ -104,7 +106,7 @@ const unseenEvents = async (
   trx: Db,
   concernId: string,
   { loopId }: LoopRef
-): Promise<LoopEvent[]> => {
+): Promise<ConcernEvent[]> => {
   const unfinished = await trx.loopRun
     .where({ completedAt: null, loopId })
     .get();
@@ -116,32 +118,43 @@ const unseenEvents = async (
   return events
     .flat()
     .map(({ event }) => event)
+    .filter(isConcernEvent)
     .filter((event) => event.concernId === concernId);
 };
 
 const findConcern = async (trx: Db, concernId: string, loop: LoopRef) =>
   (await concernsOf(trx, loop)).find(({ id }) => id === concernId);
 
+export type ReplyAction = LoopAction & { change: LoopReply };
+
 /**
- * Whether the draft was written without something that was said since, by the
- * customer or a teammate. What the Agent sent about other concerns is no news.
+ * Whether the reply was written without something that was said since, by the
+ * customer or a teammate. What was sent from this loop is no news. For a reply
+ * that a person wrote, it is enough that the thread was read. Once it is on its
+ * way, only what was read before they sent it counts.
  */
 const hasUnseenMessages = async (
   trx: Db,
-  { concernId }: LoopReply,
+  { change, createdByUserId, sendAt, updatedAt }: ReplyAction,
   loop: LoopRef
 ): Promise<boolean> => {
-  const concern = await findConcern(trx, concernId, loop);
+  const concern = await findConcern(trx, change.concernId, loop);
   if (!concern) {
     return false;
   }
   const { threadId } = concern;
-  const [events, messages, runs] = await Promise.all([
-    unseenEvents(trx, concernId, loop),
+  const [events, messages, runs, actions] = await Promise.all([
+    createdByUserId ? [] : unseenEvents(trx, concern.id, loop),
     trx.message.where({ threadId }).get(),
     trx.threadRun.where({ threadId }).get(),
+    trx.loopAction.where({ loopId: loop.loopId, status: "executed" }).get(),
   ]);
-  const read = new Set(runs.flatMap(({ messageIds }) => messageIds));
+  const read = new Set([
+    ...runs
+      .filter(({ completedAt }) => !sendAt || completedAt <= updatedAt)
+      .flatMap(({ messageIds }) => messageIds),
+    ...actions.map(({ messageId }) => messageId),
+  ]);
   return (
     events.length > 0 ||
     messages.some(
@@ -216,6 +229,29 @@ const gateFailure = async (
       return change satisfies never;
     }
   }
+};
+
+/** What keeps this reply from going out, whoever sends it. Null when nothing does. */
+export const replyObstacle = async (
+  trx: Db,
+  action: ReplyAction,
+  loop: LoopRef
+): Promise<{ outcome: "dropped" | "waiting"; reason: string } | null> => {
+  const { change, createdByUserId, sendAt } = action;
+  // Restoring the thread brings its concerns back, and the draft with them.
+  if (!(await findConcern(trx, change.concernId, loop))) {
+    return { outcome: "waiting", reason: THREAD_DELETED };
+  }
+  const unseen = (await hasUnseenMessages(trx, action, loop))
+    ? ({ outcome: "waiting", reason: UNSEEN_MESSAGES } as const)
+    : null;
+  // Somebody sent it, so it comes back to them rather than disappear.
+  if (unseen && sendAt) {
+    return unseen;
+  }
+  // They may write to anybody on the loop, also when nobody is owed anything.
+  const failure = createdByUserId ? null : await gateFailure(trx, change, loop);
+  return failure ? { outcome: "dropped", reason: failure } : unseen;
 };
 
 /** Why the Agent can't send a reply by itself. Null when it can. */
@@ -374,9 +410,10 @@ const sendLoopReply = async (
   { concernId, draft }: LoopReply,
   {
     acceptedByUserId,
+    isAgentWritten,
     loopId,
     organizationId,
-  }: LoopRef & { acceptedByUserId: string | null }
+  }: LoopRef & { acceptedByUserId: string | null; isAgentWritten: boolean }
 ): Promise<string> => {
   const [concern, loop] = await Promise.all([
     trx.concern.one(concernId).get(),
@@ -388,14 +425,22 @@ const sendLoopReply = async (
   return await sendReply(trx, {
     acceptedByUserId,
     draft,
+    isAgentWritten,
     organizationId,
     ownerUserId: loop?.ownerUserId ?? null,
     threadId: concern.threadId,
   });
 };
 
+/** Whether a person wrote the reply or changed its draft. */
+export const isByPerson = ({
+  createdByUserId,
+  editedByUserId,
+}: Pick<LoopAction, "createdByUserId" | "editedByUserId">): boolean =>
+  Boolean(createdByUserId ?? editedByUserId);
+
 /** Runs one waiting action through the gates, then executes it unless held. */
-const executeAction = async (
+export const executeAction = async (
   trx: Db,
   action: LoopAction,
   {
@@ -412,6 +457,7 @@ const executeAction = async (
     if (outcome !== "waiting") {
       await trx.loopAction.update(actionId, {
         decidedByUserId: outcome === "executed" ? acceptedByUserId : null,
+        sendAt: null,
         status: outcome,
         updatedAt: new Date(),
       });
@@ -428,19 +474,19 @@ const executeAction = async (
       return finish("withdrawn", "The action it waited for is gone.");
     }
   }
-  // Restoring the thread brings its concerns back, and the draft with them.
-  if (
-    isLoopReply(change) &&
-    !(await findConcern(trx, change.concernId, loop))
-  ) {
-    return finish("waiting", THREAD_DELETED);
+  if (isLoopReply(change)) {
+    const obstacle = await replyObstacle(trx, { ...action, change }, loop);
+    if (obstacle) {
+      return finish(obstacle.outcome, obstacle.reason);
+    }
+  } else {
+    const failure = await gateFailure(trx, change, loop);
+    if (failure) {
+      return finish("dropped", failure);
+    }
   }
-  const failure = await gateFailure(trx, change, loop);
-  if (failure) {
-    return finish("dropped", failure);
-  }
-  if (isLoopReply(change) && (await hasUnseenMessages(trx, change, loop))) {
-    return finish("waiting", UNSEEN_MESSAGES);
+  if (!acceptedByUserId && isByPerson(action)) {
+    return finish("waiting", "A person is working on this draft.");
   }
   const hold = acceptedByUserId ? null : await holdReason(trx, change, loop);
   if (hold) {
@@ -451,6 +497,7 @@ const executeAction = async (
     const messageId = await sendLoopReply(trx, change, {
       ...loop,
       acceptedByUserId,
+      isAgentWritten: !action.createdByUserId,
     });
     await trx.loopAction.update(actionId, { messageId });
   } else {
@@ -490,7 +537,10 @@ export const executeWaitingActions = async (
   /** The ones this run proposed, which nobody has seen yet. */
   newActionIds: ReadonlySet<string>
 ): Promise<LoopActionExecution[]> => {
-  const waiting = await readWaitingActions(trx, loop.loopId);
+  // What is on its way goes out by itself.
+  const waiting = (await readWaitingActions(trx, loop.loopId)).filter(
+    ({ sendAt }) => !sendAt
+  );
   const executions: ExecutionToRecord[] = [];
   for (const action of waiting.toSorted(
     (a, b) => executionOrder(a) - executionOrder(b) || a.id.localeCompare(b.id)
@@ -539,7 +589,8 @@ export const retryHeldReplies = async (
   const concernIds = new Set(concerns.map(({ id }) => id));
   const readHeld = async (trx: Db, loopId: string): Promise<LoopAction[]> =>
     (await readWaitingActions(trx, loopId)).filter(
-      ({ change }) => isLoopReply(change) && concernIds.has(change.concernId)
+      ({ change, sendAt }) =>
+        !sendAt && isLoopReply(change) && concernIds.has(change.concernId)
     );
   const loops = new Map(
     concerns.map(({ loopId, organizationId }) => [loopId, organizationId])
@@ -604,6 +655,15 @@ export const runDecideLoopAction = async (
         "This action changed or was decided in the meantime"
       );
     }
+    if (action.sendAt) {
+      throw errors.conflict("REPLY_ON_ITS_WAY", "This reply is being sent");
+    }
+    if (decision === "accept" && isLoopReply(action.change)) {
+      throw errors.badRequest(
+        "LOOP_ACTION_IS_A_REPLY",
+        "Send a reply instead of accepting it"
+      );
+    }
     let result: { reason: string; status: LoopActionStatus };
     if (decision === "accept") {
       const execution = await executeAction(trx, action, {
@@ -612,12 +672,6 @@ export const runDecideLoopAction = async (
       });
       executions.push({ ...execution, dependsOnActionId: null, isNew: false });
       const { outcome, reason } = execution;
-      if (outcome === "waiting" && reason === UNSEEN_MESSAGES) {
-        throw errors.conflict("LOOP_ACTION_UNSEEN_MESSAGES", reason);
-      }
-      if (outcome === "waiting" && reason === THREAD_DELETED) {
-        throw errors.conflict("LOOP_ACTION_THREAD_DELETED", reason);
-      }
       if (outcome === "waiting") {
         throw errors.conflict(
           "LOOP_ACTION_DEPENDS_ON_ANOTHER",
@@ -645,8 +699,16 @@ export const runDecideLoopAction = async (
     await (decision === "accept"
       ? recordExecutions(trx, loop, executions, userId)
       : recordRejection(trx, loop, { action, dependents: executions, userId }));
+    // Dropping one's own words says nothing to the Agent.
+    if (result.status !== "dropped" && !action.createdByUserId) {
+      await recordHumanDecision(trx, loop, {
+        change: action.change,
+        decision: decision === "accept" ? "approved" : "rejected",
+      });
+    }
     return result;
   });
+  wakeLoop(loopId);
   await queueRepliedThreads(db, executions);
   return decided;
 };

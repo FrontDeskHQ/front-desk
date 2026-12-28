@@ -59,6 +59,9 @@ export const judgeChanges = async (
   conflicts: Conflict[],
   context: { events: LoopEvent[]; linkedWork: LinkedWork[]; loop: Loop }
 ): Promise<Map<string, Verdict>> => {
+  if (conflicts.length === 0) {
+    return new Map();
+  }
   const asked = labeled(conflicts, "s");
   const answerSchema = z.object({
     verdicts: z

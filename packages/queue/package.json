@@ -6,6 +6,7 @@
   "exports": {
     "./connection": "./src/connection.ts",
     "./loop-run": "./src/loop-run.ts",
+    "./loop-send": "./src/loop-send.ts",
     "./run-queue": "./src/run-queue.ts",
     "./thread-run": "./src/thread-run.ts"
   },

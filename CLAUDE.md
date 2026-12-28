@@ -105,6 +105,8 @@ User/Integration → API (Live-State) → PostgreSQL
 - `apps/loop-engine/src/loop-pipeline/` - Works out where a loop stands (its snapshot) when something happens on it, and proposes actions. The API executes them
 - `apps/api/src/lib/loop-runs.ts` - Records loop events, and starts and finishes loop runs
 - `apps/api/src/lib/loop-actions.ts` - Executes actions on loops: action gates, autonomy, and people accepting or rejecting them
+- `apps/api/src/lib/loop-replies.ts` - Sends replies people wrote or approved, after a few seconds to undo
+- `apps/api/src/lib/loop-interventions.ts` - What people do on a loop directly: assign, snooze, not needed, undo
 - `apps/api/src/lib/loop-history.ts` - Records what happened on a loop, for the feed
 - `packages/schemas/src/loops.ts` - Loop and concern states, and the rules for when a loop or a thread is open
 

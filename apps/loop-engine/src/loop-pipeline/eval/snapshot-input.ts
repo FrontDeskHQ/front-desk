@@ -1,4 +1,4 @@
-import type { LoopEvent } from "@workspace/schemas/loops";
+import type { ConcernEvent } from "@workspace/schemas/loops";
 import { getDefaultActionAutonomy } from "@workspace/schemas/signals";
 
 import { toMessages } from "../../thread-pipeline/eval/conversation";
@@ -9,7 +9,7 @@ const LABELS = ["Bug", "Feature request", "Question", "Billing"];
 const IDS_APART = 100;
 
 /** What the last message of a conversation did to its concern. */
-const triggerOf = (messages: string[]): LoopEvent["kind"] => {
+const triggerOf = (messages: string[]): ConcernEvent["kind"] => {
   if (messages.at(-1)?.startsWith("t:")) {
     return "concern_current";
   }
