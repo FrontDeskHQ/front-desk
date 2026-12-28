@@ -60,10 +60,23 @@ ${lines(
 )}`;
 };
 
-const describeDecision = ({ change, decision }: HumanDecisionEvent) => ({
-  event: `a teammate ${decision === "undone" ? "took back their decision on" : decision} a suggestion of the Agent`,
+const DECISIONS: Record<HumanDecisionEvent["decision"], string> = {
+  change_undone: "a teammate undid something the Agent had done",
+  rejected: "a teammate rejected a suggestion of the Agent",
+  rejection_undone:
+    "a teammate took back their rejection of a suggestion of the Agent",
+};
+
+const describeDecision = (
+  { change, decision }: HumanDecisionEvent,
+  concernLabels: ReadonlyMap<string, string>
+) => ({
+  event: DECISIONS[decision],
   suggestion: {
     kind: change.kind,
+    ...("concernId" in change && {
+      concern: concernLabels.get(change.concernId),
+    }),
     ...("to" in change && { value: change.to }),
     ...("label" in change && { label: change.label.name }),
     ...("draft" in change && { draft: change.draft }),
@@ -112,7 +125,7 @@ ${JSON.stringify({
 ${lines(
   events.flatMap((event): object[] => {
     if (!isConcernEvent(event)) {
-      return [describeDecision(event)];
+      return [describeDecision(event, concernLabels)];
     }
     const concern = concernLabels.get(event.concernId);
     // Its thread was deleted.

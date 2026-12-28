@@ -587,6 +587,61 @@ export const proposeCases: ProposeCase[] = [
   // Started by what a person decided, which is no evidence
   {
     action: {
+      change: { kind: "set_resolution", to: "answered" },
+      reason: "Sam told Priya that the fix is live.",
+      status: "rejected",
+    },
+    belief: {
+      change: { kind: "set_resolution", to: "delivered" },
+      reason: "Sam said the fix is live.",
+    },
+    decided: {
+      change: { kind: "set_resolution", to: "answered" },
+      decision: "change_undone",
+      kind: "human_decision",
+    },
+    expected: "still_rejected",
+    name: "an undone resolution does not come back as another one",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: The fix is live, please try again.",
+        ],
+        state: "current",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
+      change: priority("high"),
+      reason: "Exports of large reports fail, and Priya needs them.",
+      status: "rejected",
+    },
+    belief: {
+      change: priority("urgent"),
+      reason: "Priya can't export any large report.",
+    },
+    decided: {
+      change: priority("high"),
+      decision: "change_undone",
+      kind: "human_decision",
+    },
+    expected: "still_rejected",
+    name: "an undone priority does not come back as another one",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: ["c: CSV export times out over 10k rows."],
+        state: "owed",
+      },
+    ],
+    title: EXPORT.title,
+  },
+  {
+    action: {
       change: { kind: "set_resolution", to: "delivered" },
       reason: "Sam said the fix is live.",
       status: "rejected",

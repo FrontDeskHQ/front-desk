@@ -10,7 +10,7 @@ Every card is one loop that the reader owns, on live data.
 
 | Standing | When |
 |---|---|
-| Done by you, or hidden | You don't own it, somebody marked it not needed, or it is closed. Shown for 7 days when you were the last person who did something about that |
+| Done, or hidden | Somebody marked it not needed, or it is closed: shown for 7 days, with who did that, also when it was the Agent. A loop you don't own only shows when you were the one who handed it over |
 | Sending | A reply has a `sendAt`. Stays under Needs you, with a countdown and Undo |
 | Snoozed | `snoozedUntil` is in the future |
 | Needs you | `loopAsk` (`packages/schemas/src/loops.ts`) returns a question |
@@ -26,7 +26,7 @@ The history is `loopHistoryEntry` rows. `history.ts` turns them into lines, merg
 
 ## What the reader can do
 
-`moves.ts` has every move, and the API decides whether it is allowed. `lib/optimistic-loops.ts` shows the result before the API answers; Undo is the exception, because only the API knows what it puts back. A reply can't be sent while its thread has a message the Agent hasn't read (`isUnread`).
+`moves.ts` has every move, and the API decides whether it is allowed. `lib/optimistic-loops.ts` shows the result before the API answers; Undo is the exception, because only the API knows what it puts back. The reader's own last move has its Undo at the card's top right, or on the row once the loop is done; what the Agent did has one beside its line in the timeline, and on the row when it closed the loop (`undoableEntries`). A reply can't be sent while its thread has a message the Agent hasn't read (`isUnread`).
 
 ## Files
 

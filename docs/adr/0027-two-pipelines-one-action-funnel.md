@@ -43,7 +43,7 @@ The first version asked about every action on its own. One answered question too
 - **The Agent never declines by itself.** Somebody on the team has to have said no.
 - **What a person rejected or undid needs new cause.** The Agent used to suggest when it went against a person. Now it acts on good new evidence, and otherwise leaves it.
 
-The cost is that nobody confirms a wrong resolution. It can be undone, and a customer who comes back with something that needs an answer reopens the loop.
+The cost is that nobody confirms a wrong resolution. It shows as done for seven days and can be undone, which counts as rejecting it, and a customer who comes back with something that needs an answer reopens the loop.
 
 ### Instant actions and jobs (direction, not built)
 

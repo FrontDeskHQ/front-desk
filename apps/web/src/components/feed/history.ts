@@ -1,3 +1,4 @@
+import { undoneEntryIds } from "@workspace/schemas/loop-history";
 import type { LoopHistoryEntry } from "@workspace/schemas/loop-history";
 import {
   customerUpdateTypeSchema,
@@ -27,6 +28,10 @@ type EntryRow = FeedLoop["history"][number];
 type CustomerUpdate = (typeof customerUpdateTypeSchema.options)[number];
 
 const AGENT = "The Agent";
+
+/** An actor that doesn't open the sentence. */
+export const inSentence = (actor: string): string =>
+  actor.replace(/^(?:The|You)\b/, (word) => word.toLowerCase());
 
 const isCustomerUpdate = (
   type: LoopHistoryEntry["type"]
@@ -132,7 +137,7 @@ export const describeEntry = (
       return {
         actor: nameOf(entry.userId),
         text: what
-          ? `undid that ${what.actor.replace(/^You$/, "you")} ${what.text}`
+          ? `undid that ${inSentence(what.actor)} ${what.text}`
           : "undid the last change",
       };
     }
@@ -141,14 +146,6 @@ export const describeEntry = (
     }
   }
 };
-
-/** The entries somebody took back. */
-export const undoneIds = (loop: FeedLoop): ReadonlySet<string> =>
-  new Set(
-    loop.history.flatMap(({ entry }) =>
-      entry.type === "undone" ? [entry.entryId] : []
-    )
-  );
 
 /** Bookkeeping, and whatever was taken back. A fixed list, not a judgment. */
 const isMinor = (
@@ -209,7 +206,7 @@ const mergedText = (type: CustomerUpdate, title: string): string => {
  * between doesn't break that up. The entries themselves are never merged.
  */
 export const historyOf = (loop: FeedLoop, data: FeedData): HistoryLine[] => {
-  const undone = undoneIds(loop);
+  const undone = undoneEntryIds(loop.history);
   const rows = loop.history.toSorted(
     (a, b) =>
       a.happenedAt.getTime() - b.happenedAt.getTime() || (a.id < b.id ? -1 : 1)

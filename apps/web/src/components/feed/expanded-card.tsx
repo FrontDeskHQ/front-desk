@@ -19,6 +19,7 @@
 
 import { Link } from "@tanstack/react-router";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
+import { undoableEntries } from "@workspace/schemas/loop-history";
 import { loopPrioritySchema } from "@workspace/schemas/loops";
 import { Avatar } from "@workspace/ui/components/avatar";
 import {
@@ -39,6 +40,7 @@ import { customerOf, threadsOf, useFeedData } from "./feed-loop";
 import type { FeedLoop } from "./feed-loop";
 import { historyOf } from "./history";
 import type { HistoryLine } from "./history";
+import { movesFor } from "./moves";
 import { repliesOf } from "./replies";
 import { AgentText, mentionIds } from "./rich-text";
 import { Sending } from "./sending";
@@ -241,6 +243,12 @@ const minorLabel = (lines: HistoryLine[]): string => {
 function History({ loop, now }: { loop: FeedLoop; now?: ReactNode }) {
   const [showsAll, setShowsAll] = useState(false);
   const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set());
+  // What the reader did last has its Undo at the top of the card.
+  const agentsUndoable = new Set(
+    undoableEntries(loop.history).flatMap(({ entry, id }) =>
+      entry.userId === null ? [id] : []
+    )
+  );
   const rows = rowsOf(historyOf(loop, useFeedData()), { openRuns, showsAll });
   const foldOf = (row: Exclude<Row, { kind: "line" }>) => {
     switch (row.kind) {
@@ -274,7 +282,14 @@ function History({ loop, now }: { loop: FeedLoop; now?: ReactNode }) {
         if (row.kind === "line") {
           return (
             <TimelineItem key={row.line.id} last={last}>
-              <Line line={row.line} />
+              <Line
+                line={row.line}
+                onUndo={
+                  agentsUndoable.has(row.line.id)
+                    ? () => void movesFor(loop).undo(row.line.id)
+                    : undefined
+                }
+              />
             </TimelineItem>
           );
         }
@@ -340,7 +355,14 @@ function TimelineItem({
 }
 
 /** A merged line opens to what each of them said. */
-function Line({ line }: { line: HistoryLine }) {
+function Line({
+  line,
+  onUndo,
+}: {
+  line: HistoryLine;
+  /** For what the Agent did and can still be undone. */
+  onUndo?: () => void;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const { actor, at, parts, text } = line;
   const [first] = parts;
@@ -352,7 +374,7 @@ function Line({ line }: { line: HistoryLine }) {
   );
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex gap-2 text-sm">
+      <div className="group/line flex gap-2 text-sm">
         {first ? (
           <button
             type="button"
@@ -364,6 +386,15 @@ function Line({ line }: { line: HistoryLine }) {
           </button>
         ) : (
           <p className="min-w-0 flex-1">{words}</p>
+        )}
+        {onUndo && (
+          <button
+            type="button"
+            onClick={onUndo}
+            className="shrink-0 text-foreground-secondary underline-offset-2 hover:text-foreground-primary hover:underline md:opacity-0 md:focus-visible:opacity-100 md:group-hover/line:opacity-100"
+          >
+            Undo
+          </button>
         )}
         <span className="shrink-0 text-foreground-tertiary tabular-nums">
           {first && ago(first.at) !== ago(at)
