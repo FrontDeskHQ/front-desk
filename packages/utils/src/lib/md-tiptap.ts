@@ -3,88 +3,92 @@ import type {
   Blockquote,
   Code,
   Heading,
-  InlineCode,
-  Link,
   List,
   ListItem,
   Paragraph,
   PhrasingContent,
   RootContent,
-  Text,
 } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
-const mdastTextsToTipTap = (
+type Marks = NonNullable<JSONContent["marks"]>;
+
+/** Every piece of text inside an inline node, each with all of its marks. */
+const convertInline = (
   node: PhrasingContent,
-  marks?: JSONContent["marks"]
-): JSONContent => {
-  if (node.type === "inlineCode") {
-    return {
-      marks: [
-        {
-          type: "code",
-        },
-      ],
-      text: (node as InlineCode).value,
-      type: "text",
-    };
-  }
+  marks: Marks = []
+): JSONContent[] => {
+  const convertChildren = (
+    children: PhrasingContent[],
+    mark: Marks[number]
+  ): JSONContent[] =>
+    children.flatMap((child) => convertInline(child, [...marks, mark]));
 
-  if (node.type === "strong") {
-    return mdastTextsToTipTap(node.children[0] as PhrasingContent, [
-      ...(marks ?? []),
-      {
-        type: "bold",
-      },
-    ]);
-  }
-  if (node.type === "emphasis") {
-    return mdastTextsToTipTap(node.children[0] as PhrasingContent, [
-      ...(marks ?? []),
-      {
-        type: "italic",
-      },
-    ]);
-  }
-  if (node.type === "delete") {
-    return mdastTextsToTipTap(node.children[0] as PhrasingContent, [
-      ...(marks ?? []),
-      {
-        type: "strike",
-      },
-    ]);
-  }
-
-  if (node.type === "link") {
-    return mdastTextsToTipTap(node.children[0] as PhrasingContent, [
-      {
-        attrs: {
-          href: (node as Link).url,
-        },
+  switch (node.type) {
+    case "strong": {
+      return convertChildren(node.children, { type: "bold" });
+    }
+    case "emphasis": {
+      return convertChildren(node.children, { type: "italic" });
+    }
+    case "delete": {
+      return convertChildren(node.children, { type: "strike" });
+    }
+    case "link": {
+      return convertChildren(node.children, {
+        attrs: { href: node.url },
         type: "link",
-      },
-    ]);
+      });
+    }
+    case "inlineCode": {
+      // The editor allows no other mark on code, and a link matters more.
+      const isLink = marks.some(({ type }) => type === "link");
+      return [
+        {
+          marks: isLink ? marks : [{ type: "code" }],
+          text: node.value,
+          type: "text",
+        },
+      ];
+    }
+    case "break": {
+      return [{ ...(marks.length > 0 && { marks }), text: " ", type: "text" }];
+    }
+    default: {
+      return "value" in node
+        ? [
+            {
+              ...(marks.length > 0 && { marks }),
+              text: node.value,
+              type: "text",
+            },
+          ]
+        : [];
+    }
   }
-
-  return {
-    marks,
-    text: (node as Text).value,
-    type: "text",
-  };
 };
 
-const mdastToTipTap = {
-  text: mdastTextsToTipTap,
-  emphasis: mdastTextsToTipTap,
-  strong: mdastTextsToTipTap,
-  inlineCode: mdastTextsToTipTap,
-  delete: mdastTextsToTipTap,
-  link: mdastTextsToTipTap,
+const INLINE_TYPES = new Set([
+  "delete",
+  "emphasis",
+  "inlineCode",
+  "link",
+  "strong",
+  "text",
+]);
 
+const convertChildren = (children: RootContent[]): JSONContent[] =>
+  children.flatMap((child) =>
+    INLINE_TYPES.has(child.type)
+      ? convertInline(child as PhrasingContent)
+      : [convertMdastNode(child)]
+  );
+
+const mdastToTipTap = {
   paragraph: (node: Paragraph): JSONContent => ({
-    content: node.children.map((child) => convertMdastNode(child)),
+    content: convertChildren(node.children),
     type: "paragraph",
   }),
 
@@ -92,12 +96,12 @@ const mdastToTipTap = {
     attrs: {
       level: node.depth,
     },
-    content: node.children.map((child) => convertMdastNode(child)),
+    content: convertChildren(node.children),
     type: "heading",
   }),
 
   blockquote: (node: Blockquote): JSONContent => ({
-    content: node.children.map((child) => convertMdastNode(child)),
+    content: convertChildren(node.children),
     type: "blockquote",
   }),
 
@@ -121,12 +125,12 @@ const mdastToTipTap = {
           type: null,
         }
       : {},
-    content: node.children.map((child) => convertMdastNode(child)),
+    content: convertChildren(node.children),
     type: node.ordered ? "orderedList" : "bulletList",
   }),
 
   listItem: (node: ListItem): JSONContent => ({
-    content: node.children.map((child) => convertMdastNode(child)),
+    content: convertChildren(node.children),
     type: "listItem",
   }),
 
@@ -195,14 +199,19 @@ function convertMdastNode(node: RootContent): JSONContent {
   return converter(node);
 }
 
-export const parse = (str: string): JSONContent[] => {
-  const doc = unified().use(remarkParse).use(remarkGfm).parse(str);
+const parseBlocks = (str: string): RootContent[] =>
+  unified().use(remarkParse).use(remarkGfm).parse(str).children;
 
-  return doc.children.flatMap((child) => {
+/** Leaves out the blocks a message can't have, such as tables. */
+export const parse = (str: string): JSONContent[] =>
+  parseBlocks(str).flatMap((block) => {
     try {
-      return [convertMdastNode(child)];
+      return [convertMdastNode(block)];
     } catch {
       return [];
     }
   });
-};
+
+/** Like `parse`, but throws when it would leave something out. */
+export const parseStrict = (str: string): JSONContent[] =>
+  parseBlocks(str).map((block) => convertMdastNode(block));
