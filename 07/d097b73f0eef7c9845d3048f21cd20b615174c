@@ -1,0 +1,17 @@
+apps/loop-engine/src/thread-pipeline/eval/concerns.dataset.ts
+  ai_agent 26-31,39-43,45-112
+apps/loop-engine/src/thread-pipeline/eval/concerns.eval.ts
+  ai_agent 12,17-24
+apps/loop-engine/src/thread-pipeline/eval/memory-workspace.ts
+  ai_agent 55-58
+apps/api/src/lib/thread-runs.ts
+  ai_agent 7,19,95-121,154,163-164,388-391
+apps/loop-engine/src/thread-pipeline/read-concerns.ts
+  ai_agent 93,135-138,204-211,213-214,218-219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "07d097b73f0eef7c9845d3048f21cd20b615174c",
+  "prompts": {}
+}
