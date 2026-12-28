@@ -251,9 +251,18 @@ export const proposeNextSteps = async ({
     .filter(
       ({ answers, waiting: draft }) => answers.answers.length > 0 || draft
     );
+  const obsolete = new Set(actions.map(({ actionId }) => actionId));
   const { closing, decisions } =
     options.length > 0
-      ? await decideNextSteps(options, { events, linkedWork, loop, snapshot })
+      ? await decideNextSteps(options, {
+          events,
+          linkedWork,
+          loop: {
+            ...loop,
+            actions: loop.actions.filter(({ id }) => !obsolete.has(id)),
+          },
+          snapshot,
+        })
       : { closing: null, decisions: [] };
 
   const prepared = await Promise.all(

@@ -472,11 +472,17 @@ export const executeAction = async (
     const parents = await trx.loopAction
       .where({ id: { $in: dependsOnActionIds } })
       .get();
+    // One that is gone is enough, whatever the others still wait for.
+    if (
+      parents.length < dependsOnActionIds.length ||
+      parents.some(
+        ({ status }) => status !== "waiting" && status !== "executed"
+      )
+    ) {
+      return finish("withdrawn", GONE);
+    }
     if (parents.some(({ status }) => status === "waiting")) {
       return finish("waiting", "It waits for another action.");
-    }
-    if (parents.some(({ status }) => status !== "executed")) {
-      return finish("withdrawn", GONE);
     }
     const messageId = parents
       .toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())

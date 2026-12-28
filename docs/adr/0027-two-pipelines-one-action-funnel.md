@@ -49,7 +49,7 @@ The cost is that nobody confirms a wrong resolution. It shows as done for seven 
 
 A reply that settles everything is also the end of the loop, so sending it shouldn't lead to a second step.
 
-- **The Agent says whether the replies settle the loop** when it decides the next steps. Code can only refuse: a reply that leaves something open, a customer without a reply, or a message that nobody has read yet.
+- **The Agent says whether the replies settle the loop** when it decides the next steps. Code can only refuse: a reply that leaves something open, a customer who is owed one and has none, or a message that nobody has read yet.
 - **Closing is an action that depends on the replies.** It executes when the last of them is sent, with that message as its witness. Undoing the send stops both. When a customer is left out, it keeps waiting for their reply. Rejecting a reply or editing one withdraws it, because nobody has judged the new text (a run that plans the close while somebody edits is refused); the next run then reads what was sent and closes the loop if it is a full answer.
 - **There is no plan object.** What waits on a loop is its replies and what depends on them. A stored plan would be a second place that says what is going to happen, and could disagree with the actions.
 

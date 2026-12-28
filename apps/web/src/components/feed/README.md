@@ -16,7 +16,7 @@ Every card is one loop that the reader owns, on live data.
 | Needs you | `loopAsk` (`packages/schemas/src/loops.ts`) returns a question |
 | Agent's on it | Everything else, with a fixed line such as "Waiting on engineering." |
 
-The API makes the same `loopAsk` available to the loop engine, which writes the card for that question. It only asks about messages: send these, or write one. When the loop closes once they are sent (`isClosing`), the question and the button say "and close"; leaving someone out or changing the text drops that. "Needs you" is ordered by priority, then by the longest wait.
+The API makes the same `loopAsk` available to the loop engine, which writes the card for that question. It only asks about messages: send these, or write one. When the loop closes once they are sent (`isClosing`), the question and the button say "and close". Leaving someone out drops it from the button; changing the text drops it from both, once that is saved. "Needs you" is ordered by priority, then by the longest wait.
 
 ## What a card says
 
