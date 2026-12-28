@@ -60,8 +60,15 @@ ${lines(
 )}`;
 };
 
+const DECISIONS: Record<HumanDecisionEvent["decision"], string> = {
+  change_undone: "a teammate undid something the Agent had done",
+  rejected: "a teammate rejected a suggestion of the Agent",
+  rejection_undone:
+    "a teammate took back their rejection of a suggestion of the Agent",
+};
+
 const describeDecision = ({ change, decision }: HumanDecisionEvent) => ({
-  event: `a teammate ${decision === "undone" ? "took back their decision on" : decision} a suggestion of the Agent`,
+  event: DECISIONS[decision],
   suggestion: {
     kind: change.kind,
     ...("to" in change && { value: change.to }),

@@ -4,6 +4,7 @@
  * README.md for the table.
  */
 
+import { undoneEntryIds } from "@workspace/schemas/loop-history";
 import type { LoopHistoryEntry } from "@workspace/schemas/loop-history";
 import {
   isLoopOpen,
@@ -16,7 +17,7 @@ import type { LoopAsk } from "@workspace/schemas/loops";
 
 import { customerOf, messagesOf } from "./feed-loop";
 import type { FeedLoop, FeedThread } from "./feed-loop";
-import { personBehind, undoneIds } from "./history";
+import { personBehind } from "./history";
 
 export type Standing =
   | { ask: LoopAsk; kind: "needs_you" }
@@ -24,14 +25,14 @@ export type Standing =
   | { actionIds: string[]; kind: "sending"; sendAt: Date }
   | { kind: "agent_on_it" }
   | { kind: "snoozed"; until: Date }
-  /** What the reader did that took it off their hands. */
+  /** What took it off the reader's hands, whoever did it. */
   | { at: Date; entry: LoopHistoryEntry; kind: "done" };
 
 export const FEED_GROUPS = [
   { id: "needs_you", isFolded: false, label: "Needs you" },
   { id: "agent_on_it", isFolded: false, label: "Agent's on it" },
   { id: "snoozed", isFolded: true, label: "Snoozed" },
-  { id: "done", isFolded: true, label: "Done by you" },
+  { id: "done", isFolded: true, label: "Done" },
 ] as const;
 export type FeedGroupId = (typeof FEED_GROUPS)[number]["id"];
 
@@ -41,32 +42,26 @@ export const groupOf = ({ kind }: Standing): FeedGroupId =>
 
 const DONE_FOR_MS = 7 * 24 * 60 * 60_000;
 
-/** The last thing a person did that `matches`, if it was this reader. */
-const lastDoneBy = (
+/** The last thing that `matches`, unless it is too long ago to show. */
+const lastDone = (
   loop: FeedLoop,
-  {
-    matches,
-    now,
-    userId,
-  }: {
-    matches: (entry: LoopHistoryEntry) => boolean;
-    now: Date;
-    userId: string;
-  }
+  now: Date,
+  matches: (entry: LoopHistoryEntry) => boolean
 ): Standing | null => {
-  const undone = undoneIds(loop);
+  const undone = undoneEntryIds(loop.history);
   const last = loop.history
-    .filter(
-      ({ entry, id }) =>
-        !undone.has(id) && matches(entry) && personBehind(loop, entry)
-    )
+    .filter(({ entry, id }) => !undone.has(id) && matches(entry))
     .toSorted((a, b) => (a.id < b.id ? 1 : -1))[0];
-  return last &&
-    personBehind(loop, last.entry) === userId &&
-    now.getTime() - last.happenedAt.getTime() < DONE_FOR_MS
+  return last && now.getTime() - last.happenedAt.getTime() < DONE_FOR_MS
     ? { at: last.happenedAt, entry: last.entry, kind: "done" }
     : null;
 };
+
+/** What can close a loop: what a teammate did on it, or its resolution. */
+const hasClosed = (loop: FeedLoop, entry: LoopHistoryEntry): boolean =>
+  entry.type === "action_executed"
+    ? isLoopReply(entry.change) || entry.change.kind === "set_resolution"
+    : entry.type !== "owner_changed" && personBehind(loop, entry) !== null;
 
 /**
  * Whether the customer was answered from this loop a moment ago, and the Agent
@@ -92,16 +87,19 @@ export const standingOf = (
   loop: FeedLoop,
   { now, userId }: { now: Date; userId: string }
 ): Standing | null => {
-  const doneBy = (matches: (entry: LoopHistoryEntry) => boolean) =>
-    lastDoneBy(loop, { matches, now, userId });
   if (loop.ownerUserId !== userId) {
-    return doneBy(({ type }) => type === "owner_changed");
+    // Whoever handed it over still sees that they did.
+    const handed = lastDone(loop, now, ({ type }) => type === "owner_changed");
+    return handed?.kind === "done" &&
+      personBehind(loop, handed.entry) === userId
+      ? handed
+      : null;
   }
   if (loop.notNeededAt) {
-    return doneBy(({ type }) => type === "marked_not_needed");
+    return lastDone(loop, now, ({ type }) => type === "marked_not_needed");
   }
   if (!isLoopOpen(loop)) {
-    return doneBy(({ type }) => type !== "owner_changed");
+    return lastDone(loop, now, (entry) => hasClosed(loop, entry));
   }
 
   const onTheirWay = loop.actions.filter(

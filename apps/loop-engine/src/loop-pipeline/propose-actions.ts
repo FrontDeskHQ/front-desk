@@ -140,17 +140,16 @@ const inWords = (
   }
 };
 
-/** The rejection a change runs into, the closest one first. */
+/** The last rejection a change runs into. */
 const rejectionOf = (
   loop: Loop,
   change: LoopRecordChange
-): Action | undefined => {
-  const rejected = loop.actions.filter(({ status }) => status === "rejected");
-  return (
-    rejected.findLast((action) => isSameLoopChange(action.change, change)) ??
-    rejected.findLast((action) => isRejectedLoopChange(action.change, change))
+): Action | undefined =>
+  loop.actions.findLast(
+    (action) =>
+      action.status === "rejected" &&
+      isRejectedLoopChange(action.change, change)
   );
-};
 
 /** What the loop says now where this change would change it. */
 const recordedChange = (
@@ -240,6 +239,22 @@ const conflictOf = (
 };
 
 /**
+ * Whether anything happened since a person said no. A run can still have to read
+ * what was there before that, which is no cause to go against them.
+ */
+const hasNewsSince = (
+  since: string | null,
+  { linkedWork, loop }: { linkedWork: LinkedWork[]; loop: Loop }
+): boolean =>
+  since === null ||
+  [
+    ...loop.threads.flatMap(({ messages }) =>
+      messages.map(({ sentAt }) => sentAt)
+    ),
+    ...linkedWork.map(({ closedAt }) => closedAt),
+  ].some((at) => at !== null && Date.parse(at) > Date.parse(since));
+
+/**
  * The half of the propose block that keeps what the loop says right: turns what
  * the run believes into actions, which run or are dropped right after it. The
  * snapshot judges the loop fresh every time, so it can differ from what the loop
@@ -277,9 +292,19 @@ export const proposeActions = async ({
       ? [{ ...conflict, target: loopChangeTarget(want.change) }]
       : [];
   });
-  const verdicts = events.some(isConcernEvent)
-    ? await judgeChanges(conflicts, { events, linkedWork, loop: fullLoop })
-    : new Map(conflicts.map(({ target }) => [target, NOTHING_NEW]));
+  const isDecided = (conflict: Conflict): boolean =>
+    !events.some(isConcernEvent) ||
+    (conflict.status === "rejected" &&
+      !hasNewsSince(conflict.since, { linkedWork, loop }));
+  const verdicts = new Map([
+    ...conflicts
+      .filter(isDecided)
+      .map(({ target }) => [target, NOTHING_NEW] as const),
+    ...(await judgeChanges(
+      conflicts.filter((conflict) => !isDecided(conflict)),
+      { events, linkedWork, loop: fullLoop }
+    )),
+  ]);
 
   const outcomes: LoopActionOutcome[] = [];
   let proposed = 0;

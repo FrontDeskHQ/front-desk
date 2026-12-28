@@ -1,5 +1,5 @@
 import type { ServerDB } from "@live-state/sync/server";
-import { undoableEntry } from "@workspace/schemas/loop-history";
+import { undoableEntries } from "@workspace/schemas/loop-history";
 import type { UndoableEntry } from "@workspace/schemas/loop-history";
 import { loopChangeTarget } from "@workspace/schemas/loops";
 import type { LoopBefore } from "@workspace/schemas/loops";
@@ -190,7 +190,7 @@ const waitAgain = async (
 const revert = async (
   trx: Db,
   loop: LoopRef,
-  entry: UndoableEntry
+  { entry, userId }: { entry: UndoableEntry; userId: string }
 ): Promise<void> => {
   const { loopId } = loop;
   switch (entry.type) {
@@ -216,21 +216,42 @@ const revert = async (
       }
       break;
     }
-    case "action_executed":
-    case "action_rejected": {
+    case "action_executed": {
+      const { actionId, before, change, followed } = entry;
       // Last things first.
-      for (const { before } of entry.followed.toReversed()) {
-        await restore(trx, loopId, before);
+      for (const step of followed.toReversed()) {
+        await restore(trx, loopId, step.before);
+        await trx.loopAction.update(step.actionId, {
+          status: "withdrawn",
+          updatedAt: new Date(),
+        });
       }
-      if (entry.type === "action_executed") {
-        await restore(trx, loopId, entry.before);
-      }
+      await restore(trx, loopId, {
+        ...before,
+        // Not settled after all, so somebody has to look at it.
+        ...(before.resolution === "unresolved" && {
+          blocker: before.blocker ?? "us",
+        }),
+      });
+      // Rejected after the fact, so the Agent needs new cause to do it again.
+      await trx.loopAction.update(actionId, {
+        decidedByUserId: userId,
+        status: "rejected",
+        updatedAt: new Date(),
+      });
+      await recordHumanDecision(trx, loop, {
+        change,
+        decision: "change_undone",
+      });
+      break;
+    }
+    case "action_rejected": {
       for (const { actionId } of [entry, ...entry.followed]) {
         await waitAgain(trx, loop, actionId);
       }
       await recordHumanDecision(trx, loop, {
         change: entry.change,
-        decision: "undone",
+        decision: "rejection_undone",
       });
       break;
     }
@@ -240,27 +261,27 @@ const revert = async (
   }
 };
 
-/** Undoes what a person did last, until something else happens on the loop. */
+/** Undoes what a person did last, or something the Agent did on its own. */
 export const runUndo = async (
   loop: LoopRef,
   { entryId, userId }: { entryId: string; userId: string }
 ): Promise<void> => {
   const { loopId } = loop;
   const isDecision = await withLockedLoop(loopId, async (trx) => {
-    const last = undoableEntry(
+    const undoable = undoableEntries(
       await trx.loopHistoryEntry.where({ loopId }).get()
-    );
-    if (last?.id !== entryId) {
+    ).find(({ id }) => id === entryId);
+    if (!undoable) {
       throw errors.conflict(
         "LOOP_CHANGED",
         "Something else happened since, so this can't be undone"
       );
     }
-    await revert(trx, loop, last.entry);
+    await revert(trx, loop, { entry: undoable.entry, userId });
     await recordLoopHistory(trx, loop, { entryId, type: "undone", userId });
     return (
-      last.entry.type === "action_executed" ||
-      last.entry.type === "action_rejected"
+      undoable.entry.type === "action_executed" ||
+      undoable.entry.type === "action_rejected"
     );
   });
   if (isDecision) {

@@ -139,7 +139,7 @@ export interface ConcernEvent {
 /** A person turned down something the Agent suggested, or took it back. */
 export interface HumanDecisionEvent {
   change: LoopChange;
-  decision: "rejected" | "undone";
+  decision: "change_undone" | "rejected" | "rejection_undone";
   kind: "human_decision";
 }
 
@@ -291,16 +291,30 @@ export const isSameLoopChange = (a: LoopChange, b: LoopChange): boolean =>
   loopChangeTarget(a) === loopChangeTarget(b) &&
   ("to" in a && "to" in b ? a.to === b.to : true);
 
+/** That nobody needs it any more is a fact, and the others are a judgment. */
+const isJudgedAsSettled = (resolution: LoopResolution): boolean =>
+  resolution !== "unresolved" && resolution !== "withdrawn";
+
 /**
- * Whether proposing this again goes against a rejection. The Agent words a
- * title differently every time, so any rejected title counts.
+ * Whether proposing this goes against a rejection. Another value for the same
+ * thing does too: somebody who undid "answered" doesn't want "delivered" either.
  */
 export const isRejectedLoopChange = (
   rejected: LoopChange,
   change: LoopChange
-): boolean =>
-  isSameLoopChange(rejected, change) ||
-  (rejected.kind === "set_title" && change.kind === "set_title");
+): boolean => {
+  if (rejected.kind === "set_resolution" && change.kind === "set_resolution") {
+    return (
+      rejected.to === change.to ||
+      (isJudgedAsSettled(rejected.to) && isJudgedAsSettled(change.to))
+    );
+  }
+  return (
+    isSameLoopChange(rejected, change) ||
+    (rejected.kind === change.kind &&
+      (change.kind === "set_title" || change.kind === "set_priority"))
+  );
+};
 
 /**
  * Only a waiting action can change. A rejected one is kept as evidence, and a

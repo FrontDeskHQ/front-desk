@@ -1,4 +1,4 @@
-import { undoableEntry } from "@workspace/schemas/loop-history";
+import { undoableEntries } from "@workspace/schemas/loop-history";
 import { Avatar } from "@workspace/ui/components/avatar";
 import { ActionButton } from "@workspace/ui/components/button";
 import {
@@ -11,21 +11,33 @@ import { AlarmClock, Undo2, UserPlus, X } from "lucide-react";
 
 import { useFeedData } from "./feed-loop";
 import type { FeedLoop } from "./feed-loop";
-import { describeEntry } from "./history";
+import { describeEntry, inSentence } from "./history";
 import { movesFor } from "./moves";
 import type { Standing } from "./standing";
 import { snoozeOptions } from "./times";
 
-/** What the reader did last, while nothing else has happened since. */
-export const useUndo = (loop: FeedLoop) => {
+/**
+ * What the reader did last, while nothing else has happened since. Once the loop
+ * is done, also the Agent closing it: what else the Agent did has its Undo in
+ * the timeline.
+ */
+export const useUndo = (loop: FeedLoop, standing: Standing) => {
   const data = useFeedData();
-  const last = undoableEntry(loop.history);
-  if (!last || last.entry.userId !== data.userId) {
+  const entry = undoableEntries(loop.history).find(
+    ({ entry: { userId, ...done } }) =>
+      userId === data.userId ||
+      (standing.kind === "done" &&
+        userId === null &&
+        done.type === "action_executed" &&
+        done.change.kind === "set_resolution")
+  );
+  if (!entry) {
     return null;
   }
+  const { actor, text } = describeEntry(loop, entry.entry, data);
   return {
-    label: `Undo: you ${describeEntry(loop, last.entry, data).text}`,
-    run: () => movesFor(loop).undo(last.id),
+    label: `Undo: ${inSentence(actor)} ${text}`,
+    run: () => movesFor(loop).undo(entry.id),
   };
 };
 
@@ -43,7 +55,7 @@ export function CardMoves({
   standing: Standing;
   withAssign?: boolean;
 }) {
-  const undo = useUndo(loop);
+  const undo = useUndo(loop, standing);
   const moves = movesFor(loop);
   const isOpen =
     standing.kind === "needs_you" || standing.kind === "agent_on_it";
@@ -147,7 +159,7 @@ export function QuietMove({
   loop: FeedLoop;
   standing: Standing;
 }) {
-  const undo = useUndo(loop);
+  const undo = useUndo(loop, standing);
   const move = {
     agent_on_it: null,
     done: undo && { label: "Undo", run: undo.run },
