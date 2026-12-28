@@ -1,0 +1,92 @@
+apps/api/src/lib/loop-events.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1-53
+apps/loop-engine/src/send-replies.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1-62
+apps/api/src/lib/loop-interventions.ts
+  s_bcc330d5412d5e::t_2e544210588acc 2-5,11-12,19-27,30-33,45-46,48,64-168,172-256,259-261
+  s_bcc330d5412d5e::t_b3fae300981052 169-171
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  s_bcc330d5412d5e::t_2e544210588acc 3,20,35-40,463-465
+apps/loop-engine/src/loop-pipeline/describe-loop.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1-2,38,63-72,86-88,113-117,119
+apps/loop-engine/src/loop-pipeline/eval/snapshot-input.ts
+  s_bcc330d5412d5e::t_531be3c35e7075 1,12
+apps/loop-engine/src/loop-pipeline/eval/next-steps.eval.ts
+  s_bcc330d5412d5e::t_531be3c35e7075 18-19,28,58-59
+packages/queue/src/loop-send.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 1-34
+apps/loop-engine/src/loop-pipeline/eval/propose.dataset.ts
+  s_bcc330d5412d5e::t_8f18ec07964127 2,25-26,765-816
+apps/api/src/lib/loop-actions.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 5,16,109,121,132,146,150-152,156,414,417,429,436-442,444,461,489-490,501,541-544,593-594
+  s_bcc330d5412d5e::t_2e544210588acc 31,49,236,238,251,253,255-256,659-667,703-709,712
+  s_bcc330d5412d5e::t_b3fae300981052 128-129,131,133-134,138,141,147,153-155,234-235,237,239-250,252,254,478-487
+apps/loop-engine/src/loop-pipeline/run.ts
+  s_bcc330d5412d5e::t_2e544210588acc 73,75
+packages/queue/package.json
+  s_bcc330d5412d5e::t_cd607dbefa8a14 9
+packages/schemas/src/loops.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 133-134,141-152
+  s_bcc330d5412d5e::t_b3fae300981052 268-270
+apps/loop-engine/src/loop-pipeline/eval/next-steps.dataset.ts
+  s_bcc330d5412d5e::t_8f18ec07964127 1-4,366-400
+  s_bcc330d5412d5e::t_531be3c35e7075 13-14,16-21,25-26
+apps/api/src/lib/send-reply.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 43,49,57-58,93-95,102
+apps/api/src/lib/thread-runs.ts
+  s_bcc330d5412d5e::t_f586caee19fa0e 272,276
+  s_bcc330d5412d5e::t_b3fae300981052 395-399,420-433
+  s_bcc330d5412d5e::t_2e544210588acc 11,20,62-68,83-93,219-220,243-254,274-275,277-280,287,307-319,343,346,350,381,452
+apps/api/src/lib/queue.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 15,85-102
+  s_bcc330d5412d5e::t_2e544210588acc 11-14
+apps/api/src/live-state/schema.ts
+  s_bcc330d5412d5e::t_b3fae300981052 379
+  s_bcc330d5412d5e::t_5a670ff8612fde 59
+  s_bcc330d5412d5e::t_cd607dbefa8a14 58,278-279,283-284,291-292,377-378,383-386,393-394,454,462-464,606
+apps/loop-engine/src/loop-pipeline/eval/propose.eval.ts
+  s_bcc330d5412d5e::t_8f18ec07964127 3,87,102-107
+  s_bcc330d5412d5e::t_531be3c35e7075 113-120
+apps/loop-engine/src/loop-pipeline/judge-changes.ts
+  s_bcc330d5412d5e::t_2e544210588acc 62-64
+apps/api/src/live-state/router/loop.ts
+  s_bcc330d5412d5e::t_2e544210588acc 13-17,19-26,36,40-45,51,56-58,60-63,66-68,76-80,86-99,101-104
+  s_bcc330d5412d5e::t_90abe4324d5940 59,64,100,105
+apps/api/src/lib/loop-replies.ts
+  s_bcc330d5412d5e::t_b3fae300981052 2,13,16,177,180-182
+  s_bcc330d5412d5e::t_2e544210588acc 1,3-12,14-15,17-176,178-179,183-233,235-240,242-264,267-319
+  s_bcc330d5412d5e::t_8f18ec07964127 234,241,265-266
+apps/api/src/live-state/router/loop-action.ts
+  s_bcc330d5412d5e::t_90abe4324d5940 60
+  s_bcc330d5412d5e::t_2e544210588acc 11,15-31,42-43,47,49,56-59,61
+apps/api/src/lib/loops.ts
+  s_bcc330d5412d5e::t_2e544210588acc 16,134-144
+apps/loop-engine/src/index.ts
+  s_bcc330d5412d5e::t_2e544210588acc 6,22,60-61,64,75,77-86
+packages/schemas/src/loop-history.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 1,20-22,42-44,50-88,92-93,100-120
+  s_bcc330d5412d5e::t_f586caee19fa0e 94-99
+  s_bcc330d5412d5e::t_2e544210588acc 89-91
+apps/api/src/live-state/router.ts
+  s_bcc330d5412d5e::t_2e544210588acc 883-885
+apps/loop-engine/src/loop-pipeline/propose-next-steps.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1,25,28-30,43-44,56-59,61-63
+apps/api/src/lib/loop-runs.ts
+  s_bcc330d5412d5e::t_2e544210588acc 33-35,117-119,123-130,133-148,151,156-164,177,180-181,187,229,243,267-269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1efdfbbb96750e6c70c1576428d095a82c6ba1d1",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
