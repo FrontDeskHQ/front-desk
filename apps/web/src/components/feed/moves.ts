@@ -23,17 +23,6 @@ const attempt = async (
 
 /** Everything the reader can do on a loop from the feed. */
 export const movesFor = ({ id: loopId }: Pick<FeedLoop, "id">) => ({
-  accept: ({ id: actionId, updatedAt }: FeedAction) =>
-    attempt("do that", async () => {
-      const { reason, status } = await mutate.loopAction.accept({
-        actionId,
-        updatedAt,
-      });
-      // Approved, but by now it isn't safe to do.
-      if (status !== "executed") {
-        throw new Error(reason);
-      }
-    }),
   assign: (ownerUserId: string) =>
     attempt("assign it", () => mutate.loop.assign({ loopId, ownerUserId })),
   cancelSend: () =>

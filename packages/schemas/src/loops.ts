@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import type { ActionKind } from "./signals";
-
 export const loopResolutionSchema = z.enum([
   "unresolved",
   "answered",
@@ -138,10 +136,10 @@ export interface ConcernEvent {
   messageIds: string[];
 }
 
-/** A person decided about something the Agent suggested. */
+/** A person turned down something the Agent suggested, or took it back. */
 export interface HumanDecisionEvent {
   change: LoopChange;
-  decision: "approved" | "rejected" | "undone";
+  decision: "rejected" | "undone";
   kind: "human_decision";
 }
 
@@ -163,11 +161,6 @@ export const loopWitnessSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("team_stated"), messageId: z.string() }),
 ]);
 export type LoopWitness = z.infer<typeof loopWitnessSchema>;
-
-/** Whether it is enough to resolve a loop without a person. */
-export const isConclusiveWitness = (
-  witness: LoopWitness | null | undefined
-): boolean => Boolean(witness) && witness?.kind !== "team_stated";
 
 const relatedEntitySchema = z.object({
   externalKey: z.string(),
@@ -310,34 +303,6 @@ export const isRejectedLoopChange = (
   (rejected.kind === "set_title" && change.kind === "set_title");
 
 /**
- * The autonomy setting that covers a change. Null when it always runs, because
- * it only changes what the Agent tracks, never what anyone is told.
- */
-export const autonomyKindOf = (change: LoopChange): ActionKind | null => {
-  switch (change.kind) {
-    case "add_label":
-    case "remove_label": {
-      return "apply_label";
-    }
-    case "mark_owed":
-    case "set_blocker": {
-      return null;
-    }
-    case "set_resolution": {
-      // Withdrawn is a fact: the action gate checks every concern. And a loop
-      // that is wrongly left resolved closes on the team's next reply, which
-      // forgets the customers it still fails for.
-      return change.to === "withdrawn" || change.to === "unresolved"
-        ? null
-        : change.kind;
-    }
-    default: {
-      return change.kind;
-    }
-  }
-};
-
-/**
  * Only a waiting action can change. A rejected one is kept as evidence, and a
  * dropped one failed an action gate, so nobody is ever shown it.
  */
@@ -431,8 +396,6 @@ export interface LoopActionExecution {
 export type LoopAsk =
   /** Drafts that wait, one or several. */
   | { actionIds: string[]; kind: "send_replies" }
-  /** A change to the loop that waits. */
-  | { actionId: string; kind: "decide" }
   /** The Agent has nothing to propose, so the owner has to write. */
   | { concernIds: string[]; kind: "write_reply" };
 
@@ -454,18 +417,10 @@ export interface AskedLoop {
 /** Runs take seconds. One that keeps failing must not hide a customer. */
 export const LATE_RUN_MS = 10 * 60_000;
 
-/** The smaller changes to a loop. Whoever waits for a reply comes before them. */
-const DETAILS: LoopChange["kind"][] = [
-  "set_title",
-  "add_label",
-  "remove_label",
-  "set_priority",
-];
-
 /**
  * What the loop asks of its owner, or null when it needs nothing. Computed
- * from what waits, so the question and its button can't disagree. What depends
- * on another action, and the Agent's own bookkeeping, is never the question.
+ * from what waits, so the question and its button can't disagree. The Agent
+ * changes the loop itself without asking.
  */
 export const loopAsk = (
   { actions, blocker, concerns, pendingSince, resolution }: AskedLoop,
@@ -482,20 +437,6 @@ export const loopAsk = (
   );
   if (replies.length > 0) {
     return { actionIds: replies.map(({ id }) => id), kind: "send_replies" };
-  }
-
-  const decide = (kinds: LoopChange["kind"][]): LoopAsk | null => {
-    for (const kind of kinds) {
-      const action = waiting.find(({ change }) => change.kind === kind);
-      if (action) {
-        return { actionId: action.id, kind: "decide" };
-      }
-    }
-    return null;
-  };
-  const resolve = decide(["set_resolution"]);
-  if (resolve) {
-    return resolve;
   }
 
   const beingAnswered = new Set(
@@ -515,15 +456,14 @@ export const loopAsk = (
   const mayStillPropose =
     pendingSince !== null &&
     now.getTime() - new Date(pendingSince).getTime() < LATE_RUN_MS;
-  if (toAnswer.length > 0 && !mayStillPropose) {
-    return { concernIds: toAnswer.map(({ id }) => id), kind: "write_reply" };
-  }
-  return decide(DETAILS);
+  return toAnswer.length > 0 && !mayStillPropose
+    ? { concernIds: toAnswer.map(({ id }) => id), kind: "write_reply" }
+    : null;
 };
 
 /**
  * Tells questions apart. What the Agent wrote for one must never be shown with
- * another, also when a suggestion or a draft changed and kept its id.
+ * another, also when a draft changed and kept its id.
  */
 export const loopAskKey = (
   ask: LoopAsk,
@@ -541,11 +481,6 @@ export const loopAskKey = (
     }
     case "write_reply": {
       return `${ask.kind}:${[...ask.concernIds].sort().join(",")}`;
-    }
-    case "decide": {
-      const change = actions.find(({ id }) => id === ask.actionId)?.change;
-      const value = change && "to" in change ? change.to : "";
-      return `${ask.kind}:${ask.actionId}:${change?.kind}:${value}`;
     }
     default: {
       return ask satisfies never;

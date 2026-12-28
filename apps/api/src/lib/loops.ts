@@ -150,7 +150,6 @@ export const runReadLoop = async (
         status: loopActionStatusSchema.parse(action.status),
         updatedAt: action.updatedAt.toISOString(),
       })),
-    autonomy: readActionAutonomy(organization?.settings),
     blocker: loopBlockerSchema.nullable().parse(loop.blocker),
     card: loop.card,
     concerns: concerns.map(
@@ -189,6 +188,7 @@ export const runReadLoop = async (
     organizationId,
     pendingSince: loop.pendingSince?.toISOString() ?? null,
     priority: loopPrioritySchema.nullable().parse(loop.priority),
+    replyAutonomy: readActionAutonomy(organization?.settings).reply,
     regressionOf: regressionOf ? { title: regressionOf.title } : null,
     resolution: loopResolutionSchema.parse(loop.resolution),
     threads,

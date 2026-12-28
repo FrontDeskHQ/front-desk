@@ -10,8 +10,8 @@
  *   2. Needs you: one timeline that reads past → now → next (2026-12-12). The
  *      history (folded by importance, not age: see `rowsOf`) runs into a "now"
  *      step: where things stand, then the move as an instruction ("Send Priya
- *      the fix."), where the collapsed row asks a question. What does the move
- *      hangs off that step on a dashed rail: the draft, or the decision.
+ *      the fix."), where the collapsed row asks a question. The draft hangs off
+ *      that step on a dashed rail.
  *   3. Every other standing: one line, the history, then its move.
  *
  * Why, and what was rejected: README.md.
@@ -21,7 +21,6 @@ import { Link } from "@tanstack/react-router";
 import { formatExternalEntityLabel } from "@workspace/schemas/external-issue";
 import { loopPrioritySchema } from "@workspace/schemas/loops";
 import { Avatar } from "@workspace/ui/components/avatar";
-import { ActionButton } from "@workspace/ui/components/button";
 import {
   PriorityIndicator,
   priorityText,
@@ -34,13 +33,12 @@ import { buildThreadParam } from "~/utils/thread";
 
 import { CardMoves, QuietMove } from "./action-bar";
 import { PILL } from "./card-pieces";
-import { cardTextOf, decisionLabel, decisionOf, quietLine } from "./card-text";
+import { cardTextOf, quietLine } from "./card-text";
 import { DraftComposer } from "./draft-composer";
 import { customerOf, threadsOf, useFeedData } from "./feed-loop";
-import type { FeedAction, FeedLoop } from "./feed-loop";
+import type { FeedLoop } from "./feed-loop";
 import { historyOf } from "./history";
 import type { HistoryLine } from "./history";
-import { movesFor } from "./moves";
 import { repliesOf } from "./replies";
 import { AgentText, mentionIds } from "./rich-text";
 import { Sending } from "./sending";
@@ -394,7 +392,6 @@ function NextStep({
   loop,
 }: { loop: FeedLoop } & Extract<Standing, { kind: "needs_you" }>) {
   const { move, now } = cardTextOf(loop, ask);
-  const action = decisionOf(loop, ask);
   return (
     <div className="flex flex-col gap-3">
       <div>
@@ -408,39 +405,7 @@ function NextStep({
         </p>
         <StoppedNote loop={loop} ask={ask} />
       </div>
-      {action ? (
-        <Decision loop={loop} action={action} />
-      ) : (
-        <DraftComposer loop={loop} replies={repliesOf(loop, ask)} />
-      )}
-    </div>
-  );
-}
-
-/** A suggested change to the loop: why, and yes or no. */
-function Decision({ action, loop }: { action: FeedAction; loop: FeedLoop }) {
-  const moves = movesFor(loop);
-  return (
-    <div className="flex items-end gap-4">
-      <p className="min-w-0 flex-1 text-foreground-secondary text-sm">
-        {action.reason}
-      </p>
-      <div className="flex shrink-0 items-center gap-1">
-        <ActionButton
-          size="sm"
-          variant="secondary"
-          onClick={() => moves.reject(action)}
-        >
-          Reject
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant="primary"
-          onClick={() => moves.accept(action)}
-        >
-          {decisionLabel(loop, action)}
-        </ActionButton>
-      </div>
+      <DraftComposer loop={loop} replies={repliesOf(loop, ask)} />
     </div>
   );
 }

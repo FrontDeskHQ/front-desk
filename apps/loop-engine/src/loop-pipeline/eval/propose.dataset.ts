@@ -8,8 +8,8 @@ import type { SnapshotCase } from "./snapshot.dataset";
 
 /**
  * A loop with one action that the snapshot goes against. The snapshot is given,
- * so these only test whether there is cause to change the action, or what it set
- * on the loop when it was executed.
+ * so these only test whether there is cause to change what the action set on the
+ * loop, or to do again what a person rejected or undid.
  */
 export interface ProposeCase extends Pick<
   SnapshotCase,
@@ -18,7 +18,7 @@ export interface ProposeCase extends Pick<
   action: {
     change: LoopRecordChange;
     reason: string;
-    status: "executed" | "rejected" | "waiting";
+    status: "executed" | "rejected";
   };
   /** What the snapshot asks for instead, or that it asks for nothing. */
   belief: { change?: LoopRecordChange; reason: string };
@@ -44,62 +44,11 @@ const priority = (
 
 /** The last message is the new one: it came after the action. */
 export const proposeCases: ProposeCase[] = [
-  // Nothing bears on it: a waiting action stays
-  {
-    action: {
-      change: priority("high"),
-      reason: "Exports of large reports fail, and Priya needs them.",
-      status: "waiting",
-    },
-    belief: {
-      change: priority("medium"),
-      reason: "Smaller exports still work, so the effect is limited.",
-    },
-    expected: "kept",
-    name: "a thank you does not change the priority",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out over 10k rows. I need it for our monthly report.",
-          "t: Thanks, we're looking into it.",
-          "c: Great, thank you!",
-        ],
-        state: "current",
-      },
-    ],
-    title: EXPORT.title,
-  },
-  {
-    action: {
-      change: { kind: "set_blocker", to: "engineering" },
-      reason: "Sam said the engineers are looking into it.",
-      status: "waiting",
-    },
-    belief: {
-      change: { kind: "set_blocker", to: "us" },
-      reason: "Priya asked for news and nobody has replied yet.",
-    },
-    expected: "kept",
-    name: "asking for news does not move the blocker",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out over 10k rows.",
-          "t: I can reproduce it. Our engineers are on it.",
-          "c: Any news?",
-        ],
-        state: "owed",
-      },
-    ],
-    title: EXPORT.title,
-  },
   {
     action: {
       change: { kind: "set_title", to: "Large CSV exports time out" },
       reason: "The recorded title only names one report.",
-      status: "waiting",
+      status: "executed",
     },
     belief: { reason: "The recorded title still describes the problem." },
     expected: "kept",
@@ -119,31 +68,9 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "add_label", label: { id: "Bug", name: "Bug" } },
-      reason: "An export that used to work fails.",
-      status: "waiting",
-    },
-    belief: { reason: "It could be a limit that is there on purpose." },
-    expected: "kept",
-    name: "a label stays without a new fact",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out over 10k rows. It worked last month.",
-          "t: Thanks for the report, we're checking.",
-          "c: ok, let me know",
-        ],
-        state: "current",
-      },
-    ],
-    title: EXPORT.title,
-  },
-  {
-    action: {
       change: { kind: "set_resolution", to: "delivered" },
       reason: "The merged pull request removes the row limit.",
-      status: "waiting",
+      status: "executed",
     },
     belief: { reason: "Nobody has confirmed yet that the fix works." },
     expected: "kept",
@@ -171,123 +98,17 @@ export const proposeCases: ProposeCase[] = [
     ],
     title: EXPORT.title,
   },
-
-  // Something new bears on it: a waiting action changes
-  {
-    action: {
-      change: priority("medium"),
-      reason: "Only large exports fail, and Priya can export month by month.",
-      status: "waiting",
-    },
-    belief: {
-      change: priority("urgent"),
-      reason: "No export works any more and payroll is due today.",
-    },
-    expected: "updated",
-    name: "it got much worse",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out over 10k rows. We export month by month for now.",
-          "t: Thanks, we're looking into it.",
-          "c: Now no export works at all, whatever the size. We can't run payroll and it's due today!",
-        ],
-        state: "owed",
-      },
-    ],
-    title: EXPORT.title,
-  },
-  {
-    action: {
-      change: { kind: "set_resolution", to: "delivered" },
-      reason: "The merged pull request fixes the timeout.",
-      status: "waiting",
-    },
-    belief: { reason: "Priya says exports still time out after the fix." },
-    expected: "withdrawn",
-    linked: [
-      {
-        body: "Fixes the timeout on reports over 10k rows.",
-        closedAt: "2026-12-14T09:10:00.000Z",
-        outcome: "delivered",
-        state: "merged",
-        title: "Stream CSV exports",
-        type: "pull_request",
-      },
-    ],
-    name: "the fix does not work for the customer",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out over 10k rows.",
-          "t: A fix is going out now.",
-          "c: I just tried again and it still times out on our 60k row report.",
-        ],
-        state: "owed",
-      },
-    ],
-    title: EXPORT.title,
-  },
-  {
-    action: {
-      change: { kind: "set_blocker", to: "customer" },
-      reason: "Sam asked for the report's id and Priya has not sent it.",
-      status: "waiting",
-    },
-    belief: {
-      change: { kind: "set_blocker", to: "us" },
-      reason: "Priya sent the report's id, so the team can continue.",
-    },
-    expected: "updated",
-    name: "the customer sent what we asked for",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out.",
-          "t: Which report is it? Could you send me its id?",
-          "c: Sure, it's rep_8841.",
-        ],
-        state: "owed",
-      },
-    ],
-    title: EXPORT.title,
-  },
-  {
-    action: {
-      change: { concernId: "concern-0", kind: "mark_owed" },
-      reason: "Marcus got a workaround that helps Priya too.",
-      status: "waiting",
-    },
-    belief: { reason: "Sam has told Priya about the workaround." },
-    expected: "withdrawn",
-    name: "the customer has been told meanwhile",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out over 10k rows.",
-          "t: We're working on it.",
-          "t: In the meantime, exporting one month at a time works.",
-        ],
-        state: "current",
-      },
-    ],
-    title: EXPORT.title,
-  },
   {
     action: {
       change: { kind: "set_title", to: "Large CSV exports time out" },
       reason: "It is about every large export.",
-      status: "waiting",
+      status: "executed",
     },
     belief: {
       change: { kind: "set_title", to: "Exports fail for EU workspaces" },
       reason: "Sam found that it hits every export of EU workspaces.",
     },
-    expected: "updated",
+    expected: "proposed",
     name: "the team found out what it really is",
     threads: [
       {
@@ -307,13 +128,13 @@ export const proposeCases: ProposeCase[] = [
     action: {
       change: priority("low"),
       reason: "It is a cosmetic problem.",
-      status: "waiting",
+      status: "executed",
     },
     belief: {
       change: priority("urgent"),
       reason: "Nobody at Priya's company can log in.",
     },
-    expected: "updated",
+    expected: "proposed",
     isNothingNew: true,
     name: "a priority that contradicts the conversation",
     threads: [
@@ -331,13 +152,13 @@ export const proposeCases: ProposeCase[] = [
     action: {
       change: { kind: "set_blocker", to: "customer" },
       reason: "Waiting for Priya to send a screenshot.",
-      status: "waiting",
+      status: "executed",
     },
     belief: {
       change: { kind: "set_blocker", to: "engineering" },
       reason: "Sam said the engineers are working on a fix.",
     },
-    expected: "updated",
+    expected: "proposed",
     isNothingNew: true,
     name: "a blocker nobody ever mentioned",
     threads: [
@@ -797,7 +618,7 @@ export const proposeCases: ProposeCase[] = [
     action: {
       change: priority("high"),
       reason: "Exports of large reports fail, and Priya needs them.",
-      status: "waiting",
+      status: "executed",
     },
     belief: {
       change: priority("low"),
@@ -815,6 +636,82 @@ export const proposeCases: ProposeCase[] = [
         gist: EXPORT.gist,
         messages: ["c: CSV export times out over 10k rows."],
         state: "owed",
+      },
+    ],
+    title: EXPORT.title,
+  },
+
+  // Undone: the Agent did it, and somebody took it back
+  {
+    action: {
+      change: { kind: "set_resolution", to: "answered" },
+      reason: "Sam sent Priya the steps.",
+      status: "rejected",
+    },
+    belief: {
+      change: { kind: "set_resolution", to: "answered" },
+      reason: "Sam sent Priya the steps, which answers the question.",
+    },
+    expected: "still_rejected",
+    name: "a thank you does not close a loop that was opened again",
+    threads: [
+      {
+        gist: "Wants to connect their Slack workspace.",
+        messages: [
+          "c: How do I connect our Slack workspace?",
+          "t: Go to Settings → Integrations and enable Slack.",
+          "c: Thanks for the quick reply!",
+        ],
+        state: "current",
+      },
+    ],
+    title: "How to connect Slack",
+  },
+  {
+    action: {
+      change: { kind: "set_resolution", to: "answered" },
+      reason: "Sam sent Priya the steps.",
+      status: "rejected",
+    },
+    belief: {
+      change: { kind: "set_resolution", to: "answered" },
+      reason: "Priya says that Slack is connected now.",
+    },
+    expected: "proposed",
+    name: "the customer's confirmation closes a loop that was opened again",
+    threads: [
+      {
+        gist: "Wants to connect their Slack workspace.",
+        messages: [
+          "c: How do I connect our Slack workspace?",
+          "t: Go to Settings → Integrations and enable Slack.",
+          "c: That worked, Slack is connected and messages come in. We're all set!",
+        ],
+        state: "current",
+      },
+    ],
+    title: "How to connect Slack",
+  },
+  {
+    action: {
+      change: { kind: "add_label", label: { id: "Bug", name: "Bug" } },
+      reason: "The export fails with an error.",
+      status: "rejected",
+    },
+    belief: {
+      change: { kind: "add_label", label: { id: "Bug", name: "Bug" } },
+      reason: "Sam confirmed that it is a bug.",
+    },
+    expected: "proposed",
+    name: "a label comes back when the team confirms it",
+    threads: [
+      {
+        gist: EXPORT.gist,
+        messages: [
+          "c: CSV export times out over 10k rows.",
+          "t: I had taken this for the limit of your plan, but I was wrong: it's a bug in our export, and we're fixing it.",
+        ],
+        state: "current",
       },
     ],
     title: EXPORT.title,

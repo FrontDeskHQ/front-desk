@@ -1,13 +1,10 @@
 import type { ServerDB } from "@live-state/sync/server";
 import {
-  autonomyKindOf,
   concernStateSchema,
   isConcernEvent,
-  isConclusiveWitness,
   isLoopReply,
-  isRejectedLoopChange,
+  isSameLoopChange,
   loopBlockerSchema,
-  loopChangeTarget,
   loopPrioritySchema,
   loopResolutionSchema,
   withoutDeletedThreads,
@@ -15,7 +12,6 @@ import {
 import type {
   ConcernEvent,
   LoopActionExecution,
-  LoopActionStatus,
   LoopBefore,
   LoopChange,
   LoopRecordChange,
@@ -163,6 +159,60 @@ const hasUnseenMessages = async (
   );
 };
 
+/** When the run began that reopened the loop, unless it was resolved since. */
+const reopenedAt = async (
+  trx: Db,
+  { loopId }: LoopRef
+): Promise<Date | null> => {
+  const [actions, runs] = await Promise.all([
+    trx.loopAction.where({ loopId, status: "executed" }).get(),
+    trx.loopRun.where({ loopId }).get(),
+  ]);
+  const last = actions
+    .filter(({ change }) => change.kind === "set_resolution")
+    .toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())
+    .at(-1);
+  if (
+    last?.change.kind !== "set_resolution" ||
+    last.change.to !== "unresolved"
+  ) {
+    return null;
+  }
+  const run = runs.find((row) =>
+    row.actions?.some(({ actionId }) => actionId === last.id)
+  );
+  return run?.startedAt ?? last.updatedAt;
+};
+
+/** Why the loop can't get this resolution, whoever wants it. */
+const resolutionFailure = async (
+  trx: Db,
+  change: ResolutionChange,
+  loop: LoopRef
+): Promise<string | null> => {
+  if (change.to === "withdrawn" || change.to === "unresolved") {
+    const concerns = await concernsOf(trx, loop);
+    const isWithdrawn = concerns.every(({ state }) => state === "withdrawn");
+    if (change.to === "withdrawn") {
+      return isWithdrawn ? null : "A customer still needs it.";
+    }
+    return isWithdrawn ? "No customer needs it any more." : null;
+  }
+  if (change.to === "declined" && change.witness?.kind !== "team_stated") {
+    return "Nobody on the team said no to it.";
+  }
+  const [at, since] = await Promise.all([
+    witnessedAt(trx, change, loop),
+    reopenedAt(trx, loop),
+  ]);
+  if (!at) {
+    return "Nothing shows that it is resolved.";
+  }
+  return since && at <= since
+    ? "What shows it is from before the loop was reopened."
+    : null;
+};
+
 /**
  * The action gates: why this change is not safe to make, whoever would make it.
  * Null when it is. See Action gate in CONTEXT.md.
@@ -174,22 +224,7 @@ const gateFailure = async (
 ): Promise<string | null> => {
   switch (change.kind) {
     case "set_resolution": {
-      if (change.to === "delivered") {
-        return (await witnessedAt(trx, change, loop))
-          ? null
-          : "Nothing shows that it was delivered.";
-      }
-      if (change.to === "withdrawn" || change.to === "unresolved") {
-        const concerns = await concernsOf(trx, loop);
-        const isWithdrawn = concerns.every(
-          ({ state }) => state === "withdrawn"
-        );
-        if (change.to === "withdrawn") {
-          return isWithdrawn ? null : "A customer still needs it.";
-        }
-        return isWithdrawn ? "No customer needs it any more." : null;
-      }
-      return null;
+      return await resolutionFailure(trx, change, loop);
     }
     case "set_blocker": {
       const row = await trx.loop.one(loop.loopId).get();
@@ -254,13 +289,23 @@ export const replyObstacle = async (
   return failure ? { outcome: "dropped", reason: failure } : unseen;
 };
 
-/** Why the Agent can't send a reply by itself. Null when it can. */
+/** Why the Agent may not send a reply by itself. Null when it may. */
 const replyHoldReason = async (
   trx: Db,
-  { sources }: LoopReply,
+  reply: LoopReply,
   { loopId, organizationId }: LoopRef
 ): Promise<string | null> => {
-  if (sources.length === 0) {
+  const rejected = await trx.loopAction
+    .where({ loopId, status: "rejected" })
+    .get();
+  if (rejected.some(({ change }) => isSameLoopChange(change, reply))) {
+    return "Somebody rejected this before.";
+  }
+  const organization = await trx.organization.one(organizationId).get();
+  if (readActionAutonomy(organization?.settings).reply !== "auto") {
+    return "The team decides about replies.";
+  }
+  if (reply.sources.length === 0) {
     return "Nothing in the docs backs it.";
   }
   const owner = (await trx.loop.one(loopId).get())?.ownerUserId;
@@ -271,66 +316,6 @@ const replyHoldReason = async (
   return (await trx.user.one(owner).get())?.name
     ? null
     : "The loop's owner has no name to send it as.";
-};
-
-/** Why the Agent may not make this change by itself. Null when it may. */
-const holdReason = async (
-  trx: Db,
-  change: LoopChange,
-  loop: LoopRef
-): Promise<string | null> => {
-  const actions = (
-    await trx.loopAction.where({ loopId: loop.loopId }).get()
-  ).toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
-  if (
-    actions.some(
-      (action) =>
-        action.status === "rejected" &&
-        isRejectedLoopChange(action.change, change)
-    )
-  ) {
-    return "Somebody rejected this before.";
-  }
-  const kind = autonomyKindOf(change);
-  if (!kind) {
-    return null;
-  }
-  const organization = await trx.organization.one(loop.organizationId).get();
-  if (readActionAutonomy(organization?.settings)[kind] !== "auto") {
-    return "The team decides about this kind of action.";
-  }
-  if (isLoopReply(change)) {
-    return await replyHoldReason(trx, change, loop);
-  }
-  const last = actions.findLast(
-    (action) =>
-      action.status === "executed" &&
-      loopChangeTarget(action.change) === loopChangeTarget(change)
-  );
-  const isReopened =
-    last?.change.kind === "set_resolution" && last.change.to === "unresolved";
-  // Resolving a loop that somebody agreed to reopen is what they wait for.
-  if (last?.decidedByUserId && !isReopened) {
-    return "It goes against what somebody accepted.";
-  }
-  if (change.kind !== "set_resolution") {
-    return null;
-  }
-  switch (change.to) {
-    case "answered":
-    case "delivered": {
-      const at = await witnessedAt(trx, change, loop);
-      if (!at || !isConclusiveWitness(change.witness)) {
-        return "Neither a customer nor finished linked work confirms it.";
-      }
-      return isReopened && at <= last.updatedAt
-        ? "What confirms it is from before the loop was reopened."
-        : null;
-    }
-    default: {
-      return "Only a person closes a loop this way.";
-    }
-  }
 };
 
 /** Makes the change on the loop. Returns what it replaced. */
@@ -439,7 +424,10 @@ export const isByPerson = ({
 }: Pick<LoopAction, "createdByUserId" | "editedByUserId">): boolean =>
   Boolean(createdByUserId ?? editedByUserId);
 
-/** Runs one waiting action through the gates, then executes it unless held. */
+/**
+ * Runs one waiting action through the gates, then executes it. Only a reply can
+ * be held for a person: what stays inside the team never asks.
+ */
 export const executeAction = async (
   trx: Db,
   action: LoopAction,
@@ -488,7 +476,10 @@ export const executeAction = async (
   if (!acceptedByUserId && isByPerson(action)) {
     return finish("waiting", "A person is working on this draft.");
   }
-  const hold = acceptedByUserId ? null : await holdReason(trx, change, loop);
+  const hold =
+    isLoopReply(change) && !acceptedByUserId
+      ? await replyHoldReason(trx, change, loop)
+      : null;
   if (hold) {
     return finish("waiting", hold);
   }
@@ -528,8 +519,8 @@ export const readWaitingActions = async (
 
 /**
  * The execute block (ADR 0027): puts everything that waits on the loop through
- * the action gates and the autonomy settings, also what earlier runs left. Call
- * it in a transaction that holds the loop.
+ * the action gates, also what earlier runs left, and holds the replies that a
+ * person has to send. Call it in a transaction that holds the loop.
  */
 export const executeWaitingActions = async (
   trx: Db,
@@ -628,21 +619,15 @@ export const requireLoopAction = async (
 };
 
 /**
- * A person accepts or rejects a waiting action, and what depends on it follows.
- * An accepted action still goes through the gates, so it can be dropped. Holds
- * the loop, so it never crosses a run that is finishing.
+ * A person rejects a waiting action, and what depends on it follows. Holds the
+ * loop, so it never crosses a run that is finishing.
  */
-export const runDecideLoopAction = async (
+export const runRejectLoopAction = async (
   db: Db,
   { id: actionId, loopId, organizationId }: LoopAction,
-  {
-    decision,
-    updatedAt,
-    userId,
-  }: { decision: "accept" | "reject"; updatedAt: Date; userId: string }
-): Promise<{ reason: string; status: LoopActionStatus }> => {
-  const executions: ExecutionToRecord[] = [];
-  const decided = await withLockedLoop(loopId, async (trx) => {
+  { updatedAt, userId }: { updatedAt: Date; userId: string }
+): Promise<void> => {
+  await withLockedLoop(loopId, async (trx) => {
     const loop = { loopId, organizationId };
     // Read again: it can have changed while this waited for the loop.
     const action = await requireLoopAction(trx, actionId);
@@ -658,57 +643,29 @@ export const runDecideLoopAction = async (
     if (action.sendAt) {
       throw errors.conflict("REPLY_ON_ITS_WAY", "This reply is being sent");
     }
-    if (decision === "accept" && isLoopReply(action.change)) {
-      throw errors.badRequest(
-        "LOOP_ACTION_IS_A_REPLY",
-        "Send a reply instead of accepting it"
-      );
-    }
-    let result: { reason: string; status: LoopActionStatus };
-    if (decision === "accept") {
-      const execution = await executeAction(trx, action, {
-        ...loop,
-        acceptedByUserId: userId,
-      });
-      executions.push({ ...execution, dependsOnActionId: null, isNew: false });
-      const { outcome, reason } = execution;
-      if (outcome === "waiting") {
-        throw errors.conflict(
-          "LOOP_ACTION_DEPENDS_ON_ANOTHER",
-          "Another action has to be accepted first"
-        );
-      }
-      result = { reason, status: outcome };
-    } else {
-      await trx.loopAction.update(actionId, {
-        decidedByUserId: userId,
-        status: "rejected",
-        updatedAt: new Date(),
-      });
-      result = { reason: "Somebody rejected it.", status: "rejected" };
-    }
+    await trx.loopAction.update(actionId, {
+      decidedByUserId: userId,
+      status: "rejected",
+      updatedAt: new Date(),
+    });
+    const dependents: ExecutionToRecord[] = [];
     for (const dependent of await readWaitingActions(trx, loopId)) {
       if (dependent.dependsOnActionId === actionId) {
-        executions.push({
+        dependents.push({
           ...(await executeAction(trx, dependent, loop)),
           dependsOnActionId: actionId,
           isNew: false,
         });
       }
     }
-    await (decision === "accept"
-      ? recordExecutions(trx, loop, executions, userId)
-      : recordRejection(trx, loop, { action, dependents: executions, userId }));
+    await recordRejection(trx, loop, { action, dependents, userId });
     // Dropping one's own words says nothing to the Agent.
-    if (result.status !== "dropped" && !action.createdByUserId) {
+    if (!action.createdByUserId) {
       await recordHumanDecision(trx, loop, {
         change: action.change,
-        decision: decision === "accept" ? "approved" : "rejected",
+        decision: "rejected",
       });
     }
-    return result;
   });
   wakeLoop(loopId);
-  await queueRepliedThreads(db, executions);
-  return decided;
 };

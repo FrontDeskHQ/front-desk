@@ -174,8 +174,24 @@ const resolutionOf = (
   ) {
     return { reason: "Every concern was withdrawn.", value: "withdrawn" };
   }
+  const shownBy = witnessOf(witness?.value, description);
+  // Only a teammate can say no. Until one has, the customer waits for an answer.
+  if (
+    value === "declined" &&
+    loop.resolution !== "declined" &&
+    shownBy?.kind !== "team_stated"
+  ) {
+    return {
+      blocker: {
+        reason: "Nobody has told the customers that it won't be done.",
+        value: "us",
+      },
+      reason: `Nobody on the team has said no to it yet. ${reason}`,
+      value: "unresolved",
+    };
+  }
   if (value !== "unresolved") {
-    return { reason, value, witness: witnessOf(witness?.value, description) };
+    return { reason, value, witness: shownBy };
   }
   if (!blocker) {
     throw new Error("An unresolved loop has no blocker");

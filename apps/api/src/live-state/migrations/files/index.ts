@@ -9,6 +9,7 @@ import m007 from "./007_drop_custom_instructions_and_agent_chat";
 import m008 from "./008_drop_thread_status_and_read";
 import m009 from "./009_drop_thread_labels_and_priority";
 import m010 from "./010_drop_thread_assignee";
+import m011 from "./011_drop_internal_action_autonomy";
 
 export const migrations: Migration[] = [
   m001,
@@ -21,4 +22,5 @@ export const migrations: Migration[] = [
   m008,
   m009,
   m010,
+  m011,
 ];

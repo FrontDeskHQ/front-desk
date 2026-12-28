@@ -5,14 +5,13 @@ import {
 } from "@workspace/schemas/loops";
 import type { LoopAsk, LoopCard } from "@workspace/schemas/loops";
 
-import { changeWords } from "./changes";
 import {
   customerOf,
   customerOfConcern,
   firstName,
   nameList,
 } from "./feed-loop";
-import type { FeedAction, FeedAuthor, FeedData, FeedLoop } from "./feed-loop";
+import type { FeedAuthor, FeedData, FeedLoop } from "./feed-loop";
 import { describeEntry } from "./history";
 import type { Standing } from "./standing";
 import { untilWords } from "./times";
@@ -35,7 +34,7 @@ const mentions = (loop: FeedLoop, concernIds: readonly string[]): string => {
   return nameList([...people.values()].map(mention)) || "the customer";
 };
 
-/** Whose concerns the question is about. Everyone's, when it is about the loop. */
+/** Whose concerns the question is about. */
 const askedAbout = (loop: FeedLoop, ask: LoopAsk): string[] => {
   switch (ask.kind) {
     case "send_replies": {
@@ -46,9 +45,6 @@ const askedAbout = (loop: FeedLoop, ask: LoopAsk): string[] => {
     }
     case "write_reply": {
       return ask.concernIds;
-    }
-    case "decide": {
-      return withoutDeletedThreads(loop.concerns).map(({ id }) => id);
     }
     default: {
       return ask satisfies never;
@@ -66,25 +62,11 @@ const plainMove = (loop: FeedLoop, ask: LoopAsk): string => {
     case "write_reply": {
       return `Write ${mentions(loop, ask.concernIds)} a reply`;
     }
-    case "decide": {
-      const change = decisionOf(loop, ask)?.change;
-      return change && !isLoopReply(change)
-        ? capitalize(changeWords(loop, change).infinitive)
-        : "Decide about it";
-    }
     default: {
       return ask satisfies never;
     }
   }
 };
-
-export const decisionOf = (
-  loop: FeedLoop,
-  ask: LoopAsk
-): FeedAction | undefined =>
-  ask.kind === "decide"
-    ? loop.actions.find(({ id }) => id === ask.actionId)
-    : undefined;
 
 /**
  * What the Agent wrote for this very question. When it hasn't written that yet,
@@ -102,31 +84,6 @@ export const cardTextOf = (loop: FeedLoop, ask: LoopAsk): CardText => {
     move: `${move}.`,
     now: "",
   };
-};
-
-/** What the main button of a decision says. */
-export const decisionLabel = (loop: FeedLoop, action: FeedAction): string => {
-  const { change } = action;
-  switch (change.kind) {
-    case "set_title": {
-      return "Rename it";
-    }
-    case "set_priority": {
-      return `Set to ${change.to}`;
-    }
-    case "add_label": {
-      return "Add label";
-    }
-    case "remove_label": {
-      return "Remove label";
-    }
-    case "set_resolution": {
-      return capitalize(changeWords(loop, change).infinitive.split(",")[0]);
-    }
-    default: {
-      return "Approve";
-    }
-  }
 };
 
 /** Why nothing is asked of the reader. */

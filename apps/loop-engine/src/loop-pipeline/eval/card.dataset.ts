@@ -1,5 +1,3 @@
-import type { LoopRecordChange } from "@workspace/schemas/loops";
-
 import type { SnapshotCase } from "./snapshot.dataset";
 
 /** A loop that asks its owner one thing. */
@@ -7,9 +5,7 @@ export interface CardCase extends Pick<
   SnapshotCase,
   "linked" | "threads" | "title"
 > {
-  /** What waits. With neither, the owner has to write. */
-  decide?: { change: LoopRecordChange; reason: string };
-  /** By position of the thread. */
+  /** By position of the thread. Without any, the owner has to write. */
   drafts?: Record<number, { draft: string; missing?: string }>;
   /** What the run found out about the docs, for a reply nobody drafted. */
   docs?: string;
@@ -107,68 +103,6 @@ export const cardCases: CardCase[] = [
       },
     ],
     title: "Volume pricing for 400 seats",
-  },
-  {
-    decide: {
-      change: { kind: "set_resolution", to: "delivered" },
-      reason: "Sam told Priya that the fix is live.",
-    },
-    name: "a resolution to approve",
-    requirement:
-      "Asks to mark it as fixed or done, because Sam said that the fix is live. Does not claim that a customer confirmed it.",
-    threads: [
-      {
-        gist: EXPORT.gist,
-        messages: [
-          "c: CSV export times out over 10k rows.",
-          "t: The fix is live now, exports of any size work.",
-        ],
-        state: "current",
-      },
-    ],
-    title: EXPORT.title,
-  },
-  {
-    decide: {
-      change: { kind: "set_resolution", to: "answered" },
-      reason: "Sam sent Priya the steps, which answers the question.",
-    },
-    name: "an answer that was sent",
-    requirement:
-      "Says that Priya got the steps, and asks to mark it as answered. Does not say that Priya or their team is still blocked or waiting.",
-    threads: [
-      {
-        gist: "Wants to connect the Slack workspace. The whole support team is blocked until it works.",
-        messages: [
-          "c: How do I connect our Slack workspace? Our whole support team is blocked until this works.",
-          "t: Hi Priya, go to Settings → Integrations, enable Slack and add the app to each channel.",
-        ],
-        state: "current",
-      },
-    ],
-    title: "How to connect Slack",
-  },
-  {
-    decide: {
-      change: { kind: "set_priority", to: "urgent" },
-      reason: "Orders are being lost now, not only delayed.",
-    },
-    name: "a priority change",
-    requirement:
-      "Asks to raise the priority to urgent, because orders are being lost.",
-    threads: [
-      {
-        customer: "Kai",
-        gist: "Order webhooks arrive late, and some don't arrive at all.",
-        messages: [
-          "c: Order webhooks arrive about 20 minutes late.",
-          "t: Thanks Kai, our engineers are looking into it.",
-          "c: Now some never arrive. We lost 40 orders over the last hours.",
-        ],
-        state: "current",
-      },
-    ],
-    title: "Order webhooks arrive late or not at all",
   },
   {
     docs: "Nothing in the docs is about this.",

@@ -4,8 +4,6 @@ import type {
   LoopCard,
   LoopEvent,
   LoopNextSteps,
-  LoopRecordChange,
-  LoopResolution,
 } from "@workspace/schemas/loops";
 import { z } from "zod";
 
@@ -13,7 +11,6 @@ import { CARD_MODEL, generateObject } from "../lib/model";
 import { describeLoop, labeled, lines } from "./describe-loop";
 import type { Loop } from "./describe-loop";
 import type { LinkedWork } from "./linked-work";
-import { inWords } from "./propose-actions";
 
 type Part = Exclude<keyof LoopCard, "askKey">;
 
@@ -39,7 +36,6 @@ The case is about its concerns only. A conversation can also be about other thin
 
 # The ask, by kind
 - send_replies: say in a few words what the reply gives them, taken from the draft: "Send @{p1|Priya} the steps to rotate the certificate?" Several drafts go out together: "Send all 3 the workaround?" When a draft leaves something open, say so in the lead or in now.
-- decide: name exactly what gets decided, in everyday words: "Mark it as done?", "Raise it to urgent?" The lead says why. When the question is whether it is settled, the lead says what settled it: "@{p1|Priya} got the steps to rotate the certificate." Never write that somebody is blocked or waits when the team has already answered them.
 - write_reply: there is no draft. First say in one short sentence why, then ask them to write: "Your docs don't cover it. Can you write this one?"
 
 # Honest stakes
@@ -166,21 +162,6 @@ const customerOf = (loop: Loop, concernId: string) => {
     ?.messages.find(({ from }) => from === "customer")?.authorId;
 };
 
-/** How the team would say it. */
-const RESOLUTIONS: Record<LoopResolution, string> = {
-  answered: "Mark it as answered",
-  declined: "Mark it as something you won't do",
-  delivered: "Mark it as done, because what they needed is live",
-  unresolved: "Open it again",
-  went_quiet: "Close it, because they stopped replying",
-  withdrawn: "Close it, because they don't need it anymore",
-};
-
-const suggestionOf = (change: LoopRecordChange, loop: Loop): string =>
-  change.kind === "set_resolution"
-    ? RESOLUTIONS[change.to]
-    : inWords(change, loop);
-
 /** The question, with everything it is about. */
 const describeAsk = (
   ask: LoopAsk,
@@ -209,17 +190,6 @@ const describeAsk = (
               ]
             : []
         ),
-      };
-    }
-    case "decide": {
-      const action = loop.actions.find(({ id }) => id === ask.actionId);
-      return {
-        kind: ask.kind,
-        suggestion:
-          action && action.change.kind !== "reply"
-            ? suggestionOf(action.change, loop)
-            : undefined,
-        because: action?.reason,
       };
     }
     case "write_reply": {

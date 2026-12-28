@@ -98,11 +98,8 @@ const holdOf = (
     : null;
 };
 
-/** What the question lets the reader send. Empty when it asks something else. */
+/** What the question lets the reader send. */
 export const repliesOf = (loop: FeedLoop, ask: LoopAsk): Reply[] => {
-  if (ask.kind === "decide") {
-    return [];
-  }
   const parts =
     ask.kind === "write_reply"
       ? ask.concernIds.map((concernId) => ({ action: null, concernId }))

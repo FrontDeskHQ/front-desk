@@ -502,7 +502,7 @@ export const snapshotCases: SnapshotCase[] = [
     title: EXPORT_BUG.title,
   },
   {
-    expected: { owed: [0], resolution: "declined" },
+    expected: { blocker: "us", owed: [0], resolution: "unresolved" },
     linked: [
       {
         body: "Closing as not planned. We won't support IE11, usage is under 0.1%.",
