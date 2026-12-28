@@ -46,8 +46,21 @@ const linksIn = (node: JSONContent): { target: string; text: string }[] => [
   ...(node.content ?? []).flatMap(linksIn),
 ];
 
-const withoutScheme = (address: string): string =>
-  address.replace(/^(?:https?:\/\/|mailto:)/u, "");
+/** Whether a link shows exactly where it goes, as a plain address does. */
+const isPlainAddress = ({ target, text }: { target: string; text: string }) =>
+  (/^https?:\/\//u.test(target) && target === text) ||
+  // What the parser makes of an address without a scheme.
+  target === `http://${text}` ||
+  target === `mailto:${text}`;
+
+/** Whether an address was given, and not with `https` where this has `http`. */
+const isGiven = (url: string, given: string): boolean => {
+  const address = pageOf(url).replace(/^(?:https?:\/\/|mailto:)/u, "");
+  return (
+    given.includes(address) &&
+    !(url.startsWith("http://") && given.includes(`https://${address}`))
+  );
+};
 
 /**
  * What is wrong with a draft, or null. Read as it will be sent: it has to link to
@@ -66,9 +79,7 @@ const draftProblem = (
   }
   const links = blocks.flatMap(linksIn);
   const wrong = links.find(
-    ({ target, text }) =>
-      !pages.has(pageOf(target)) &&
-      withoutScheme(target) !== withoutScheme(text)
+    (link) => !pages.has(pageOf(link.target)) && !isPlainAddress(link)
   );
   if (wrong) {
     return `it links to ${wrong.target}, which is not one of the pages to link`;
@@ -86,8 +97,7 @@ const draftProblem = (
     ),
   ];
   const unknown = mentioned.find(
-    (url) =>
-      !pages.has(pageOf(url)) && !given.includes(withoutScheme(pageOf(url)))
+    (url) => !pages.has(pageOf(url)) && !isGiven(url, given)
   );
   return unknown ? `nobody mentioned the address ${unknown}` : null;
 };
