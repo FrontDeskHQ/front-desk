@@ -13,7 +13,7 @@ Both pipelines run the same four blocks of work:
 1. **Trigger.** Events start a run. A run has a list of triggering events: new events join it while it is queued, and queue the next run once it has started. A loop has one run at a time. Thread runs are triggered by messages, inbound and outbound. Loop runs are triggered by concerns attached, follow-ups, outbound messages about a concern the customer is then current on, a fixed set of linked-work changes, timers, human changes, and candidate events from a matcher that proposes new issues and PRs to plausible loops.
 2. **Snapshot.** The run builds its current belief about the thread's concerns or about the loop (resolution, blocker, who is owed, title, labels, priority). Resolution and blocker are the Agent's judgment, with linked work as evidence, not as a verdict. The snapshot changes nothing, is internal to the run, and is recorded for debugging.
 3. **Propose.** Everything that would change state or reach anyone becomes an action, with no exceptions: drafts to customers or teammates, nudges, setting resolution, blocker, labels, priority or title, marking concerns owed, linking, merging, splitting, and placing concerns. Actions live separately. A later run updates or withdraws only the actions its evidence affects. An action can depend on another.
-4. **Execute.** Deterministic action gates drop unsafe actions, which are recorded and never shown to a human. The remaining actions run, except those that leave the team: they follow the autonomy settings, so the Agent executes them or they wait for a human (changed on 2026-12-28, see below). No concern ever waits outside a loop. Merges, splits and moves between existing loops still follow autonomy. Real state changes only through executed actions, or through a human acting directly. The run is recorded across all four blocks.
+4. **Execute.** Deterministic action gates drop unsafe actions, which are recorded and never shown to a human. The remaining actions run, except those that leave the team, and merges, splits and moves between existing loops: they follow the autonomy settings, so the Agent executes them or they wait for a human (changed on 2026-12-28, see below). No concern ever waits outside a loop. Real state changes only through executed actions, or through a human acting directly. The run is recorded across all four blocks.
 
 Human interventions (edits, direct actions, rejections) are recorded and respected by the Agent's judgment, not by hard pins. A run builds on a human's edit instead of replacing it. The Agent can go against a human's choice only on good new evidence.
 
@@ -32,18 +32,18 @@ They are apart because they compare differently. A priority is the same or it is
 
 - **A reply is sent, not accepted.** It waits five seconds, in which the person can still stop it, and then goes through the action gates like everything else. It is still a waiting action meanwhile, with a time to send it, so a run sees it as one. A run that wants to change it is refused and tries again. The API keeps the time, so a closed tab doesn't stop a reply. When a new message came in meanwhile, it waits for the person again and the history says why.
 - **What a person writes is an action too.** It gets the same delay, gates and history. The one gate it skips is that somebody has to be owed a reply. A draft that a person changed is left alone and never sends by itself.
-- **Rejecting and undoing start a run**, because the rest of the loop can depend on it. The decision isn't evidence. In a run that nothing else started, whatever the Agent now believes, what is waiting, recorded or rejected stays as it is.
+- **Rejecting and undoing start a run**, because the rest of the loop can depend on it. The decision says nothing about the loop itself, so it is no evidence for the snapshot. In a run that nothing else started, whatever the Agent now believes, what is waiting, recorded or rejected stays as it is.
 
 ### What stays inside the team never asks (2026-12-28)
 
 The first version asked about every action on its own. One answered question took three decisions: send the reply, add a label, mark it as answered. Only the first one was a decision.
 
-- **Only what leaves the team can wait for a person**, which today is a reply. The title, labels, priority, blocker, resolution and who is owed run, or a gate drops them. Their autonomy settings are gone.
+- **Only what leaves the team can wait for a person**, which for a loop is a reply today. Creating issues has a setting too, and isn't built for loops yet. The title, labels, priority, blocker, resolution and who is owed run, or a gate drops them. Their autonomy settings are gone.
 - **A teammate's word is enough to resolve a loop.** Asking somebody to confirm what they or a colleague just said is no safeguard. The customers who are owed the news still get it from a person.
 - **The Agent never declines by itself.** Somebody on the team has to have said no.
 - **What a person rejected or undid needs new cause.** The Agent used to suggest when it went against a person. Now it acts on good new evidence, and otherwise leaves it.
 
-The cost is that nobody confirms a wrong resolution. It can be undone, and a customer who writes back reopens the loop.
+The cost is that nobody confirms a wrong resolution. It can be undone, and a customer who comes back with something that needs an answer reopens the loop.
 
 ### Instant actions and jobs (direction, not built)
 
