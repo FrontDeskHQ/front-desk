@@ -61,7 +61,7 @@ for (const [name, cases] of Object.entries(suites)) {
     ],
     task: ({ concern, loops }) =>
       placeConcern(
-        { ...concern, accountSpecific: false, state: "owed" },
+        { ...concern, accountSpecific: false, state: "owed", updates: [] },
         Object.entries(loops).map(([id, { closed, gists, title }]) => ({
           gists,
           id,

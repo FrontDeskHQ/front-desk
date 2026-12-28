@@ -21,6 +21,7 @@ import {
   queueRepliedThreads,
   readWaitingActions,
 } from "./loop-actions";
+import { recordLoopHistory } from "./loop-history";
 
 export const startLoopRunInputSchema = z.object({ loopId: z.string() });
 export const finishLoopRunInputSchema = z.object({
@@ -187,6 +188,11 @@ const applyActionOutcome = async (
     }
     case "withdrawn": {
       await trx.loopAction.update(id, { status: "withdrawn", updatedAt });
+      await recordLoopHistory(
+        trx,
+        { loopId, organizationId },
+        { actionId: id, change, reason, type: "action_withdrawn" }
+      );
       break;
     }
     default: {
@@ -233,7 +239,17 @@ export const runFinishLoopRun = async (
       snapshot,
     });
     // Nothing to act on while every thread of the loop is deleted.
-    execution = snapshot ? await executeWaitingActions(trx, run) : [];
+    execution = snapshot
+      ? await executeWaitingActions(
+          trx,
+          run,
+          new Set(
+            actions.flatMap(({ actionId, outcome }) =>
+              outcome === "proposed" ? actionId : []
+            )
+          )
+        )
+      : [];
     await trx.loopRun.update(runId, { execution });
     return { outcome: "finished" as const };
   });

@@ -30,6 +30,7 @@ const loadWorkspace = async () => {
           },
           reason: "",
           state: "owed",
+          updates: [],
         },
       ],
       rejected: [],

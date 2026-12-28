@@ -68,6 +68,25 @@ export const isLoopShareable = (
   concerns: readonly { accountSpecific: boolean }[]
 ): boolean => concerns.some((concern) => !concern.accountSpecific);
 
+/** What a customer's message can mean for a concern. */
+export const customerUpdateTypeSchema = z.enum([
+  "customer_reported",
+  "customer_added_details",
+  "customer_said_not_fixed",
+  "customer_asked_for_update",
+  "customer_confirmed_fixed",
+  "customer_withdrew",
+]);
+
+/** What one message did to a concern. It becomes a line of the loop's history. */
+export const concernUpdateSchema = z.object({
+  messageId: z.string(),
+  /** Reads after the author's name: "reported that CSV exports time out". */
+  text: z.string().min(1),
+  type: z.enum([...customerUpdateTypeSchema.options, "team_replied"]),
+});
+export type ConcernUpdate = z.infer<typeof concernUpdateSchema>;
+
 /** What one run of the thread pipeline changed about a concern it knew. */
 export const concernChangeSchema = z.object({
   accountSpecific: z.boolean(),
@@ -81,6 +100,7 @@ export const concernChangeSchema = z.object({
   state: concernStateSchema,
   /** Its state when the run read it. */
   stateBefore: concernStateSchema,
+  updates: z.array(concernUpdateSchema),
 });
 export type ConcernChange = z.infer<typeof concernChangeSchema>;
 
@@ -106,6 +126,7 @@ export const concernPlacementSchema = z.object({
   ]),
   reason: z.string(),
   state: concernStateSchema,
+  updates: z.array(concernUpdateSchema),
 });
 export type ConcernPlacement = z.infer<typeof concernPlacementSchema>;
 
@@ -196,16 +217,18 @@ export type LoopSnapshot = z.infer<typeof loopSnapshotSchema>;
 /**
  * What an action would change on its loop. See Action in CONTEXT.md. A loop has
  * at most one waiting action per thing it would change (`loopChangeTarget`).
+ * It says `to` because Live-State replaces an object inside a JSON column with
+ * its `value`, when it has a key of that name.
  */
 export const loopChangeSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("set_title"), value: z.string().min(1) }),
-  z.object({ kind: z.literal("set_priority"), value: loopPrioritySchema }),
+  z.object({ kind: z.literal("set_title"), to: z.string().min(1) }),
+  z.object({ kind: z.literal("set_priority"), to: loopPrioritySchema }),
   z.object({
     kind: z.literal("set_resolution"),
-    value: loopResolutionSchema,
+    to: loopResolutionSchema,
     witness: loopWitnessSchema.optional(),
   }),
-  z.object({ kind: z.literal("set_blocker"), value: loopBlockerSchema }),
+  z.object({ kind: z.literal("set_blocker"), to: loopBlockerSchema }),
   z.object({
     kind: z.literal("add_label"),
     label: z.object({ id: z.string(), name: z.string() }),
@@ -257,7 +280,7 @@ export const loopChangeTarget = (change: LoopChange): string => {
 export const isSameLoopChange = (a: LoopChange, b: LoopChange): boolean =>
   a.kind === b.kind &&
   loopChangeTarget(a) === loopChangeTarget(b) &&
-  ("value" in a && "value" in b ? a.value === b.value : true);
+  ("to" in a && "to" in b ? a.to === b.to : true);
 
 /**
  * Whether proposing this again goes against a rejection. The Agent words a
@@ -288,7 +311,7 @@ export const autonomyKindOf = (change: LoopChange): ActionKind | null => {
       // Withdrawn is a fact: the action gate checks every concern. And a loop
       // that is wrongly left resolved closes on the team's next reply, which
       // forgets the customers it still fails for.
-      return change.value === "withdrawn" || change.value === "unresolved"
+      return change.to === "withdrawn" || change.to === "unresolved"
         ? null
         : change.kind;
     }
@@ -367,9 +390,22 @@ export const loopNextStepsSchema = z.object({
 });
 export type LoopNextSteps = z.infer<typeof loopNextStepsSchema>;
 
+/** What a change replaced, so that Undo can put it back. */
+export interface LoopBefore {
+  blocker?: LoopBlocker | null;
+  /** By concern id. */
+  concerns?: Record<string, ConcernState>;
+  /** By label id: whether the loop had it. */
+  labels?: Record<string, boolean>;
+  priority?: LoopPriority | null;
+  resolution?: LoopResolution;
+  title?: string;
+}
+
 /** What a loop run's execute block did with an action that was waiting. */
 export interface LoopActionExecution {
   actionId: string;
+  before: LoopBefore;
   change: LoopChange;
   outcome: Exclude<LoopActionStatus, "rejected">;
   reason: string;

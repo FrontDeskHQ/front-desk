@@ -36,8 +36,8 @@ const requireMember = async (
 
 export default publicRoute.withProcedures(({ mutation, query }) => ({
   assign: mutation(assignLoopInputSchema).handler(async ({ db, req }) => {
-    await requireMember(db, req);
-    await runAssignLoop(db, req.input);
+    const userId = await requireMember(db, req);
+    await runAssignLoop(db, req.input, userId);
     return { success: true };
   }),
   /** Loop candidates for the thread pipeline. Used by apps/loop-engine only. */

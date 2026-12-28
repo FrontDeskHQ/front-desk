@@ -50,12 +50,19 @@ export const workThread = async (
 
   const placements = await Promise.all(
     added.map(async ({ vector, ...concern }) => {
-      const { accountSpecific, concernId, gist, state } = concern;
+      const { accountSpecific, concernId, gist, state, updates } = concern;
       const candidates = accountSpecific
         ? []
         : await findLoops(vector, threadNow);
       const placement = await placeConcern(concern, candidates);
-      return { ...placement, accountSpecific, concernId, gist, state };
+      return {
+        ...placement,
+        accountSpecific,
+        concernId,
+        gist,
+        state,
+        updates,
+      };
     })
   );
   return {

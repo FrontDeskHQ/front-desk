@@ -17,6 +17,7 @@ import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
 import { retryHeldReplies } from "./loop-actions";
+import { recordConcernUpdates } from "./loop-history";
 import { recordLoopEvent } from "./loop-runs";
 import {
   defaultLoopOwnerId,
@@ -299,7 +300,8 @@ export const runSaveThreadRun = async (
           concernChanges.map((change) => [change.concernId, change])
         );
         for (const placement of placements) {
-          const { accountSpecific, concernId, gist, loop, state } = placement;
+          const { accountSpecific, concernId, gist, loop, state, updates } =
+            placement;
           if (loop.kind === "opened") {
             if (loop.regressionOfLoopId) {
               await requireLoop(trx, {
@@ -352,6 +354,11 @@ export const runSaveThreadRun = async (
             loopId: loop.id,
             organizationId,
           });
+          await recordConcernUpdates(
+            trx,
+            { loopId: loop.id, organizationId },
+            { concernId, updates }
+          );
           wokenLoopIds.add(loop.id);
         }
 
@@ -375,6 +382,11 @@ export const runSaveThreadRun = async (
             state,
             updatedAt: now,
           });
+          await recordConcernUpdates(
+            trx,
+            { loopId: concern.loopId, organizationId },
+            change
+          );
           for (const event of loopEventsOfChange(change, messageIds)) {
             await recordLoopEvent(trx, {
               event,
