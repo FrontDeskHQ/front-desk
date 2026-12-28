@@ -16,7 +16,7 @@ Every card is one loop that the reader owns, on live data.
 | Needs you | `loopAsk` (`packages/schemas/src/loops.ts`) returns a question |
 | Agent's on it | Everything else, with a fixed line such as "Waiting on engineering." |
 
-The API makes the same `loopAsk` available to the loop engine, which writes the card for that question. "Needs you" is ordered by customers who wait, then resolutions, then details; inside that by priority and the longest wait.
+The API makes the same `loopAsk` available to the loop engine, which writes the card for that question. It only asks about messages: send these, or write one. "Needs you" is ordered by priority, then by the longest wait.
 
 ## What a card says
 
@@ -42,7 +42,7 @@ The history is `loopHistoryEntry` rows. `history.ts` turns them into lines, merg
 | `times.ts` | "since this morning", "until tomorrow", the snooze options |
 | `feed-list.tsx` | Greeting, groups, folding |
 | `feed-card.tsx` | The collapsed card: `NeedsYouRow` and `QuietRow` |
-| `expanded-card.tsx` | The expanded card: facts, timeline, decision |
+| `expanded-card.tsx` | The expanded card: facts, timeline, drafts |
 | `draft-composer.tsx` | Writing and sending replies |
 | `sending.tsx`, `stopped-note.tsx` | The countdown, and why a reply didn't go out |
 | `action-bar.tsx` | Snooze, Assign, Not needed, Undo |

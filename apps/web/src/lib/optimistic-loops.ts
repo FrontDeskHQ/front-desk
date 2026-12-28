@@ -39,48 +39,23 @@ const record = (
   });
 };
 
-const decide = (
-  storage: Storage,
-  actionId: string,
-  decision: "accept" | "reject"
-): void => {
+const reject = (storage: Storage, actionId: string): void => {
   const action = storage.loopAction.where({ id: actionId }).get()[0];
-  const loop = action && storage.loop.where({ id: action.loopId }).get()[0];
-  if (!action || !loop) {
+  if (!action) {
     return;
   }
   const { change, loopId } = action;
-  const now = new Date();
   storage.loopAction.update(actionId, {
-    status: decision === "accept" ? "executed" : "rejected",
-    updatedAt: now,
+    status: "rejected",
+    updatedAt: new Date(),
   });
-
-  if (decision === "accept" && change.kind === "set_title") {
-    storage.loop.update(loopId, { title: change.to, updatedAt: now });
-  }
-  if (decision === "accept" && change.kind === "set_priority") {
-    storage.loop.update(loopId, { priority: change.to, updatedAt: now });
-  }
-  if (decision === "accept" && change.kind === "set_resolution") {
-    storage.loop.update(loopId, {
-      blocker: null,
-      resolution: change.to,
-      updatedAt: now,
-    });
-  }
-  record(storage, loopId, (userId) =>
-    decision === "accept"
-      ? {
-          actionId,
-          before: {},
-          change,
-          followed: [],
-          type: "action_executed",
-          userId,
-        }
-      : { actionId, change, followed: [], type: "action_rejected", userId }
-  );
+  record(storage, loopId, (userId) => ({
+    actionId,
+    change,
+    followed: [],
+    type: "action_rejected",
+    userId,
+  }));
 };
 
 const onTheirWay = (storage: Storage, loopId: string) =>
@@ -169,8 +144,5 @@ export const loopMutations: LoopMutations = {
 };
 
 export const loopActionMutations: NonNullable<Mutations["loopAction"]> = {
-  accept: ({ input: { actionId }, storage }) =>
-    decide(storage, actionId, "accept"),
-  reject: ({ input: { actionId }, storage }) =>
-    decide(storage, actionId, "reject"),
+  reject: ({ input: { actionId }, storage }) => reject(storage, actionId),
 };

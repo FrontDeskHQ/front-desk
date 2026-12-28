@@ -91,23 +91,17 @@ export const actionSchema = z.discriminatedUnion("kind", [
 ]);
 export type Action = z.infer<typeof actionSchema>;
 
-export const ACTION_KINDS = [
-  "reply",
-  "link_pr",
-  "link_issue",
-  "create_issue",
-  "apply_label",
-  "set_priority",
-  "set_title",
-  "set_resolution",
-] as const;
+/**
+ * What a workspace decides about: the actions that leave the team. The Agent
+ * does everything else on a loop without asking.
+ */
+export const ACTION_KINDS = ["reply", "create_issue"] as const;
 export const actionKindSchema = z.enum(ACTION_KINDS);
 export type ActionKind = z.infer<typeof actionKindSchema>;
 
 // --- Reversibility --------------------------------------------------------
 
-export const REVERSIBLE_ACTIONS: ReadonlySet<ActionKind> = new Set([
-  "apply_label",
+export const REVERSIBLE_ACTIONS: ReadonlySet<Action["kind"]> = new Set([
   // Local-only: `link_issue` writes `thread.externalIssueId` and posts nothing
   // upstream, so restoring the previous id fully undoes it.
   "link_issue",
@@ -124,7 +118,7 @@ export const isReversible = (action: Action): boolean =>
  * flow from one executed step into the next, which ADR 0003's executor
  * deliberately cannot do.
  */
-export const ISSUE_ACTION_KINDS: ReadonlySet<ActionKind> = new Set([
+export const ISSUE_ACTION_KINDS: ReadonlySet<Action["kind"]> = new Set([
   "link_issue",
   "create_issue",
 ]);
@@ -143,50 +137,17 @@ export const actionAutonomyMapSchema = z.partialRecord(
 export type ActionAutonomyMap = z.infer<typeof actionAutonomyMapSchema>;
 
 /**
- * Per-kind starting autonomy, split by audience rather than reversibility.
- * Actions that stay inside the team's own tools (labels, priority, title, issue
- * and PR links) start at `auto`; each still passes its own evidence or gate
- * before it runs. The ones that reach past the team start at `suggest`: `reply`
- * because the customer reads it, `create_issue` because it adds new work to the
- * tracker, and `set_resolution` because it decides what customers are told. All
- * may still be raised to `auto`.
+ * Both start at `suggest`: the customer reads a reply, and an issue is new work
+ * for others. On `auto` a reply still needs its [grounding](../../CONTEXT.md).
  */
 export const DEFAULT_ACTION_AUTONOMY: Record<ActionKind, AutonomyLevel> = {
-  apply_label: "auto",
   create_issue: "suggest",
-  link_issue: "auto",
-  link_pr: "auto",
   reply: "suggest",
-  set_priority: "auto",
-  set_resolution: "suggest",
-  set_title: "auto",
 };
 
 export function getDefaultActionAutonomy(): Record<ActionKind, AutonomyLevel> {
   return { ...DEFAULT_ACTION_AUTONOMY };
 }
-
-/**
- * Kinds an org may raise all the way to `auto`. Reversible actions qualify by
- * construction (undo is a receipt away), and so do the ones that only change a
- * loop. Three non-reversible kinds also qualify: `create_issue`, whose `auto` has a deterministic destination in the
- * org's default issue target; `link_pr`, whose only outside effect is a
- * back-reference comment on the team's own PR; and `reply`, which earns it only
- * through its [action gate](../../CONTEXT.md) — `auto` on reply means "auto
- * when grounded" (ADR 0013, which reverses the earlier cap on customer-facing
- * actions).
- *
- * A future kind left out of this set stops at `suggest`.
- */
-export const AUTO_CAPABLE_ACTIONS: ReadonlySet<ActionKind> = new Set([
-  ...REVERSIBLE_ACTIONS,
-  "create_issue",
-  "link_pr",
-  "reply",
-  "set_priority",
-  "set_resolution",
-  "set_title",
-]);
 
 /**
  * [Action availability](../../CONTEXT.md): whether the org *can* perform an

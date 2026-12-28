@@ -11,13 +11,11 @@ import {
 import type { OrganizationSettings } from "@workspace/schemas/organization";
 import {
   actionAutonomyMapSchema,
-  AUTO_CAPABLE_ACTIONS,
   getDefaultActionAutonomy,
 } from "@workspace/schemas/signals";
 import type {
   ActionAutonomyMap,
   ActionAvailability,
-  ActionKind,
 } from "@workspace/schemas/signals";
 import { addDays, addYears } from "date-fns";
 import { ulid } from "ulid";
@@ -431,19 +429,6 @@ export const router = createRouter({
           organizationId: req.input.organizationId,
           role: "owner",
         });
-
-        for (const [actionKind, level] of Object.entries(req.input.changes)) {
-          if (
-            level === "auto" &&
-            !AUTO_CAPABLE_ACTIONS.has(actionKind as ActionKind)
-          ) {
-            throw errors.badRequest(
-              "ACTION_KIND_LOCKED_FROM_AUTO",
-              "This action can't be set to run automatically",
-              { details: { actionKind } }
-            );
-          }
-        }
 
         const org = await db.organization.one(req.input.organizationId).get();
         if (!org)

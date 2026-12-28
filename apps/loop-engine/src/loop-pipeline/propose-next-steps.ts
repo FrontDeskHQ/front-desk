@@ -28,7 +28,7 @@ const obsoleteReason = (
   if (isWrittenByPerson) {
     return null;
   }
-  if (loop.autonomy.reply === "off" && !isByPerson) {
+  if (loop.replyAutonomy === "off" && !isByPerson) {
     return "The team turned replies off.";
   }
   const concern = loop.concerns.find(({ id }) => id === concernId);
@@ -52,7 +52,7 @@ const isUpForDecision = (
   }: { events: LoopEvent[]; loop: Loop; replies: ReplyAction[] }
 ): boolean =>
   state === "owed" &&
-  loop.autonomy.reply !== "off" &&
+  loop.replyAutonomy !== "off" &&
   !replies.some(
     ({ change, isByPerson, status }) =>
       change.concernId === id && isByPerson && status === "waiting"

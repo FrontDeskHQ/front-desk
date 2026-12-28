@@ -134,17 +134,18 @@ const undoing = ({ change }: ProposeCase["action"]): LoopRecordChange =>
     ? { kind: "remove_label", label: change.label }
     : { kind: "set_resolution", to: "unresolved" };
 
-/** A new or updated action carries the belief, any other its own change. */
+/** A new action carries the belief, any other its own change. */
 const isExpected = (
   { action, belief, expected }: ProposeCase,
   output: LoopActionOutcome | undefined
 ): boolean => {
-  const isBelief = expected === "proposed" || expected === "updated";
   return (
     output?.outcome === expected &&
     isDeepStrictEqual(
       output.change,
-      isBelief ? (belief.change ?? undoing(action)) : action.change
+      expected === "proposed"
+        ? (belief.change ?? undoing(action))
+        : action.change
     )
   );
 };
@@ -160,7 +161,7 @@ evalite<ProposeCase, LoopActionOutcome | undefined>("6. Propose", {
   scorers: [
     createScorer<ProposeCase, LoopActionOutcome | undefined>({
       description:
-        "An action changes only with cause, and then it does. Has to reach 90%.",
+        "What is recorded or was rejected changes only with cause, and then it does. Has to reach 90%.",
       name: "Outcome",
       scorer: ({ input, output }) => (isExpected(input, output) ? 1 : 0),
     }),

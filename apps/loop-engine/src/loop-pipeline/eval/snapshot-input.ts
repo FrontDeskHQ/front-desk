@@ -1,5 +1,4 @@
 import type { ConcernEvent } from "@workspace/schemas/loops";
-import { getDefaultActionAutonomy } from "@workspace/schemas/signals";
 
 import { toMessages } from "../../thread-pipeline/eval/conversation";
 import type { SnapshotInput } from "../build-snapshot";
@@ -55,7 +54,6 @@ export const toSnapshotInput = ({
     })),
     loop: {
       actions: [],
-      autonomy: getDefaultActionAutonomy(),
       blocker: null,
       card: null,
       concerns: threads.map(({ gist, state }, index) => ({
@@ -73,6 +71,7 @@ export const toSnapshotInput = ({
       pendingSince: null,
       priority: null,
       regressionOf: null,
+      replyAutonomy: "suggest",
       resolution: "unresolved",
       threads: conversations.map((messages, index) => ({
         id: `thread-${index}`,

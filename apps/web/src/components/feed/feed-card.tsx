@@ -20,7 +20,7 @@ import { useEffect } from "react";
 
 import { CardMoves, QuietMove } from "./action-bar";
 import { LoopMark } from "./card-pieces";
-import { cardTextOf, decisionOf, quietLine } from "./card-text";
+import { cardTextOf, quietLine } from "./card-text";
 import { ExpandedCard } from "./expanded-card";
 import { useFeedData } from "./feed-loop";
 import type { FeedLoop } from "./feed-loop";
@@ -131,10 +131,6 @@ const answerYes = (
   loop: FeedLoop,
   { ask }: Extract<Standing, { kind: "needs_you" }>
 ): (() => void) | null => {
-  const action = decisionOf(loop, ask);
-  if (action) {
-    return () => movesFor(loop).accept(action);
-  }
   const replies = repliesOf(loop, ask);
   return replies.length > 0 && replies.every(isReady)
     ? () =>

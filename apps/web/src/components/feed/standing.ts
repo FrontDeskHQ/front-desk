@@ -139,26 +139,13 @@ const waitsSince = (thread: FeedThread): number => {
 
 const PRIORITIES = ["urgent", "high", "medium", "low"];
 
-/**
- * How "Needs you" is ordered, lowest first: customers who wait, then
- * resolutions, then details. Inside that, by priority and the longest wait.
- */
-const urgencyOf = (loop: FeedLoop, standing: Standing): number[] => {
-  const decides =
-    standing.kind === "needs_you" && standing.ask.kind === "decide"
-      ? standing.ask.actionId
-      : null;
-  const kind = loop.actions.find(({ id }) => id === decides)?.change.kind;
-  let step = 0;
-  if (kind) {
-    step = kind === "set_resolution" ? 1 : 2;
-  }
+/** How "Needs you" is ordered, lowest first: by priority, then the longest wait. */
+const urgencyOf = (loop: FeedLoop): number[] => {
   const priority = PRIORITIES.indexOf(loop.priority ?? "");
   const owed = loop.concerns.filter(
     ({ state, thread }) => state === "owed" && !thread.deletedAt
   );
   return [
-    step,
     priority === -1 ? PRIORITIES.length : priority,
     Math.min(
       ...(owed.length > 0 ? owed : withoutDeletedThreads(loop.concerns)).map(
@@ -187,7 +174,7 @@ const sortKey = ({ loop, standing }: FeedItem): number[] => {
   switch (standing.kind) {
     case "needs_you":
     case "sending": {
-      return urgencyOf(loop, standing);
+      return urgencyOf(loop);
     }
     case "snoozed": {
       return [standing.until.getTime()];
