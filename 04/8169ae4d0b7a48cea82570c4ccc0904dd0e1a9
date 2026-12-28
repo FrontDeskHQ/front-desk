@@ -1,0 +1,19 @@
+apps/api/src/lib/loop-actions.ts
+  s_bcc330d5412d5e::t_d9f1a503bbc6fb 132-172,190-192,195-200,523
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "048169ae4d0b7a48cea82570c4ccc0904dd0e1a9",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
