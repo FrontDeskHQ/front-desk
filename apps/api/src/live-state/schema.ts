@@ -18,6 +18,7 @@ import type {
   LoopActionExecution,
   LoopActionOutcome,
   LoopChange,
+  LoopNextSteps,
   LoopEvent,
   LoopSnapshot,
 } from "@workspace/schemas/loops";
@@ -344,6 +345,8 @@ const loopRun = object("loopRun", {
   /** `<loopId>:<number>`, so two workers can't start the same run. */
   id: id(),
   loopId: reference("loop.id").index(),
+  /** How it chose what to do next. Null until it finishes. */
+  nextSteps: json<LoopNextSteps>().nullable(),
   number: number(),
   organizationId: reference("organization.id").index(),
   /**
@@ -365,9 +368,11 @@ const loopAction = object("loopAction", {
   decidedByUserId: reference("user.id").nullable(),
   /** Waits until this one is executed, and goes if it is rejected. */
   dependsOnActionId: reference("loopAction.id").nullable(),
-  /** `<loopRunId>-<number>`, from the run that proposed it. */
+  /** Starts with the id of the run that proposed it. */
   id: id(),
   loopId: reference("loop.id").index(),
+  /** The message an executed reply sent. */
+  messageId: reference("message.id").nullable(),
   organizationId: reference("organization.id").index(),
   reason: string(),
   /** `LoopActionStatus` */

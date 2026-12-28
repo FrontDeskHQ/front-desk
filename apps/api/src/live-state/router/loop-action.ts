@@ -31,7 +31,7 @@ const decide = async (
   if (!userId) {
     throw accessDenied(req.context);
   }
-  return runDecideLoopAction(action, { decision, updatedAt, userId });
+  return runDecideLoopAction(db, action, { decision, updatedAt, userId });
 };
 
 /** Decisions about what the Agent wants to change on a loop. People only. */

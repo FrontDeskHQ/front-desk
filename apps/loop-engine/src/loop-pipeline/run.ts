@@ -1,6 +1,7 @@
 import type {
   LoopActionOutcome,
   LoopEvent,
+  LoopNextSteps,
   LoopSnapshot,
 } from "@workspace/schemas/loops";
 
@@ -10,6 +11,8 @@ import type { Loop } from "./describe-loop";
 import { findRelated } from "./find-related";
 import { readLinkedWork } from "./linked-work";
 import { proposeActions } from "./propose-actions";
+import { proposeNextSteps } from "./propose-next-steps";
+import { readDocsPages } from "./read-docs-pages";
 
 /**
  * The snapshot and propose blocks. Neither changes anything on the loop: the
@@ -18,7 +21,11 @@ import { proposeActions } from "./propose-actions";
 const workLoop = async (
   loop: Loop,
   { events, runId }: { events: LoopEvent[]; runId: string }
-): Promise<{ actions: LoopActionOutcome[]; snapshot: LoopSnapshot }> => {
+): Promise<{
+  actions: LoopActionOutcome[];
+  nextSteps: LoopNextSteps;
+  snapshot: LoopSnapshot;
+}> => {
   const [linkedWork, related] = await Promise.all([
     readLinkedWork(loop),
     findRelated(loop),
@@ -31,14 +38,19 @@ const workLoop = async (
     now,
     related,
   });
-  const actions = await proposeActions({
-    events,
-    linkedWork,
-    loop,
-    runId,
+  const evidence = { events, linkedWork, loop, runId, snapshot };
+  const [records, next] = await Promise.all([
+    proposeActions(evidence),
+    proposeNextSteps({
+      ...evidence,
+      readPages: () => readDocsPages(related.docs, loop),
+    }),
+  ]);
+  return {
+    actions: [...records, ...next.actions],
+    nextSteps: next.nextSteps,
     snapshot,
-  });
-  return { actions, snapshot };
+  };
 };
 
 /**
@@ -55,7 +67,7 @@ export const runLoopPipeline = async (loopId: string): Promise<object> => {
   const work =
     loop.concerns.length > 0
       ? await workLoop(loop, { events, runId })
-      : { actions: [], snapshot: null };
+      : { actions: [], nextSteps: null, snapshot: null };
   await api.mutate.loopRun.finish({
     runId,
     waitingActionIds: loop.actions

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateObject } from "../../lib/model";
 
 /** Not the model under test, so it doesn't share its blind spots. */
-const JUDGE_MODEL = "gpt-5.1";
+export const JUDGE_MODEL = "gpt-5.1";
 
 const answerSchema = z.object({
   matches: z.array(

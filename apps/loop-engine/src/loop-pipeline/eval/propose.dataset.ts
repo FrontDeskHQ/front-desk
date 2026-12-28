@@ -1,4 +1,7 @@
-import type { LoopActionOutcome, LoopChange } from "@workspace/schemas/loops";
+import type {
+  LoopActionOutcome,
+  LoopRecordChange,
+} from "@workspace/schemas/loops";
 
 import type { SnapshotCase } from "./snapshot.dataset";
 
@@ -12,12 +15,12 @@ export interface ProposeCase extends Pick<
   "linked" | "threads" | "title"
 > {
   action: {
-    change: LoopChange;
+    change: LoopRecordChange;
     reason: string;
     status: "executed" | "rejected" | "waiting";
   };
   /** What the snapshot asks for instead, or that it asks for nothing. */
-  belief: { change?: LoopChange; reason: string };
+  belief: { change?: LoopRecordChange; reason: string };
   expected: LoopActionOutcome["outcome"];
   /** The run was started by something other than a message. */
   isNothingNew?: boolean;
@@ -29,7 +32,9 @@ const EXPORT = {
   title: "CSV export times out on reports over 10k rows",
 };
 
-const priority = (value: "low" | "medium" | "high" | "urgent"): LoopChange => ({
+const priority = (
+  value: "low" | "medium" | "high" | "urgent"
+): LoopRecordChange => ({
   kind: "set_priority",
   value,
 });

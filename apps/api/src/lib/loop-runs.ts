@@ -1,9 +1,14 @@
 import type { ServerDB } from "@live-state/sync/server";
 import {
   loopActionOutcomeSchema,
+  loopNextStepsSchema,
   loopSnapshotSchema,
 } from "@workspace/schemas/loops";
-import type { LoopActionOutcome, LoopEvent } from "@workspace/schemas/loops";
+import type {
+  LoopActionExecution,
+  LoopActionOutcome,
+  LoopEvent,
+} from "@workspace/schemas/loops";
 import { ulid } from "ulid";
 import { z } from "zod";
 
@@ -11,11 +16,17 @@ import { withLockedLoop } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors, isUniqueViolation } from "./errors";
 import { areWorkerJobsEnabled } from "./feature-flag";
-import { executeWaitingActions, readWaitingActions } from "./loop-actions";
+import {
+  executeWaitingActions,
+  queueRepliedThreads,
+  readWaitingActions,
+} from "./loop-actions";
 
 export const startLoopRunInputSchema = z.object({ loopId: z.string() });
 export const finishLoopRunInputSchema = z.object({
   actions: z.array(loopActionOutcomeSchema),
+  /** Null when every thread of the loop is deleted. */
+  nextSteps: loopNextStepsSchema.nullable(),
   runId: z.string(),
   /** Null when every thread of the loop is deleted. */
   snapshot: loopSnapshotSchema.nullable(),
@@ -92,6 +103,7 @@ export const runStartLoopRun = async (
           execution: null,
           id: runId,
           loopId,
+          nextSteps: null,
           number,
           organizationId,
           snapshot: null,
@@ -156,6 +168,7 @@ const applyActionOutcome = async (
         dependsOnActionId: action.dependsOnActionId,
         id,
         loopId,
+        messageId: null,
         organizationId,
         reason,
         status: "waiting",
@@ -191,6 +204,7 @@ export const runFinishLoopRun = async (
   db: Db,
   {
     actions,
+    nextSteps,
     runId,
     snapshot,
     waitingActionIds,
@@ -201,10 +215,11 @@ export const runFinishLoopRun = async (
     throw errors.notFound("loop run", { id: runId });
   }
   const { loopId } = run;
-  return withLockedLoop(loopId, async (trx) => {
+  let execution: LoopActionExecution[] = [];
+  const result = await withLockedLoop(loopId, async (trx) => {
     const current = await trx.loopRun.one(runId).get();
     if (current?.completedAt) {
-      return { outcome: "already_finished" };
+      return { outcome: "already_finished" as const };
     }
     await requireSameActions(trx, { loopId, waitingActionIds });
     for (const action of actions) {
@@ -214,14 +229,16 @@ export const runFinishLoopRun = async (
     await trx.loopRun.update(runId, {
       actions,
       completedAt: new Date(),
+      nextSteps,
       snapshot,
     });
-    await trx.loopRun.update(runId, {
-      // Nothing to act on while every thread of the loop is deleted.
-      execution: snapshot ? await executeWaitingActions(trx, run) : [],
-    });
-    return { outcome: "finished" };
+    // Nothing to act on while every thread of the loop is deleted.
+    execution = snapshot ? await executeWaitingActions(trx, run) : [];
+    await trx.loopRun.update(runId, { execution });
+    return { outcome: "finished" as const };
   });
+  await queueRepliedThreads(db, execution);
+  return result;
 };
 
 /**

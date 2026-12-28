@@ -22,6 +22,38 @@ export const lines = (items: object[]): string =>
 export const labeled = <T>(items: T[], prefix: string) =>
   items.map((item, index) => ({ item, label: `${prefix}${index + 1}` }));
 
+export const textOf = ({
+  content,
+}: Loop["threads"][number]["messages"][number]): string =>
+  jsonContentToPlainText(safeParseJSON(content)).trim() || NO_TEXT;
+
+/** One concern with the conversation it comes from, for prompts about it alone. */
+export const describeConcern = (
+  { gist, id, threadId }: Loop["concerns"][number],
+  { events, loop }: { events: LoopEvent[]; loop: Loop }
+): string => {
+  const newIds = new Set(events.flatMap((event) => event.messageIds));
+  const others = loop.concerns.filter(
+    (concern) => concern.threadId === threadId && concern.id !== id
+  );
+  const thread = loop.threads.find((item) => item.id === threadId);
+  return `# What the customer needs
+${gist}
+
+# Other things they need, which are handled apart from this
+${others.map((concern) => `- ${concern.gist}`).join("\n") || "None"}
+
+# The conversation, oldest message first
+${lines(
+  (thread?.messages ?? []).map((message) => ({
+    from: message.from,
+    author: message.authorName,
+    ...(newIds.has(message.id) && { new: true }),
+    text: textOf(message),
+  }))
+)}`;
+};
+
 /**
  * The loop, its conversations and its linked work, as every prompt shows them,
  * with the messages and the linked work behind the ids it uses.
@@ -91,8 +123,7 @@ ${lines(
     author: message.authorName,
     sentAt: message.sentAt,
     ...(newIds.has(message.id) && { new: true }),
-    text:
-      jsonContentToPlainText(safeParseJSON(message.content)).trim() || NO_TEXT,
+    text: textOf(message),
   }))
 )}`
   )
