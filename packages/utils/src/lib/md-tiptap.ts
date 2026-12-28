@@ -54,7 +54,8 @@ const convertInline = (
       ];
     }
     case "break": {
-      return [{ ...(marks.length > 0 && { marks }), text: " ", type: "text" }];
+      // Like a line break without the two spaces, which is part of the text.
+      return [{ text: "\n", type: "text" }];
     }
     default: {
       return "value" in node
@@ -71,6 +72,7 @@ const convertInline = (
 };
 
 const INLINE_TYPES = new Set([
+  "break",
   "delete",
   "emphasis",
   "inlineCode",
@@ -112,10 +114,6 @@ const mdastToTipTap = {
     },
     type: "codeBlock",
     ...(node.value ? { content: [{ text: node.value, type: "text" }] } : {}),
-  }),
-
-  break: (): JSONContent => ({
-    type: "paragraph",
   }),
 
   list: (node: List): JSONContent => ({
