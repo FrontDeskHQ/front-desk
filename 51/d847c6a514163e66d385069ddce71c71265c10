@@ -1,0 +1,22 @@
+docs/adr/0027-two-pipelines-one-action-funnel.md
+  s_bcc330d5412d5e::t_1ef0f63c7d1ecf 46
+  s_bcc330d5412d5e::t_16843ef0842b1f 16,35,41
+CONTEXT.md
+  s_bcc330d5412d5e::t_16843ef0842b1f 49,162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "51d847c6a514163e66d385069ddce71c71265c10",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
