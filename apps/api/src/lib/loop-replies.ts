@@ -8,10 +8,12 @@ import type { schema } from "../live-state/schema";
 import { errors } from "./errors";
 import {
   executeAction,
+  executeFollowing,
   queueRepliedThreads,
   readWaitingActions,
   replyObstacle,
   requireLoopAction,
+  withdrawFollowing,
 } from "./loop-actions";
 import type { LoopAction, ReplyAction } from "./loop-actions";
 import { recordExecutions, recordLoopHistory } from "./loop-history";
@@ -81,6 +83,7 @@ const editDraft = async (
     updatedAt: now,
   };
   await trx.loopAction.update(action.id, edited);
+  await withdrawFollowing(trx, action);
   // It saves while they type, which is one edit.
   if (action.editedByUserId !== userId && !action.createdByUserId) {
     await recordLoopHistory(trx, action, {
@@ -128,6 +131,7 @@ const saveReply = async (
         );
       }
       await trx.loopAction.update(id, { status: "withdrawn", updatedAt: now });
+      await withdrawFollowing(trx, { id, loopId: loop.loopId });
       await recordLoopHistory(trx, loop, {
         actionId: id,
         change,
@@ -148,7 +152,7 @@ const saveReply = async (
     createdAt: now,
     createdByUserId: userId,
     decidedByUserId: null,
-    dependsOnActionId: null,
+    dependsOnActionIds: [],
     editedAt: null,
     editedByUserId: null,
     id: actionId,
@@ -246,7 +250,7 @@ export const runSendDueReplies = async (
     const later: Date[] = [];
     for (const reply of await readOnTheirWay(trx, loopId)) {
       const { change, decidedByUserId: userId, id, sendAt } = reply;
-      if (!sendAt || !userId) {
+      if (!sendAt || !userId || !isLoopReply(change)) {
         continue;
       }
       if (sendAt > now) {
@@ -258,7 +262,7 @@ export const runSendDueReplies = async (
           ...loop,
           acceptedByUserId: userId,
         })),
-        dependsOnActionId: null,
+        dependsOnActionIds: [],
         isNew: false,
       };
       if (execution.outcome === "waiting") {
@@ -271,8 +275,15 @@ export const runSendDueReplies = async (
           userId,
         });
       }
-      await recordExecutions(trx, loop, [execution], userId);
-      done.push(execution);
+      const executed = [
+        execution,
+        ...(await executeFollowing(trx, [id], {
+          ...loop,
+          acceptedByUserId: userId,
+        })),
+      ];
+      await recordExecutions(trx, loop, executed, userId);
+      done.push(...executed);
     }
     const [next] = later.toSorted((a, b) => a.getTime() - b.getTime());
     return { executions: done, nextAt: next ?? null };
@@ -280,7 +291,9 @@ export const runSendDueReplies = async (
   await queueRepliedThreads(db, executions);
   return {
     nextAt,
-    sent: executions.filter(({ outcome }) => outcome === "executed").length,
+    sent: executions.filter(
+      ({ change, outcome }) => outcome === "executed" && isLoopReply(change)
+    ).length,
   };
 };
 

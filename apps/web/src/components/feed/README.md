@@ -16,11 +16,11 @@ Every card is one loop that the reader owns, on live data.
 | Needs you | `loopAsk` (`packages/schemas/src/loops.ts`) returns a question |
 | Agent's on it | Everything else, with a fixed line such as "Waiting on engineering." |
 
-The API makes the same `loopAsk` available to the loop engine, which writes the card for that question. It only asks about messages: send these, or write one. "Needs you" is ordered by priority, then by the longest wait.
+The API makes the same `loopAsk` available to the loop engine, which writes the card for that question. It only asks about messages: send these, or write one. When the loop closes once they are sent (`isClosing`), the question and the button say "and close"; leaving someone out or changing the text drops that. "Needs you" is ordered by priority, then by the longest wait.
 
 ## What a card says
 
-The Agent writes `loop.card` (`lead`, `ask`, `now`, `move`) at the end of a run. `cardTextOf` uses it only when its `askKey` is the current question's. The key holds the text of the drafts, so the words also go when a draft is edited. Otherwise the card shows plain facts, so the Agent's words for one question never sit next to a button that does something else.
+The Agent writes `loop.card` (`lead`, `ask`, `now`, `move`) at the end of a run. `cardTextOf` uses it only when its `askKey` is the current question's. The key holds the text of the drafts and whether sending them closes the loop, so the words also go when a draft is edited. Otherwise the card shows plain facts, so the Agent's words for one question never sit next to a button that does something else.
 
 The history is `loopHistoryEntry` rows. `history.ts` turns them into lines, merges customers who did the same thing one after the other, and decides by type what folds. It never changes the entries.
 

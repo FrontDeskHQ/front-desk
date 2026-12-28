@@ -111,9 +111,12 @@ const sendLabel = (sending: Reply[], replies: Reply[]): string => {
 };
 
 export function DraftComposer({
+  isClosing,
   loop,
   replies,
 }: {
+  /** Sending all of them, as they are, also closes the loop. */
+  isClosing: boolean;
   loop: FeedLoop;
   replies: Reply[];
 }) {
@@ -138,6 +141,11 @@ export function DraftComposer({
   const sending = replies.filter(
     (each) => !leftOut.has(each.concernId) && textOf(each).trim()
   );
+  // In other words it can mean something else, so the Agent reads it first.
+  const closes =
+    isClosing &&
+    sending.length === replies.length &&
+    sending.every((each) => textOf(each).trim() === each.draft.trim());
   const hold = sending.find((each) => each.hold)?.hold;
   const isDisabled = sending.length === 0 || Boolean(hold) || isSending;
 
@@ -287,6 +295,7 @@ export function DraftComposer({
               onClick={() => void send()}
             >
               {sendLabel(sending, replies)}
+              {closes && " and close"}
             </ActionButton>
           </ComposerFooter>
         </ComposerCard>

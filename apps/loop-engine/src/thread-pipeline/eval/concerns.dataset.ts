@@ -599,6 +599,31 @@ export const concernCases: ConcernCase[] = [
       known: ["current"],
       new: [],
     },
+    known: [{ gist: "Avatars show up as grey circles.", state: "owed" }],
+    messages: [
+      "c: Avatars show up as grey circles since this morning.",
+      "c: They load fine again now, that is all I needed. Thanks!",
+    ],
+    name: "it works again before anyone replied",
+    newCount: 1,
+  },
+  {
+    expected: { followedUp: [0], known: ["owed"], new: [] },
+    known: [{ gist: "Avatars show up as grey circles.", state: "owed" }],
+    messages: [
+      "c: Avatars show up as grey circles since this morning.",
+      "c: They load again now. What happened there, and will it come back?",
+    ],
+    name: "it works again but they ask why",
+    newCount: 1,
+  },
+  {
+    expected: {
+      followedUp: [0],
+      followedUpAs: { 0: "customer_confirmed_fixed" },
+      known: ["current"],
+      new: [],
+    },
     known: [
       { gist: "CSV export times out above 10,000 rows.", state: "current" },
     ],

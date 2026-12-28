@@ -9,10 +9,11 @@ import { cardCases } from "./card.dataset";
 import type { CardCase } from "./card.dataset";
 import { toSnapshotInput } from "./snapshot-input";
 
-const askOf = ({ drafts, threads }: CardCase): LoopAsk => {
+const askOf = ({ drafts, isClosing = false, threads }: CardCase): LoopAsk => {
   if (drafts) {
     return {
       actionIds: Object.keys(drafts).map((index) => `reply-${index}`),
+      isClosing,
       kind: "send_replies",
     };
   }
@@ -23,7 +24,7 @@ const askOf = ({ drafts, threads }: CardCase): LoopAsk => {
 };
 
 const waiting = {
-  dependsOnActionId: null,
+  dependsOnActionIds: [],
   isByPerson: false,
   isWrittenByPerson: false,
   sendAt: null,
@@ -71,6 +72,7 @@ const runCase = async (input: CardCase): Promise<LoopCard | null> => {
               },
             ]
           : [],
+        closing: null,
         decisions: [],
       },
     });
@@ -102,10 +104,10 @@ const verdictSchema = z.object({
     .describe("Neither exaggerated nor played down, judged by the facts"),
 });
 
-const BUTTONS: Record<LoopAsk["kind"], string> = {
-  send_replies: "Send the draft, or all of the drafts at once",
-  write_reply: "Open an empty editor to write to the customer",
-};
+const buttonOf = (ask: LoopAsk): string =>
+  ask.kind === "write_reply"
+    ? "Open an empty editor to write to the customer"
+    : `Send the draft, or all of the drafts at once${ask.isClosing ? ", and close the case with that" : ". The case stays open"}`;
 
 const judgeCard = (
   { requirement, ...input }: CardCase,
@@ -114,7 +116,7 @@ const judgeCard = (
   generateObject({
     model: JUDGE_MODEL,
     prompt: JSON.stringify({
-      button: BUTTONS[askOf(input as CardCase).kind],
+      button: buttonOf(askOf(input as CardCase)),
       card: {
         lead: asRead(card.lead),
         ask: asRead(card.ask),

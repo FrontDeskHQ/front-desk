@@ -41,7 +41,7 @@ const record = (
 
 const reject = (storage: Storage, actionId: string): void => {
   const action = storage.loopAction.where({ id: actionId }).get()[0];
-  if (!action) {
+  if (!action || !isLoopReply(action.change)) {
     return;
   }
   const { change, loopId } = action;
@@ -115,7 +115,7 @@ export const loopMutations: LoopMutations = {
           createdAt: now,
           createdByUserId: readerId(),
           decidedByUserId: null,
-          dependsOnActionId: null,
+          dependsOnActionIds: [],
           editedAt: null,
           editedByUserId: null,
           id: actionId,

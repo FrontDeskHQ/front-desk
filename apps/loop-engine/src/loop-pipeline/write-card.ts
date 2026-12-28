@@ -35,7 +35,7 @@ The case is about its concerns only. A conversation can also be about other thin
 - move: the ask as an instruction instead of a question. "Send @{p1|Priya} the steps."
 
 # The ask, by kind
-- send_replies: say in a few words what the reply gives them, taken from the draft: "Send @{p1|Priya} the steps to rotate the certificate?" Several drafts go out together: "Send all 3 the workaround?" When a draft leaves something open, say so in the lead or in now.
+- send_replies: say in a few words what the reply gives them, taken from the draft: "Send @{p1|Priya} the steps to rotate the certificate?" Several drafts go out together: "Send all 3 the workaround?" When a draft leaves something open, say so in the lead or in now. With "alsoCloses", sending also closes the case, so the ask and the move both end on that: "Send @{p1|Priya} the steps and close this?" Without it, never say that anything is closed.
 - write_reply: there is no draft. First say in one short sentence why, then ask them to write: "Your docs don't cover it. Can you write this one?"
 
 # Honest stakes
@@ -98,7 +98,7 @@ const mentionOf = (
 /** What is wrong with a text, or null. */
 const problemOf = (
   text: string,
-  { known, part }: { known: Known; part: Part }
+  { isClosing, known, part }: { isClosing: boolean; known: Known; part: Part }
 ): string | null => {
   for (const [whole, id = ""] of text.matchAll(MENTION)) {
     if (!mentionOf(id, known)) {
@@ -135,6 +135,13 @@ const problemOf = (
   if (part === "ask" && !plain.trim().endsWith("?")) {
     return "the ask has to end with a question mark";
   }
+  if (
+    isClosing &&
+    (part === "ask" || part === "move") &&
+    !/\bclose\b/iu.test(plain)
+  ) {
+    return 'it leaves out that sending also closes this. End on "and close this"';
+  }
   if (part !== "ask" && plain.includes("?")) {
     return "only the ask is a question";
   }
@@ -143,13 +150,16 @@ const problemOf = (
     : null;
 };
 
-const partSchema = (part: Part, known: Known) =>
+const partSchema = (
+  part: Part,
+  context: { isClosing: boolean; known: Known }
+) =>
   z
     .string()
     .trim()
     .min(1)
     .superRefine((text, { addIssue }) => {
-      const problem = problemOf(text, { known, part });
+      const problem = problemOf(text, { ...context, part });
       if (problem) {
         addIssue(problem);
       }
@@ -179,6 +189,7 @@ const describeAsk = (
     case "send_replies": {
       return {
         kind: ask.kind,
+        alsoCloses: ask.isClosing || undefined,
         drafts: loop.actions.flatMap(({ change, id }) =>
           change.kind === "reply" && ask.actionIds.includes(id)
             ? [
@@ -262,6 +273,10 @@ export const writeCard = async (
     "p"
   );
   const known: Known = { messages, people, work };
+  const checked = {
+    isClosing: ask.kind === "send_replies" && ask.isClosing,
+    known,
+  };
   const askKey = loopAskKey(ask, loop.actions);
   const current = loop.card?.askKey === askKey ? loop.card : null;
   const texts = await generateObject({
@@ -286,10 +301,10 @@ ${
     : "None"
 }`,
     schema: z.object({
-      lead: partSchema("lead", known),
-      ask: partSchema("ask", known),
-      now: partSchema("now", known),
-      move: partSchema("move", known),
+      lead: partSchema("lead", checked),
+      ask: partSchema("ask", checked),
+      now: partSchema("now", checked),
+      move: partSchema("move", checked),
     }),
     system: SYSTEM,
   });

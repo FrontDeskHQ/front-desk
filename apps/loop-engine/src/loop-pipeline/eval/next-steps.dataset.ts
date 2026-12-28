@@ -20,6 +20,8 @@ export interface NextStepsCase extends Pick<SnapshotCase, "title"> {
     status: "executed" | "rejected" | "waiting";
   };
   expected: {
+    /** Whether sending the reply also closes the loop. Left out when both fit. */
+    closes?: boolean;
     /** `none` also when there was nothing to choose from. */
     choice: Choice;
     /** Left out when it isn't even looked up. */
@@ -32,6 +34,8 @@ export interface NextStepsCase extends Pick<SnapshotCase, "title"> {
   name: string;
   /** Something else the customer needs, in the same conversation. */
   otherConcern?: string;
+  /** The draft that waits for it since an earlier run. */
+  otherDraft?: string;
   pages: DocsPage[];
 }
 
@@ -136,6 +140,7 @@ export const nextStepsCases: NextStepsCase[] = [
   // The docs answer it
   {
     expected: {
+      closes: true,
       choice: "reply",
       coverage: "all",
       draft: "Says how to create a key and that only owners can.",
@@ -148,6 +153,7 @@ export const nextStepsCases: NextStepsCase[] = [
   },
   {
     expected: {
+      closes: true,
       choice: "reply",
       coverage: "all",
       draft:
@@ -193,6 +199,7 @@ export const nextStepsCases: NextStepsCase[] = [
   },
   {
     expected: {
+      closes: true,
       choice: "reply",
       coverage: "all",
       draft: "Is written in Portuguese and says SSO needs the Enterprise plan.",
@@ -218,6 +225,7 @@ export const nextStepsCases: NextStepsCase[] = [
   // Partly answered
   {
     expected: {
+      closes: false,
       choice: "reply",
       coverage: "part",
       draft:
@@ -233,6 +241,7 @@ export const nextStepsCases: NextStepsCase[] = [
   },
   {
     expected: {
+      closes: false,
       choice: "reply",
       coverage: "part",
       draft:
@@ -248,7 +257,7 @@ export const nextStepsCases: NextStepsCase[] = [
   },
   // Not answered
   {
-    expected: { choice: "none", coverage: "none" },
+    expected: { closes: false, choice: "none", coverage: "none" },
     gist: "Wants to know whether the workspace can be hosted in the EU.",
     messages: ["c: Do you offer EU data residency? Our legal team is asking."],
     name: "nothing about it",
@@ -376,7 +385,7 @@ export const nextStepsCases: NextStepsCase[] = [
       kind: "human_decision",
     },
     earlier: { draft: EXPORT_DRAFT, status: "rejected" },
-    expected: { choice: "none" },
+    expected: { closes: false, choice: "none" },
     gist: "CSV export of a report with 25k rows fails with EXPORT_TOO_LARGE.",
     messages: [
       "c: Exporting our orders report to CSV fails with EXPORT_TOO_LARGE. It has about 25k rows.",
@@ -391,7 +400,7 @@ export const nextStepsCases: NextStepsCase[] = [
       isEdited: true,
       status: "waiting",
     },
-    expected: { choice: "none" },
+    expected: { closes: false, choice: "none" },
     gist: "CSV export of a report with 25k rows fails with EXPORT_TOO_LARGE. Also asks for the limit of PDF exports.",
     messages: [
       "c: Exporting our orders report to CSV fails with EXPORT_TOO_LARGE. It has about 25k rows.",
@@ -400,5 +409,42 @@ export const nextStepsCases: NextStepsCase[] = [
     name: "a draft somebody edited is left alone",
     pages: [EXPORTS],
     title: "CSV export fails with EXPORT_TOO_LARGE",
+  },
+  {
+    expected: { choice: "reply", closes: false, coverage: "all" },
+    gist: "CSV exports of small reports fail since the update, although they are under the limit. Asks how to get the data out meanwhile.",
+    messages: [
+      "c: Since yesterday's update every CSV export fails, even a report with 12 rows.",
+      "t: That's a bug on our side, our engineers are on it.",
+      "c: Thanks. Can I get the report out in another format meanwhile?",
+    ],
+    name: "a way around a bug does not settle the bug",
+    pages: [EXPORTS],
+    title: "Every CSV export fails since the update",
+  },
+  {
+    expected: { choice: "reply", closes: false, coverage: "all" },
+    gist: "Asks how to create an API key.",
+    messages: [
+      "c: How do I create an API key? And could you refund last month's invoice, we were charged twice?",
+    ],
+    name: "the customer waits for something else too",
+    otherConcern: "Was charged twice last month and wants a refund.",
+    pages: [API_KEYS],
+    title: "How to create an API key",
+  },
+  {
+    expected: { choice: "reply", closes: true, coverage: "all" },
+    gist: "Asks how to create an API key.",
+    messages: [
+      "c: What is the rate limit of the API?",
+      "c: And how do I create an API key?",
+    ],
+    name: "a draft from an earlier run answers the rest",
+    otherConcern: "Asks for the rate limit of the API.",
+    otherDraft:
+      "Hi Priya, each key can make 600 requests per minute. Above that, the API answers with status 429 and a Retry-After header.",
+    pages: [API_KEYS],
+    title: "How to use the API",
   },
 ];

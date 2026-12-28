@@ -15,8 +15,17 @@ const HALF_AN_HOUR_MS = 1_800_000;
 type Output = Awaited<ReturnType<typeof proposeNextSteps>>;
 
 const runCase = async (input: NextStepsCase): Promise<Output> => {
-  const { decided, earlier, gist, messages, name, otherConcern, pages, title } =
-    input;
+  const {
+    decided,
+    earlier,
+    gist,
+    messages,
+    name,
+    otherConcern,
+    otherDraft,
+    pages,
+    title,
+  } = input;
   const { events, linkedWork, loop } = toSnapshotInput({
     expected: { owed: [], resolution: "unresolved" },
     name,
@@ -43,27 +52,50 @@ const runCase = async (input: NextStepsCase): Promise<Output> => {
             ]
           : []),
       ],
-      actions: earlier
-        ? [
-            {
-              change: {
-                concernId: "concern-0",
-                draft: earlier.draft,
-                kind: "reply",
-                missing: null,
-                sources: [],
+      actions: [
+        ...(otherDraft
+          ? [
+              {
+                change: {
+                  concernId: "concern-1",
+                  draft: otherDraft,
+                  kind: "reply" as const,
+                  missing: null,
+                  sources: [],
+                },
+                dependsOnActionIds: [],
+                id: "other",
+                isByPerson: false,
+                isWrittenByPerson: false,
+                reason: "The docs answer it.",
+                sendAt: null,
+                status: "waiting" as const,
+                updatedAt: new Date(lastSentAt - HALF_AN_HOUR_MS).toISOString(),
               },
-              dependsOnActionId: null,
-              id: "action",
-              isByPerson: earlier.isEdited ?? false,
-              isWrittenByPerson: false,
-              sendAt: null,
-              reason: "The docs answer it.",
-              status: earlier.status,
-              updatedAt: new Date(lastSentAt - HALF_AN_HOUR_MS).toISOString(),
-            },
-          ]
-        : [],
+            ]
+          : []),
+        ...(earlier
+          ? [
+              {
+                change: {
+                  concernId: "concern-0",
+                  draft: earlier.draft,
+                  kind: "reply" as const,
+                  missing: null,
+                  sources: [],
+                },
+                dependsOnActionIds: [],
+                id: "action",
+                isByPerson: earlier.isEdited ?? false,
+                isWrittenByPerson: false,
+                sendAt: null,
+                reason: "The docs answer it.",
+                status: earlier.status,
+                updatedAt: new Date(lastSentAt - HALF_AN_HOUR_MS).toISOString(),
+              },
+            ]
+          : []),
+      ],
     },
     readPages: () => Promise.resolve(pages),
     runId: "run",
@@ -98,6 +130,12 @@ const draftOf = ({ actions }: Output): LoopReply | undefined =>
     .filter(isLoopReply)
     .find(({ concernId }) => concernId === "concern-0");
 
+const isClosing = ({ actions }: Output): boolean =>
+  actions.some(
+    ({ change, outcome }) =>
+      change.kind === "set_resolution" && outcome === "proposed"
+  );
+
 const verdictSchema = z.object({
   reason: z.string(),
   unsupported: z
@@ -131,6 +169,7 @@ evalite<NextStepsCase, Output>("7. Next steps", {
     { label: "Case", value: input.name },
     { label: "Answers", value: output.nextSteps.answers[0] },
     { label: "Decision", value: output.nextSteps.decisions[0] },
+    { label: "Closing", value: output.nextSteps.closing },
     { label: "Draft", value: draftOf(output)?.draft },
   ],
   data: nextStepsCases.map((input) => ({ input })),
@@ -149,6 +188,18 @@ evalite<NextStepsCase, Output>("7. Next steps", {
       name: "Choice",
       scorer: ({ input, output }) =>
         choiceOf(output) === input.expected.choice ? 1 : 0,
+    }),
+    createScorer<NextStepsCase, Output>({
+      description:
+        "Closes the loop with the reply when that settles it, and only then. Has to reach 95%.",
+      name: "Closing",
+      scorer: ({ input: { expected }, output }) => ({
+        metadata: output.nextSteps.closing,
+        score:
+          expected.closes === undefined || expected.closes === isClosing(output)
+            ? 1
+            : 0,
+      }),
     }),
     createScorer<NextStepsCase, Output>({
       description:

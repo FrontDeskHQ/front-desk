@@ -57,7 +57,7 @@ const plainMove = (loop: FeedLoop, ask: LoopAsk): string => {
   switch (ask.kind) {
     case "send_replies": {
       const to = askedAbout(loop, ask);
-      return `Send ${mentions(loop, to)} the drafted ${to.length > 1 ? "replies" : "reply"}`;
+      return `Send ${mentions(loop, to)} the drafted ${to.length > 1 ? "replies" : "reply"}${ask.isClosing ? " and close this" : ""}`;
     }
     case "write_reply": {
       return `Write ${mentions(loop, ask.concernIds)} a reply`;

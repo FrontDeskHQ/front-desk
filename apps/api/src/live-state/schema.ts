@@ -381,8 +381,8 @@ const loopAction = object("loopAction", {
   createdByUserId: reference("user.id").nullable(),
   /** Who sent, accepted or rejected it. Null before that, or when the Agent did it. */
   decidedByUserId: reference("user.id").nullable(),
-  /** Waits until this one is executed, and goes if it is rejected. */
-  dependsOnActionId: reference("loopAction.id").nullable(),
+  /** Waits until these are executed, and goes when one of them won't be. */
+  dependsOnActionIds: json<string[]>().default([]),
   editedAt: timestamp().nullable(),
   /** Who changed the draft. From then on the Agent leaves it alone. */
   editedByUserId: reference("user.id").nullable(),

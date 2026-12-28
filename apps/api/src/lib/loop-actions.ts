@@ -37,6 +37,7 @@ export const loopActionInputSchema = z.object({
   updatedAt: z.coerce.date(),
 });
 
+const GONE = "What it waited for is gone.";
 const THREAD_DELETED = "Its thread is deleted.";
 const UNSEEN_MESSAGES = "A new message came in first.";
 
@@ -97,10 +98,9 @@ const witnessedAt = async (
     : null;
 };
 
-/** What happened to a concern that no finished run has looked at. */
+/** What happened on the loop that no finished run has looked at. */
 const unseenEvents = async (
   trx: Db,
-  concernId: string,
   { loopId }: LoopRef
 ): Promise<ConcernEvent[]> => {
   const unfinished = await trx.loopRun
@@ -114,9 +114,23 @@ const unseenEvents = async (
   return events
     .flat()
     .map(({ event }) => event)
-    .filter(isConcernEvent)
-    .filter((event) => event.concernId === concernId);
+    .filter(isConcernEvent);
 };
+
+const unseenEventsOf = async (
+  trx: Db,
+  concernId: string,
+  loop: LoopRef
+): Promise<ConcernEvent[]> =>
+  (await unseenEvents(trx, loop)).filter(
+    (event) => event.concernId === concernId
+  );
+
+/** Whether a customer said something that the plan to close it didn't count on. */
+const hasUnreadCustomer = async (trx: Db, loop: LoopRef): Promise<boolean> =>
+  (await unseenEvents(trx, loop)).some(
+    ({ kind }) => kind !== "concern_current"
+  );
 
 const findConcern = async (trx: Db, concernId: string, loop: LoopRef) =>
   (await concernsOf(trx, loop)).find(({ id }) => id === concernId);
@@ -140,7 +154,7 @@ const hasUnseenMessages = async (
   }
   const { threadId } = concern;
   const [events, messages, runs, actions] = await Promise.all([
-    createdByUserId ? [] : unseenEvents(trx, concern.id, loop),
+    createdByUserId ? [] : unseenEventsOf(trx, concern.id, loop),
     trx.message.where({ threadId }).get(),
     trx.threadRun.where({ threadId }).get(),
     trx.loopAction.where({ loopId: loop.loopId, status: "executed" }).get(),
@@ -244,7 +258,7 @@ const gateFailure = async (
         return "The concern is not current any more.";
       }
       // Only the next run can say whether they are still owed anything.
-      const events = await unseenEvents(trx, concern.id, loop);
+      const events = await unseenEventsOf(trx, concern.id, loop);
       return events.some(({ kind }) => kind === "concern_current")
         ? "The team has just written to this customer."
         : null;
@@ -436,7 +450,8 @@ export const executeAction = async (
     ...loop
   }: LoopRef & { acceptedByUserId?: string | null }
 ): Promise<LoopActionExecution> => {
-  const { change, dependsOnActionId, id: actionId } = action;
+  const { dependsOnActionIds, id: actionId } = action;
+  let { change } = action;
   const finish = async (
     outcome: LoopActionExecution["outcome"],
     reason: string,
@@ -453,13 +468,29 @@ export const executeAction = async (
     return { actionId, before, change, outcome, reason };
   };
 
-  if (dependsOnActionId) {
-    const parent = await trx.loopAction.one(dependsOnActionId).get();
-    if (parent?.status === "waiting") {
+  if (dependsOnActionIds.length > 0) {
+    const parents = await trx.loopAction
+      .where({ id: { $in: dependsOnActionIds } })
+      .get();
+    if (parents.some(({ status }) => status === "waiting")) {
       return finish("waiting", "It waits for another action.");
     }
-    if (parent?.status !== "executed") {
-      return finish("withdrawn", "The action it waited for is gone.");
+    if (parents.some(({ status }) => status !== "executed")) {
+      return finish("withdrawn", GONE);
+    }
+    const messageId = parents
+      .toSorted((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime())
+      .at(-1)?.messageId;
+    if (messageId && change.kind === "set_resolution") {
+      const row = await trx.loop.one(loop.loopId).get();
+      if (row?.resolution !== "unresolved") {
+        return finish("withdrawn", "It is resolved already.");
+      }
+      if (await hasUnreadCustomer(trx, loop)) {
+        return finish("withdrawn", UNSEEN_MESSAGES);
+      }
+      change = { ...change, witness: { kind: "team_stated", messageId } };
+      await trx.loopAction.update(actionId, { change });
     }
   }
   if (isLoopReply(change)) {
@@ -504,8 +535,8 @@ export const executeAction = async (
 };
 
 /** The resolution first, because others are checked against it or wait for it. */
-const executionOrder = ({ change, dependsOnActionId }: LoopAction): number => {
-  if (dependsOnActionId) {
+const executionOrder = ({ change, dependsOnActionIds }: LoopAction): number => {
+  if (dependsOnActionIds.length > 0) {
     return 2;
   }
   return change.kind === "set_resolution" ? 0 : 1;
@@ -516,6 +547,48 @@ export const readWaitingActions = async (
   loopId: string
 ): Promise<LoopAction[]> =>
   await trx.loopAction.where({ loopId, status: "waiting" }).get();
+
+const waitingOn = async (
+  trx: Db,
+  loopId: string,
+  actionIds: readonly string[]
+): Promise<LoopAction[]> =>
+  (await readWaitingActions(trx, loopId)).filter(({ dependsOnActionIds }) =>
+    dependsOnActionIds.some((id) => actionIds.includes(id))
+  );
+
+/** Runs what waited for these actions, now that they are decided. */
+export const executeFollowing = async (
+  trx: Db,
+  actionIds: readonly string[],
+  loop: LoopRef & { acceptedByUserId?: string | null }
+): Promise<ExecutionToRecord[]> => {
+  const executions: ExecutionToRecord[] = [];
+  for (const action of await waitingOn(trx, loop.loopId, actionIds)) {
+    executions.push({
+      ...(await executeAction(trx, action, loop)),
+      dependsOnActionIds: action.dependsOnActionIds,
+      isNew: false,
+    });
+  }
+  return executions;
+};
+
+/**
+ * Somebody wrote something else than what this counted on, so the Agent has to
+ * read it first.
+ */
+export const withdrawFollowing = async (
+  trx: Db,
+  { id, loopId }: Pick<LoopAction, "id" | "loopId">
+): Promise<void> => {
+  for (const action of await waitingOn(trx, loopId, [id])) {
+    await trx.loopAction.update(action.id, {
+      status: "withdrawn",
+      updatedAt: new Date(),
+    });
+  }
+};
 
 /**
  * The execute block (ADR 0027): puts everything that waits on the loop through
@@ -538,7 +611,7 @@ export const executeWaitingActions = async (
   )) {
     executions.push({
       ...(await executeAction(trx, action, loop)),
-      dependsOnActionId: action.dependsOnActionId,
+      dependsOnActionIds: action.dependsOnActionIds,
       isNew: newActionIds.has(action.id),
     });
   }
@@ -596,10 +669,17 @@ export const retryHeldReplies = async (
       for (const action of await readHeld(trx, loopId)) {
         done.push({
           ...(await executeAction(trx, action, loop)),
-          dependsOnActionId: action.dependsOnActionId,
+          dependsOnActionIds: action.dependsOnActionIds,
           isNew: false,
         });
       }
+      done.push(
+        ...(await executeFollowing(
+          trx,
+          done.map(({ actionId }) => actionId),
+          loop
+        ))
+      );
       await recordExecutions(trx, loop, done);
       return done;
     });
@@ -619,7 +699,7 @@ export const requireLoopAction = async (
 };
 
 /**
- * A person rejects a waiting action, and what depends on it follows. Holds the
+ * A person rejects a reply that waits, and what depends on it follows. Holds the
  * loop, so it never crosses a run that is finishing.
  */
 export const runRejectLoopAction = async (
@@ -631,7 +711,9 @@ export const runRejectLoopAction = async (
     const loop = { loopId, organizationId };
     // Read again: it can have changed while this waited for the loop.
     const action = await requireLoopAction(trx, actionId);
+    const { change } = action;
     if (
+      !isLoopReply(change) ||
       action.status !== "waiting" ||
       action.updatedAt.getTime() !== updatedAt.getTime()
     ) {
@@ -648,21 +730,16 @@ export const runRejectLoopAction = async (
       status: "rejected",
       updatedAt: new Date(),
     });
-    const dependents: ExecutionToRecord[] = [];
-    for (const dependent of await readWaitingActions(trx, loopId)) {
-      if (dependent.dependsOnActionId === actionId) {
-        dependents.push({
-          ...(await executeAction(trx, dependent, loop)),
-          dependsOnActionId: actionId,
-          isNew: false,
-        });
-      }
-    }
-    await recordRejection(trx, loop, { action, dependents, userId });
+    const dependents = await executeFollowing(trx, [actionId], loop);
+    await recordRejection(trx, loop, {
+      action: { change, id: actionId },
+      dependents,
+      userId,
+    });
     // Dropping one's own words says nothing to the Agent.
     if (!action.createdByUserId) {
       await recordHumanDecision(trx, loop, {
-        change: action.change,
+        change,
         decision: "rejected",
       });
     }

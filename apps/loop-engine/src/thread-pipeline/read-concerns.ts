@@ -97,7 +97,7 @@ A concern is one thing the customer needs settled: a question, a bug report, a r
 
 # State
 - owed: the customer is waiting for the team. They raised something, or added something that needs an answer, and no later team message told them where it stands.
-- current: a team message after the customer's last word on this concern tells them where it stands. An answer, a fix, a question back to the customer, a refusal, and "we're looking into it" all count.
+- current: a team message after the customer's last word on this concern tells them where it stands. An answer, a fix, a question back to the customer, a refusal, and "we're looking into it" all count. It is also current once the customer's last word on it is that it works now or that they have what they needed, even if the team never wrote.
 - withdrawn: the customer said they no longer need it ("never mind", "ignore this", "we went another way"). Solving it themselves counts too.
 - Judge every concern on its own. A team reply that addresses only one concern leaves the others owed.
 - "Thanks", "ok" or "great" after a team reply does not make a concern owed again. Saying the answer didn't work, or asking something further about it, does.
@@ -113,7 +113,7 @@ Customer messages:
 - customer_added_details: a detail, a correction, an answer to the team's question, a further question.
 - customer_said_not_fixed: the answer or the fix didn't work for them, or the problem is back.
 - customer_asked_for_update: only wants to know how it is going, or complains about the wait ("any update?", "it's been a week").
-- customer_confirmed_fixed: it works now, is solved for them, or the answer was enough, also when they do without a part of it ("works, thanks!"). That it works does not make the concern owed.
+- customer_confirmed_fixed: it works now, is solved for them, or the answer was enough, also when they do without a part of it ("works, thanks!"). Nobody owes them anything on it after that, unless they ask something further.
 - customer_withdrew: they no longer need it.
 Team messages:
 - team_replied: an answer, news, that it is fixed or released, a question, a refusal.
@@ -253,13 +253,15 @@ export const readConcerns = async (
     const isPartlyEnough =
       partialIds.size > 0 &&
       lastPosition(followUpMessageIds) > lastPosition(replyMessageIds);
+    const isConfirmed = updates.at(-1)?.type === "customer_confirmed_fixed";
     // The loop can owe them news this conversation says nothing about, so only
-    // a reply settles that. One that left something open doesn't, unless the
-    // customer then says that it was enough.
+    // a reply settles that, or the customer saying that it works. A reply that
+    // left something open doesn't, unless they then say that it was enough.
     const state =
       concern.state === "owed" &&
       verdict.state === "current" &&
       !isAnswered &&
+      !isConfirmed &&
       !isPartlyEnough
         ? "owed"
         : verdict.state;

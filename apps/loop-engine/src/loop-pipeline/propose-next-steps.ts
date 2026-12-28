@@ -63,6 +63,104 @@ const isUpForDecision = (
       .some(({ concernId, kind }) => concernId === id && kind === "follow_up"));
 
 /**
+ * The replies that settle the loop together, or null. Code only ever says no
+ * here: every customer who waits has to get one, and none of them may leave
+ * something open or say what a person made of it.
+ */
+const settlingReplies = (
+  actions: LoopActionOutcome[],
+  {
+    loop,
+    replies,
+    snapshot: { owed, resolution },
+  }: { loop: Loop; replies: ReplyAction[]; snapshot: LoopSnapshot }
+): string[] | null => {
+  if (
+    resolution.value !== "unresolved" ||
+    resolution.blocker.value === "engineering"
+  ) {
+    return null;
+  }
+  const drafts = new Map(
+    replies
+      .filter(({ status }) => status === "waiting")
+      .map(({ change, id, isByPerson }) => [id, { change, isByPerson }])
+  );
+  for (const { actionId, change, outcome } of actions) {
+    if (outcome === "withdrawn") {
+      drafts.delete(actionId);
+    } else if (isLoopReply(change)) {
+      drafts.set(actionId, {
+        change,
+        isByPerson: drafts.get(actionId)?.isByPerson ?? false,
+      });
+    }
+  }
+  const waitingFor = new Set([
+    ...loop.concerns
+      .filter(({ state }) => state === "owed")
+      .map(({ id }) => id),
+    ...owed.map(({ concernId }) => concernId),
+  ]);
+  const answering = [...waitingFor].map((concernId) =>
+    [...drafts].find(([, { change }]) => change.concernId === concernId)
+  );
+  const isAnswered = answering.every(
+    (draft) => draft && !draft[1].change.missing && !draft[1].isByPerson
+  );
+  return answering.length > 0 && isAnswered
+    ? answering.flatMap((draft) => (draft ? [draft[0]] : [])).toSorted()
+    : null;
+};
+
+/**
+ * What happens to the plan to close the loop once its replies are sent.
+ * `closing` is what this run decided, or null when it had nothing to decide.
+ */
+const planClosing = (
+  dependsOnActionIds: string[] | null,
+  {
+    closing,
+    loop,
+    runId,
+  }: { closing: LoopNextSteps["closing"]; loop: Loop; runId: string }
+): LoopActionOutcome[] => {
+  const current = loop.actions.find(
+    ({ change, status }) =>
+      status === "waiting" && change.kind === "set_resolution"
+  );
+  const isPlanned = closing ? closing.isSettled : current !== undefined;
+  if (dependsOnActionIds && isPlanned) {
+    const isSame =
+      current?.dependsOnActionIds.join(",") === dependsOnActionIds.join(",");
+    return isSame
+      ? []
+      : [
+          {
+            actionId: current?.id ?? `${runId}-close`,
+            change: { kind: "set_resolution", to: "answered" },
+            dependsOnActionIds,
+            outcome: current ? "updated" : "proposed",
+            reason: closing?.reason ?? current?.reason ?? "",
+          },
+        ];
+  }
+  return current
+    ? [
+        {
+          actionId: current.id,
+          change: current.change,
+          outcome: "withdrawn",
+          reason:
+            closing?.isSettled === false
+              ? closing.reason
+              : "The replies no longer settle it.",
+        },
+      ]
+    : [];
+};
+
+/**
  * The half of the propose block that moves the loop towards being resolved. It
  * finds out what can be done, decides what to do, and prepares that. What the
  * loop itself should say is left to `proposeActions`.
@@ -104,8 +202,22 @@ export const proposeNextSteps = async ({
   const concerns = loop.concerns.filter((concern) =>
     isUpForDecision(concern, { events, loop, replies })
   );
+  const withClosing = (
+    all: LoopActionOutcome[],
+    closing: LoopNextSteps["closing"]
+  ): LoopActionOutcome[] => [
+    ...all,
+    ...planClosing(settlingReplies(all, { loop, replies, snapshot }), {
+      closing,
+      loop,
+      runId,
+    }),
+  ];
   if (concerns.length === 0) {
-    return { actions, nextSteps: { answers: [], decisions: [] } };
+    return {
+      actions: withClosing(actions, null),
+      nextSteps: { answers: [], closing: null, decisions: [] },
+    };
   }
 
   const pages = await readPages();
@@ -139,10 +251,10 @@ export const proposeNextSteps = async ({
     .filter(
       ({ answers, waiting: draft }) => answers.answers.length > 0 || draft
     );
-  const decisions =
+  const { closing, decisions } =
     options.length > 0
       ? await decideNextSteps(options, { events, linkedWork, loop, snapshot })
-      : [];
+      : { closing: null, decisions: [] };
 
   const prepared = await Promise.all(
     candidates.map(async ({ concern, option }, index) => {
@@ -162,7 +274,7 @@ export const proposeNextSteps = async ({
         return {
           actionId: current?.id ?? `${runId}-reply-${index + 1}`,
           change,
-          dependsOnActionId: null,
+          dependsOnActionIds: [],
           outcome: current ? ("updated" as const) : ("proposed" as const),
           reason: decision.reason,
         };
@@ -181,7 +293,10 @@ export const proposeNextSteps = async ({
     })
   );
   return {
-    actions: [...actions, ...prepared.filter((outcome) => outcome !== null)],
+    actions: withClosing(
+      [...actions, ...prepared.filter((outcome) => outcome !== null)],
+      closing
+    ),
     nextSteps: {
       answers: candidates.map(({ option: { answers, concernId } }) => ({
         concernId,
@@ -189,6 +304,7 @@ export const proposeNextSteps = async ({
         missing: answers.missing,
         reason: answers.reason,
       })),
+      closing,
       decisions,
     },
   };

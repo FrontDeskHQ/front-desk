@@ -337,8 +337,8 @@ export const loopActionOutcomeSchema = z.discriminatedUnion("outcome", [
   z.object({
     actionId: z.string(),
     change: loopChangeSchema,
-    /** Waits until this one is executed, and goes if it is rejected. */
-    dependsOnActionId: z.string().nullable(),
+    /** Waits until these are executed, and goes when one of them won't be. */
+    dependsOnActionIds: z.array(z.string()),
     outcome: z.enum(["proposed", "updated"]),
     reason: z.string(),
   }),
@@ -370,6 +370,11 @@ export const loopNextStepsSchema = z.object({
       reason: z.string(),
     })
   ),
+  /**
+   * Whether the replies settle the whole loop once they are sent. Null when there
+   * was nothing to choose from.
+   */
+  closing: z.object({ isSettled: z.boolean(), reason: z.string() }).nullable(),
   /** Empty when there was nothing to choose from. */
   decisions: z.array(
     z.object({
@@ -409,14 +414,19 @@ export interface LoopActionExecution {
 /** The one thing a loop asks of its owner. */
 export type LoopAsk =
   /** Drafts that wait, one or several. */
-  | { actionIds: string[]; kind: "send_replies" }
+  | {
+      actionIds: string[];
+      /** Sending all of them also marks the loop as answered. */
+      isClosing: boolean;
+      kind: "send_replies";
+    }
   /** The Agent has nothing to propose, so the owner has to write. */
   | { concernIds: string[]; kind: "write_reply" };
 
 export interface AskedLoop {
   actions: readonly {
     change: LoopChange;
-    dependsOnActionId: string | null;
+    dependsOnActionIds: readonly string[];
     id: string;
     sendAt: unknown;
     status: string;
@@ -442,15 +452,29 @@ export const loopAsk = (
 ): LoopAsk | null => {
   const counted = withoutDeletedThreads(concerns);
   const waiting = actions.filter(
-    ({ dependsOnActionId, sendAt, status }) =>
-      status === "waiting" && !sendAt && !dependsOnActionId
+    ({ sendAt, status }) => status === "waiting" && !sendAt
   );
   const replies = waiting.filter(
     ({ change }) =>
       isLoopReply(change) && counted.some(({ id }) => id === change.concernId)
   );
   if (replies.length > 0) {
-    return { actionIds: replies.map(({ id }) => id), kind: "send_replies" };
+    const actionIds = replies.map(({ id }) => id);
+    const sent = actions.flatMap(({ id, sendAt, status }) =>
+      status === "executed" || sendAt ? id : []
+    );
+    const settled = new Set([...actionIds, ...sent]);
+    return {
+      actionIds,
+      isClosing:
+        resolution === "unresolved" &&
+        waiting.some(
+          ({ change, dependsOnActionIds }) =>
+            change.kind === "set_resolution" &&
+            dependsOnActionIds.every((id) => settled.has(id))
+        ),
+      kind: "send_replies",
+    };
   }
 
   const beingAnswered = new Set(
@@ -491,7 +515,7 @@ export const loopAskKey = (
           ? [actionId, change.draft, change.missing]
           : [actionId];
       });
-      return `${ask.kind}:${JSON.stringify(drafts)}`;
+      return `${ask.kind}:${ask.isClosing}:${JSON.stringify(drafts)}`;
     }
     case "write_reply": {
       return `${ask.kind}:${[...ask.concernIds].sort().join(",")}`;

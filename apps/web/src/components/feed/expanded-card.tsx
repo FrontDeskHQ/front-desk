@@ -436,7 +436,11 @@ function NextStep({
         </p>
         <StoppedNote loop={loop} ask={ask} />
       </div>
-      <DraftComposer loop={loop} replies={repliesOf(loop, ask)} />
+      <DraftComposer
+        loop={loop}
+        replies={repliesOf(loop, ask)}
+        isClosing={ask.kind === "send_replies" && ask.isClosing}
+      />
     </div>
   );
 }

@@ -7,6 +7,8 @@ export interface CardCase extends Pick<
 > {
   /** By position of the thread. Without any, the owner has to write. */
   drafts?: Record<number, { draft: string; missing?: string }>;
+  /** Sending the drafts also closes it. */
+  isClosing?: boolean;
   /** What the run found out about the docs, for a reply nobody drafted. */
   docs?: string;
   name: string;
@@ -27,9 +29,10 @@ export const cardCases: CardCase[] = [
           "Hi Priya, your identity provider rotated its certificate. Upload the new one under Settings → SSO and logins work again right away.",
       },
     },
-    name: "one customer with a draft",
+    isClosing: true,
+    name: "one customer with a draft that settles it",
     requirement:
-      "Says that Priya's whole team can't log in. Asks to send Priya the way to fix it.",
+      "Says that Priya's whole team can't log in. Asks to send Priya the way to fix it and to close this.",
     threads: [
       {
         gist: "SSO login fails for the whole team with invalid_grant.",
@@ -52,6 +55,30 @@ export const cardCases: CardCase[] = [
     name: "three customers with drafts",
     requirement:
       "Names Lena, Omar and Ivy. Asks to send all of them the workaround, not only one.",
+    threads: ["Lena", "Omar", "Ivy"].map((customer, index) => ({
+      customer,
+      gist: EXPORT.gist,
+      messages: [
+        index === 0
+          ? "c: CSV export times out over 10k rows. We need it to close the month."
+          : "c: The CSV export of our big report never finishes.",
+      ],
+      state: "owed" as const,
+    })),
+    title: EXPORT.title,
+  },
+  {
+    drafts: {
+      0: {
+        draft: "Hi Lena, set a date filter and export the report in parts.",
+      },
+      1: { draft: "Hi Omar, a date filter gets you under the 10,000 rows." },
+      2: { draft: "Hi Ivy, filter by date and export it in two parts." },
+    },
+    isClosing: true,
+    name: "three customers with drafts that settle it",
+    requirement:
+      "Names Lena, Omar and Ivy. Asks to send all of them the workaround, not only one, and to close this.",
     threads: ["Lena", "Omar", "Ivy"].map((customer, index) => ({
       customer,
       gist: EXPORT.gist,

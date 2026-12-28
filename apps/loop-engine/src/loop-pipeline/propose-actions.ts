@@ -18,7 +18,7 @@ import type { Conflict, Verdict } from "./judge-changes";
 import type { LinkedWork } from "./linked-work";
 
 type Action = FullLoop["actions"][number] & { change: LoopRecordChange };
-/** Replies are left to `proposeNextSteps`. */
+/** Replies, and closing the loop with them, are left to `proposeNextSteps`. */
 type Loop = Omit<FullLoop, "actions"> & { actions: Action[] };
 /** A change the snapshot asks for. */
 interface Wanted {
@@ -282,7 +282,9 @@ export const proposeActions = async ({
   const loop: Loop = {
     ...fullLoop,
     actions: fullLoop.actions.flatMap(({ change, ...action }) =>
-      isLoopReply(change) ? [] : [{ ...action, change }]
+      isLoopReply(change) || action.status === "waiting"
+        ? []
+        : [{ ...action, change }]
     ),
   };
   const wanted = wantedChanges(loop, snapshot);
@@ -311,7 +313,7 @@ export const proposeActions = async ({
   /** Returns the id of the action, or null when there is no cause for it. */
   const propose = (
     want: Wanted | undefined,
-    dependsOnActionId: string | null
+    dependsOnActionIds: string[]
   ): string | null => {
     if (!want) {
       return null;
@@ -336,7 +338,7 @@ export const proposeActions = async ({
     outcomes.push({
       actionId,
       change,
-      dependsOnActionId,
+      dependsOnActionIds,
       outcome: "proposed",
       reason,
     });
@@ -344,7 +346,7 @@ export const proposeActions = async ({
   };
 
   const resolution = wanted.find(({ change }) => change.kind === RESOLUTION);
-  const root = propose(resolution, null);
+  const root = propose(resolution, []);
   const isBeliefStanding = !resolution || root !== null;
   for (const want of wanted) {
     if (want === resolution) {
@@ -354,9 +356,9 @@ export const proposeActions = async ({
     const isFollowing =
       want.change.kind === "mark_owed" || want.change.kind === BLOCKER;
     if (!isFollowing) {
-      propose(want, null);
+      propose(want, []);
     } else if (isBeliefStanding) {
-      propose(want, root);
+      propose(want, root ? [root] : []);
     }
   }
   return outcomes;
