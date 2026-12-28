@@ -1,0 +1,58 @@
+apps/loop-engine/src/loop-pipeline/eval/propose.eval.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 119
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  s_bcc330d5412d5e::t_2ca20030e94f12 165-168,175-178
+CLAUDE.md
+  s_bcc330d5412d5e::t_9937415abab519 57
+apps/loop-engine/src/loop-pipeline/write-card.ts
+  s_bcc330d5412d5e::t_7bbea58a8e4e43 31-33
+  s_bcc330d5412d5e::t_9402258d781c9d 69-74,128
+  s_bcc330d5412d5e::t_2ca20030e94f12 1-6,9-30,34-54,56-63,65-68,75-127,129-132,137-167,178,184-220,222-346
+  s_bcc330d5412d5e::t_35699939851e73 7-8,55,64,133-136,168-177,179-183,221
+apps/loop-engine/src/lib/model.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 17
+apps/loop-engine/src/loop-pipeline/eval/card.dataset.ts
+  s_bcc330d5412d5e::t_7bbea58a8e4e43 227-243
+  s_bcc330d5412d5e::t_35699939851e73 53
+  s_bcc330d5412d5e::t_47bfc27458c9eb 1-52,54-226,244
+packages/schemas/src/loops.ts
+  s_bcc330d5412d5e::t_2ca20030e94f12 427-452,454-523,525-531,537-569
+  ai_agent 453,524,532-536
+apps/api/src/live-state/schema.ts
+  s_bcc330d5412d5e::t_2ca20030e94f12 21,277-278
+apps/loop-engine/src/thread-pipeline/eval/conversation.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 16
+apps/loop-engine/src/loop-pipeline/eval/snapshot-input.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 60,71,73
+apps/loop-engine/src/loop-pipeline/run.ts
+  s_bcc330d5412d5e::t_2ca20030e94f12 7,14,18,29,55,61-85,97,100,108
+apps/api/src/lib/thread-runs.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 84,342
+apps/loop-engine/src/loop-pipeline/eval/card.eval.ts
+  s_bcc330d5412d5e::t_35699939851e73 80,99-101
+  s_bcc330d5412d5e::t_47bfc27458c9eb 1-79,81-98,102-177
+apps/api/src/lib/loops.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 7,25-29,149,155,188,190
+apps/loop-engine/package.json
+  s_bcc330d5412d5e::t_47bfc27458c9eb 10
+apps/loop-engine/src/loop-pipeline/eval/next-steps.eval.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 60
+apps/api/src/live-state/router/loop.ts
+  s_bcc330d5412d5e::t_14d96568d870cf 32,87-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ee9b5e90b8876c255b78efefe64d0ac0f09ce46c",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
