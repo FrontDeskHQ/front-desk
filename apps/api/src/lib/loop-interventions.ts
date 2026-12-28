@@ -4,6 +4,7 @@ import { z } from "zod";
 import { withLockedLoop } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors } from "./errors";
+import { recordLoopHistory } from "./loop-history";
 
 export const assignLoopInputSchema = z.object({
   loopId: z.string(),
@@ -22,7 +23,8 @@ export const requireLoop = async (db: Db, loopId: string) => {
 
 export const runAssignLoop = async (
   db: Db,
-  { loopId, ownerUserId }: z.infer<typeof assignLoopInputSchema>
+  { loopId, ownerUserId }: z.infer<typeof assignLoopInputSchema>,
+  userId: string
 ): Promise<void> => {
   const { organizationId } = await requireLoop(db, loopId);
   const member = await db.organizationUser
@@ -35,6 +37,15 @@ export const runAssignLoop = async (
     );
   }
   await withLockedLoop(loopId, async (trx) => {
+    const before = (await requireLoop(trx, loopId)).ownerUserId;
+    if (before === ownerUserId) {
+      return;
+    }
     await trx.loop.update(loopId, { ownerUserId, updatedAt: new Date() });
+    await recordLoopHistory(
+      trx,
+      { loopId, organizationId },
+      { before, ownerUserId, type: "owner_changed", userId }
+    );
   });
 };

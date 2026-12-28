@@ -34,22 +34,22 @@ const toSnapshot = ({ action, belief, title }: ProposeCase): LoopSnapshot => {
     owed: [],
     priority: {
       reason: about("set_priority"),
-      value: change?.kind === "set_priority" ? change.value : "medium",
+      value: change?.kind === "set_priority" ? change.to : "medium",
     },
     resolution:
-      change?.kind === "set_resolution" && change.value !== "unresolved"
-        ? { reason, value: change.value }
+      change?.kind === "set_resolution" && change.to !== "unresolved"
+        ? { reason, value: change.to }
         : {
             blocker: {
               reason: about("set_blocker"),
-              value: change?.kind === "set_blocker" ? change.value : "us",
+              value: change?.kind === "set_blocker" ? change.to : "us",
             },
             reason: about("set_resolution"),
             value: "unresolved",
           },
     title: {
       reason: about("set_title"),
-      value: change?.kind === "set_title" ? change.value : title,
+      value: change?.kind === "set_title" ? change.to : title,
     },
   };
 };
@@ -61,16 +61,16 @@ const setOnLoop = ({ change, status }: ProposeCase["action"]) => {
   }
   switch (change.kind) {
     case "set_priority": {
-      return { priority: change.value };
+      return { priority: change.to };
     }
     case "set_blocker": {
-      return { blocker: change.value };
+      return { blocker: change.to };
     }
     case "set_resolution": {
-      return { resolution: change.value };
+      return { resolution: change.to };
     }
     case "set_title": {
-      return { title: change.value };
+      return { title: change.to };
     }
     case "add_label": {
       return { labels: [change.label] };
@@ -122,7 +122,7 @@ const runCase = async (
 const undoing = ({ change }: ProposeCase["action"]): LoopRecordChange =>
   change.kind === "add_label"
     ? { kind: "remove_label", label: change.label }
-    : { kind: "set_resolution", value: "unresolved" };
+    : { kind: "set_resolution", to: "unresolved" };
 
 /** A new or updated action carries the belief, any other its own change. */
 const isExpected = (

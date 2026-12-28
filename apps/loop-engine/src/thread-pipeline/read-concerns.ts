@@ -1,5 +1,8 @@
-import { concernStateSchema } from "@workspace/schemas/loops";
-import type { ConcernChange } from "@workspace/schemas/loops";
+import {
+  concernStateSchema,
+  concernUpdateSchema,
+} from "@workspace/schemas/loops";
+import type { ConcernChange, ConcernUpdate } from "@workspace/schemas/loops";
 import { jsonContentToPlainText, safeParseJSON } from "@workspace/utils/tiptap";
 import { z } from "zod";
 
@@ -18,6 +21,7 @@ export interface NewConcern {
   gist: string;
   state: z.infer<typeof concernStateSchema>;
   title: string;
+  updates: ConcernUpdate[];
 }
 
 export interface ConcernReading {
@@ -27,23 +31,28 @@ export interface ConcernReading {
   rejected: { gist: string; reason: string }[];
 }
 
+const updateTypeSchema = concernUpdateSchema.shape.type;
+
+const updatesSchema = (type: z.ZodType<ConcernUpdate["type"]>) =>
+  z.array(
+    z.object({
+      message: z.string().describe("The message's id, such as m3"),
+      type,
+      text: z
+        .string()
+        .trim()
+        .min(1)
+        .describe("What it said, to be read right after its author's name"),
+    })
+  );
+
 const answerSchema = z.object({
   knownConcerns: z
     .array(
       z.object({
         accountSpecific: z.boolean(),
-        followedUpIn: z
-          .array(z.string())
-          .describe(
-            "Ids of the new customer messages about this concern, such as m3"
-          ),
         id: z.string().describe("The known concern's id, such as c1"),
         reason: z.string().describe("One sentence: why it is in this state"),
-        repliedIn: z
-          .array(z.string())
-          .describe(
-            "Ids of the new team messages about this concern, such as m4"
-          ),
         state: concernStateSchema,
         updatedGist: z
           .string()
@@ -51,6 +60,9 @@ const answerSchema = z.object({
           .describe(
             "The rewritten gist if the customer added something that matters, otherwise null"
           ),
+        updates: updatesSchema(
+          updateTypeSchema.exclude(["customer_reported"])
+        ).describe("Every new message about this concern"),
       })
     )
     .describe("Every known concern, exactly once"),
@@ -59,11 +71,11 @@ const answerSchema = z.object({
       z.object({
         accountSpecific: z.boolean(),
         gist: z.string(),
-        raisedIn: z
-          .array(z.string())
-          .describe("Ids of the customer messages that raise it, such as m1"),
         state: concernStateSchema,
         title: z.string(),
+        updates: updatesSchema(updateTypeSchema).describe(
+          "Every message about it, starting with the one that raises it"
+        ),
       })
     )
     .describe("Concerns that are not among the known ones"),
@@ -93,11 +105,20 @@ A concern is one thing the customer needs settled: a question, a bug report, a r
 - A known concern with "stillMissing" got an answer that left that part open. It stays owed until a team message settles that part too. When the customer says they are fine without that part, it is current, not withdrawn: the rest was answered.
 - A withdrawn concern stays withdrawn.
 
-# Follow-ups
-List in followedUpIn the new customer messages that say something about a known concern: a detail, a correction, an answer, a complaint, "any update?", that it works now or is solved for them ("works, thanks!"), or that they no longer need it. That it works does not make the concern owed. A message that only thanks, greets or acknowledges is not a follow-up, and neither is a team message.
+# Updates
+List in updates every message that says something about the concern: for a known concern only the new messages, for a new concern every message. List a message under every concern it is about, and list it also when the state stays as it was. A message that only thanks, greets, acknowledges or says goodbye is not an update, and neither is one about something else.
 
-# Replies
-List in repliedIn the new team messages that say something about a known concern: an answer, news, that it is fixed or released, a question, a refusal. List them also when the concern was current already and stays current, and list a message under every concern it is about. A message that only greets, thanks or says goodbye is not a reply, and neither is one about something else.
+Customer messages:
+- customer_reported: raises the concern. Only for new concerns.
+- customer_added_details: a detail, a correction, an answer to the team's question, a further question.
+- customer_said_not_fixed: the answer or the fix didn't work for them, or the problem is back.
+- customer_asked_for_update: only wants to know how it is going, or complains about the wait ("any update?", "it's been a week").
+- customer_confirmed_fixed: it works now, is solved for them, or the answer was enough, also when they do without a part of it ("works, thanks!"). That it works does not make the concern owed.
+- customer_withdrew: they no longer need it.
+Team messages:
+- team_replied: an answer, news, that it is fixed or released, a question, a refusal.
+
+text is that message in one short clause, for somebody who hasn't read it. It is shown right after the author's name, so start with a verb in the past tense and leave the name out: "reported that SSO stopped working for their whole team", "said the new certificate is rejected too", "asked which browser they use". Say the substance, not that something happened: never "added details" or "replied to the customer". Only what this message says about this concern. Call the customer "they", and leave out times such as "today".
 
 # Gist
 - What the customer needs and the facts that identify it: the feature, what happens, exact error text, versions, limits, the conditions that trigger it. One to three plain sentences.
@@ -154,6 +175,36 @@ Return the state of every known concern and the concerns that are new.`;
 };
 
 /**
+ * The model's updates, one per message and in the thread's order. Who wrote a
+ * message settles which side its type is from, so a mismatch is corrected.
+ */
+const readUpdates = (
+  answers: { message: string; text: string; type: ConcernUpdate["type"] }[],
+  thread: ThreadSnapshot
+): ConcernUpdate[] =>
+  thread.messages.flatMap(
+    ({ from, id: messageId }, position): ConcernUpdate[] => {
+      const answer = answers.find(
+        ({ message }) => labelIndex(message, "m") === position
+      );
+      if (!answer) {
+        return [];
+      }
+      const { text, type } = answer;
+      if (from === "team") {
+        return [{ messageId, text, type: "team_replied" }];
+      }
+      return [
+        {
+          messageId,
+          text,
+          type: type === "team_replied" ? "customer_added_details" : type,
+        },
+      ];
+    }
+  );
+
+/**
  * Works out which concerns are on the thread and how each stands. The model
  * proposes; what it may not do is enforced here.
  */
@@ -183,24 +234,16 @@ export const readConcerns = async (
     if (!verdict || concern.state === "withdrawn") {
       return [];
     }
-    const newMessagesFrom = (
-      side: "customer" | "team",
-      labels: string[]
-    ): string[] =>
-      thread.messages
-        .filter(
-          ({ from, id }, position) =>
-            from === side &&
-            newIds.has(id) &&
-            labels.some((label) => labelIndex(label, "m") === position)
-        )
-        .map(({ id }) => id);
-    const gist = verdict.updatedGist?.trim() || concern.gist;
-    const followUpMessageIds = newMessagesFrom(
-      "customer",
-      verdict.followedUpIn
+    const updates = readUpdates(verdict.updates, thread).filter(
+      ({ messageId }) => newIds.has(messageId)
     );
-    const replyMessageIds = newMessagesFrom("team", verdict.repliedIn);
+    const messageIdsFrom = (side: "customer" | "team"): string[] =>
+      updates
+        .filter(({ type }) => (type === "team_replied") === (side === "team"))
+        .map(({ messageId }) => messageId);
+    const gist = verdict.updatedGist?.trim() || concern.gist;
+    const followUpMessageIds = messageIdsFrom("customer");
+    const replyMessageIds = messageIdsFrom("team");
     const partialIds = new Set(
       concern.partialReplies.map(({ messageId }) => messageId)
     );
@@ -239,26 +282,32 @@ export const readConcerns = async (
         replyMessageIds,
         state,
         stateBefore: concern.state,
+        updates,
       },
     ];
   });
 
   const newConcerns: NewConcern[] = [];
   const rejected: ConcernReading["rejected"] = [];
-  for (const { raisedIn, ...found } of answer.newConcerns) {
+  for (const found of answer.newConcerns) {
     const gist = found.gist.trim();
     const title = found.title.trim();
-    const fromCustomer = raisedIn.some(
-      (id) => thread.messages[labelIndex(id, "m")]?.from === "customer"
-    );
+    const updates = readUpdates(found.updates, thread);
+    const report = updates.findIndex(({ type }) => type !== "team_replied");
     if (!gist || !title) {
       rejected.push({ gist, reason: "empty" });
-    } else if (fromCustomer) {
+    } else if (report !== -1) {
       newConcerns.push({
         accountSpecific: found.accountSpecific,
         gist,
         state: found.state,
         title,
+        // Whatever the model called it, what the customer said first raises it.
+        updates: updates.map((update, index) =>
+          index === report
+            ? { ...update, type: "customer_reported" as const }
+            : update
+        ),
       });
     } else {
       rejected.push({ gist, reason: "not_from_a_customer_message" });

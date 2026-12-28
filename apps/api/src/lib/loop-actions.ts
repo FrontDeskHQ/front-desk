@@ -1,15 +1,20 @@
 import type { ServerDB } from "@live-state/sync/server";
 import {
   autonomyKindOf,
+  concernStateSchema,
   isConclusiveWitness,
   isLoopReply,
   isRejectedLoopChange,
+  loopBlockerSchema,
   loopChangeTarget,
+  loopPrioritySchema,
+  loopResolutionSchema,
   withoutDeletedThreads,
 } from "@workspace/schemas/loops";
 import type {
   LoopActionExecution,
   LoopActionStatus,
+  LoopBefore,
   LoopChange,
   LoopEvent,
   LoopRecordChange,
@@ -22,6 +27,8 @@ import { z } from "zod";
 import { withLockedLoop } from "../live-state/locked-transaction";
 import type { schema } from "../live-state/schema";
 import { errors } from "./errors";
+import { recordExecutions, recordRejection } from "./loop-history";
+import type { ExecutionToRecord } from "./loop-history";
 import { organizationMemberUserIds } from "./organization-membership";
 import { enqueueThreadRun } from "./queue";
 import { sendReply } from "./send-reply";
@@ -154,17 +161,17 @@ const gateFailure = async (
 ): Promise<string | null> => {
   switch (change.kind) {
     case "set_resolution": {
-      if (change.value === "delivered") {
+      if (change.to === "delivered") {
         return (await witnessedAt(trx, change, loop))
           ? null
           : "Nothing shows that it was delivered.";
       }
-      if (change.value === "withdrawn" || change.value === "unresolved") {
+      if (change.to === "withdrawn" || change.to === "unresolved") {
         const concerns = await concernsOf(trx, loop);
         const isWithdrawn = concerns.every(
           ({ state }) => state === "withdrawn"
         );
-        if (change.value === "withdrawn") {
+        if (change.to === "withdrawn") {
           return isWithdrawn ? null : "A customer still needs it.";
         }
         return isWithdrawn ? "No customer needs it any more." : null;
@@ -265,8 +272,7 @@ const holdReason = async (
       loopChangeTarget(action.change) === loopChangeTarget(change)
   );
   const isReopened =
-    last?.change.kind === "set_resolution" &&
-    last.change.value === "unresolved";
+    last?.change.kind === "set_resolution" && last.change.to === "unresolved";
   // Resolving a loop that somebody agreed to reopen is what they wait for.
   if (last?.decidedByUserId && !isReopened) {
     return "It goes against what somebody accepted.";
@@ -274,7 +280,7 @@ const holdReason = async (
   if (change.kind !== "set_resolution") {
     return null;
   }
-  switch (change.value) {
+  switch (change.to) {
     case "answered":
     case "delivered": {
       const at = await witnessedAt(trx, change, loop);
@@ -291,44 +297,60 @@ const holdReason = async (
   }
 };
 
-/** Makes the change on the loop. */
+/** Makes the change on the loop. Returns what it replaced. */
 const applyChange = async (
   trx: Db,
   change: LoopRecordChange,
   { loopId }: LoopRef
-): Promise<void> => {
+): Promise<LoopBefore> => {
   const updatedAt = new Date();
+  const loop = await trx.loop.one(loopId).get();
+  if (!loop) {
+    throw errors.notFound("loop", { id: loopId });
+  }
+  const blocker = loopBlockerSchema.nullable().parse(loop.blocker);
   switch (change.kind) {
     case "set_title": {
-      await trx.loop.update(loopId, { title: change.value, updatedAt });
-      break;
+      await trx.loop.update(loopId, { title: change.to, updatedAt });
+      return { title: loop.title };
     }
     case "set_priority": {
-      await trx.loop.update(loopId, { priority: change.value, updatedAt });
-      break;
+      await trx.loop.update(loopId, { priority: change.to, updatedAt });
+      return {
+        priority: loopPrioritySchema.nullable().parse(loop.priority),
+      };
     }
     case "set_blocker": {
-      await trx.loop.update(loopId, { blocker: change.value, updatedAt });
-      break;
+      await trx.loop.update(loopId, { blocker: change.to, updatedAt });
+      return { blocker };
     }
     case "set_resolution": {
       // Resolved, it waits on nobody. Reopened, a run has to judge that again.
       await trx.loop.update(loopId, {
         blocker: null,
-        resolution: change.value,
+        resolution: change.to,
         updatedAt,
       });
-      break;
+      return {
+        blocker,
+        resolution: loopResolutionSchema.parse(loop.resolution),
+      };
     }
     case "mark_owed": {
+      const concern = await trx.concern.one(change.concernId).get();
       await trx.concern.update(change.concernId, { state: "owed", updatedAt });
-      break;
+      return {
+        concerns: {
+          [change.concernId]: concernStateSchema.parse(concern?.state),
+        },
+      };
     }
     case "add_label":
     case "remove_label": {
       const enabled = change.kind === "add_label";
       const id = `${loopId}:${change.label.id}`;
-      if (await trx.loopLabel.one(id).get()) {
+      const label = await trx.loopLabel.one(id).get();
+      if (label) {
         await trx.loopLabel.update(id, { enabled });
       } else if (enabled) {
         await trx.loopLabel.insert({
@@ -338,10 +360,10 @@ const applyChange = async (
           loopId,
         });
       }
-      break;
+      return { labels: { [change.label.id]: label?.enabled ?? false } };
     }
     default: {
-      change satisfies never;
+      return change satisfies never;
     }
   }
 };
@@ -384,7 +406,8 @@ const executeAction = async (
   const { change, dependsOnActionId, id: actionId } = action;
   const finish = async (
     outcome: LoopActionExecution["outcome"],
-    reason: string
+    reason: string,
+    before: LoopBefore = {}
   ): Promise<LoopActionExecution> => {
     if (outcome !== "waiting") {
       await trx.loopAction.update(actionId, {
@@ -393,7 +416,7 @@ const executeAction = async (
         updatedAt: new Date(),
       });
     }
-    return { actionId, change, outcome, reason };
+    return { actionId, before, change, outcome, reason };
   };
 
   if (dependsOnActionId) {
@@ -423,6 +446,7 @@ const executeAction = async (
   if (hold) {
     return finish("waiting", hold);
   }
+  let before: LoopBefore = {};
   if (isLoopReply(change)) {
     const messageId = await sendLoopReply(trx, change, {
       ...loop,
@@ -430,11 +454,14 @@ const executeAction = async (
     });
     await trx.loopAction.update(actionId, { messageId });
   } else {
-    await applyChange(trx, change, loop);
+    before = await applyChange(trx, change, loop);
   }
   return finish(
     "executed",
-    acceptedByUserId ? "Somebody accepted it." : "The Agent may do this itself."
+    acceptedByUserId
+      ? "Somebody accepted it."
+      : "The Agent may do this itself.",
+    before
   );
 };
 
@@ -459,15 +486,22 @@ export const readWaitingActions = async (
  */
 export const executeWaitingActions = async (
   trx: Db,
-  loop: LoopRef
+  loop: LoopRef,
+  /** The ones this run proposed, which nobody has seen yet. */
+  newActionIds: ReadonlySet<string>
 ): Promise<LoopActionExecution[]> => {
   const waiting = await readWaitingActions(trx, loop.loopId);
-  const executions: LoopActionExecution[] = [];
+  const executions: ExecutionToRecord[] = [];
   for (const action of waiting.toSorted(
     (a, b) => executionOrder(a) - executionOrder(b) || a.id.localeCompare(b.id)
   )) {
-    executions.push(await executeAction(trx, action, loop));
+    executions.push({
+      ...(await executeAction(trx, action, loop)),
+      dependsOnActionId: action.dependsOnActionId,
+      isNew: newActionIds.has(action.id),
+    });
   }
+  await recordExecutions(trx, loop, executions);
   return executions;
 };
 
@@ -515,10 +549,16 @@ export const retryHeldReplies = async (
       continue;
     }
     const executions = await withLockedLoop(loopId, async (trx) => {
-      const done: LoopActionExecution[] = [];
+      const loop = { loopId, organizationId };
+      const done: ExecutionToRecord[] = [];
       for (const action of await readHeld(trx, loopId)) {
-        done.push(await executeAction(trx, action, { loopId, organizationId }));
+        done.push({
+          ...(await executeAction(trx, action, loop)),
+          dependsOnActionId: action.dependsOnActionId,
+          isNew: false,
+        });
       }
+      await recordExecutions(trx, loop, done);
       return done;
     });
     await queueRepliedThreads(db, executions);
@@ -550,7 +590,7 @@ export const runDecideLoopAction = async (
     userId,
   }: { decision: "accept" | "reject"; updatedAt: Date; userId: string }
 ): Promise<{ reason: string; status: LoopActionStatus }> => {
-  const executions: LoopActionExecution[] = [];
+  const executions: ExecutionToRecord[] = [];
   const decided = await withLockedLoop(loopId, async (trx) => {
     const loop = { loopId, organizationId };
     // Read again: it can have changed while this waited for the loop.
@@ -570,7 +610,7 @@ export const runDecideLoopAction = async (
         ...loop,
         acceptedByUserId: userId,
       });
-      executions.push(execution);
+      executions.push({ ...execution, dependsOnActionId: null, isNew: false });
       const { outcome, reason } = execution;
       if (outcome === "waiting" && reason === UNSEEN_MESSAGES) {
         throw errors.conflict("LOOP_ACTION_UNSEEN_MESSAGES", reason);
@@ -595,9 +635,16 @@ export const runDecideLoopAction = async (
     }
     for (const dependent of await readWaitingActions(trx, loopId)) {
       if (dependent.dependsOnActionId === actionId) {
-        executions.push(await executeAction(trx, dependent, loop));
+        executions.push({
+          ...(await executeAction(trx, dependent, loop)),
+          dependsOnActionId: actionId,
+          isNew: false,
+        });
       }
     }
+    await (decision === "accept"
+      ? recordExecutions(trx, loop, executions, userId)
+      : recordRejection(trx, loop, { action, dependents: executions, userId }));
     return result;
   });
   await queueRepliedThreads(db, executions);

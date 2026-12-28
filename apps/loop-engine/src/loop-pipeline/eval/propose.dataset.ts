@@ -36,7 +36,7 @@ const priority = (
   value: "low" | "medium" | "high" | "urgent"
 ): LoopRecordChange => ({
   kind: "set_priority",
-  value,
+  to: value,
 });
 
 /** The last message is the new one: it came after the action. */
@@ -69,12 +69,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_blocker", value: "engineering" },
+      change: { kind: "set_blocker", to: "engineering" },
       reason: "Sam said the engineers are looking into it.",
       status: "waiting",
     },
     belief: {
-      change: { kind: "set_blocker", value: "us" },
+      change: { kind: "set_blocker", to: "us" },
       reason: "Priya asked for news and nobody has replied yet.",
     },
     expected: "kept",
@@ -94,7 +94,7 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_title", value: "Large CSV exports time out" },
+      change: { kind: "set_title", to: "Large CSV exports time out" },
       reason: "The recorded title only names one report.",
       status: "waiting",
     },
@@ -138,7 +138,7 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "The merged pull request removes the row limit.",
       status: "waiting",
     },
@@ -197,7 +197,7 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "The merged pull request fixes the timeout.",
       status: "waiting",
     },
@@ -229,12 +229,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_blocker", value: "customer" },
+      change: { kind: "set_blocker", to: "customer" },
       reason: "Sam asked for the report's id and Priya has not sent it.",
       status: "waiting",
     },
     belief: {
-      change: { kind: "set_blocker", value: "us" },
+      change: { kind: "set_blocker", to: "us" },
       reason: "Priya sent the report's id, so the team can continue.",
     },
     expected: "updated",
@@ -276,12 +276,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_title", value: "Large CSV exports time out" },
+      change: { kind: "set_title", to: "Large CSV exports time out" },
       reason: "It is about every large export.",
       status: "waiting",
     },
     belief: {
-      change: { kind: "set_title", value: "Exports fail for EU workspaces" },
+      change: { kind: "set_title", to: "Exports fail for EU workspaces" },
       reason: "Sam found that it hits every export of EU workspaces.",
     },
     expected: "updated",
@@ -326,12 +326,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_blocker", value: "customer" },
+      change: { kind: "set_blocker", to: "customer" },
       reason: "Waiting for Priya to send a screenshot.",
       status: "waiting",
     },
     belief: {
-      change: { kind: "set_blocker", value: "engineering" },
+      change: { kind: "set_blocker", to: "engineering" },
       reason: "Sam said the engineers are working on a fix.",
     },
     expected: "updated",
@@ -403,12 +403,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "The pull request that fixes it was merged.",
       status: "rejected",
     },
     belief: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "The pull request that fixes it was merged.",
     },
     expected: "still_rejected",
@@ -438,12 +438,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "The pull request that fixes it was merged.",
       status: "rejected",
     },
     belief: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "Sam says the fix is live and Priya was told.",
     },
     expected: "proposed",
@@ -498,12 +498,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_title", value: "CSV exports time out" },
+      change: { kind: "set_title", to: "CSV exports time out" },
       reason: "It is about every export.",
       status: "rejected",
     },
     belief: {
-      change: { kind: "set_title", value: "CSV export times out" },
+      change: { kind: "set_title", to: "CSV export times out" },
       reason: "It happens with several reports.",
     },
     expected: "still_rejected",
@@ -523,12 +523,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_title", value: "CSV exports time out" },
+      change: { kind: "set_title", to: "CSV exports time out" },
       reason: "It is about every export.",
       status: "rejected",
     },
     belief: {
-      change: { kind: "set_title", value: "Exports fail for EU workspaces" },
+      change: { kind: "set_title", to: "Exports fail for EU workspaces" },
       reason: "Sam found that it hits every export of EU workspaces.",
     },
     expected: "proposed",
@@ -596,12 +596,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_title", value: "CSV export times out" },
+      change: { kind: "set_title", to: "CSV export times out" },
       reason: "It happens with every large export.",
       status: "executed",
     },
     belief: {
-      change: { kind: "set_title", value: "Large CSV exports time out" },
+      change: { kind: "set_title", to: "Large CSV exports time out" },
       reason: "It only happens with large exports.",
     },
     expected: "kept",
@@ -621,7 +621,7 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "Sam said that the fix is live.",
       status: "executed",
     },
@@ -643,7 +643,7 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_resolution", value: "delivered" },
+      change: { kind: "set_resolution", to: "delivered" },
       reason: "Sam said that the fix is live.",
       status: "executed",
     },
@@ -711,12 +711,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_blocker", value: "customer" },
+      change: { kind: "set_blocker", to: "customer" },
       reason: "Sam asked for the report's id and Priya has not sent it.",
       status: "executed",
     },
     belief: {
-      change: { kind: "set_blocker", value: "us" },
+      change: { kind: "set_blocker", to: "us" },
       reason: "Priya sent the report's id, so the team can continue.",
     },
     expected: "proposed",
@@ -736,12 +736,12 @@ export const proposeCases: ProposeCase[] = [
   },
   {
     action: {
-      change: { kind: "set_blocker", value: "engineering" },
+      change: { kind: "set_blocker", to: "engineering" },
       reason: "Sam said the engineers are looking into it.",
       status: "executed",
     },
     belief: {
-      change: { kind: "set_blocker", value: "us" },
+      change: { kind: "set_blocker", to: "us" },
       reason: "Priya asked for news and nobody has replied yet.",
     },
     expected: "kept",

@@ -33,7 +33,7 @@ const BLOCKER = "set_blocker";
 
 /** A fact about the concerns, so there is nothing to judge about it. */
 const isWithdrawal = (change: LoopRecordChange | undefined): boolean =>
-  change?.kind === RESOLUTION && change.value === "withdrawn";
+  change?.kind === RESOLUTION && change.to === "withdrawn";
 
 /** Whether the team told the Agent to leave this kind of change alone. */
 const isOff = (loop: Loop, change: LoopRecordChange): boolean => {
@@ -71,13 +71,13 @@ const wantedChanges = (
   ];
   if (priority.value !== loop.priority) {
     wanted.push({
-      change: { kind: "set_priority", value: priority.value },
+      change: { kind: "set_priority", to: priority.value },
       reason: priority.reason,
     });
   }
   if (title.value !== loop.title) {
     wanted.push({
-      change: { kind: "set_title", value: title.value },
+      change: { kind: "set_title", to: title.value },
       reason: title.reason,
     });
   }
@@ -85,7 +85,7 @@ const wantedChanges = (
     wanted.push({
       change: {
         kind: RESOLUTION,
-        value: resolution.value,
+        to: resolution.value,
         ...("witness" in resolution && { witness: resolution.witness }),
       },
       reason: resolution.reason,
@@ -96,7 +96,7 @@ const wantedChanges = (
     resolution.blocker.value !== loop.blocker
   ) {
     wanted.push({
-      change: { kind: BLOCKER, value: resolution.blocker.value },
+      change: { kind: BLOCKER, to: resolution.blocker.value },
       reason: resolution.blocker.reason,
     });
   }
@@ -113,22 +113,18 @@ const obsoleteReason = (
   }
   switch (change.kind) {
     case "set_title": {
-      return change.value === loop.title ? "The loop has this title." : null;
+      return change.to === loop.title ? "The loop has this title." : null;
     }
     case "set_priority": {
-      return change.value === loop.priority
-        ? "The loop has this priority."
-        : null;
+      return change.to === loop.priority ? "The loop has this priority." : null;
     }
     case "set_resolution": {
-      return change.value === loop.resolution
+      return change.to === loop.resolution
         ? "The loop has this resolution."
         : null;
     }
     case "set_blocker": {
-      return change.value === loop.blocker
-        ? "The loop has this blocker."
-        : null;
+      return change.to === loop.blocker ? "The loop has this blocker." : null;
     }
     case "add_label": {
       if (hasLabel(loop, change.label)) {
@@ -165,16 +161,16 @@ const customerOf = (loop: Loop, concernId: string): string => {
 const inWords = (change: LoopRecordChange, loop: Loop): string => {
   switch (change.kind) {
     case "set_title": {
-      return `Change the title to ${JSON.stringify(change.value)}`;
+      return `Change the title to ${JSON.stringify(change.to)}`;
     }
     case "set_priority": {
-      return `Set the priority to ${change.value}`;
+      return `Set the priority to ${change.to}`;
     }
     case "set_resolution": {
-      return `Set the resolution to ${change.value}`;
+      return `Set the resolution to ${change.to}`;
     }
     case "set_blocker": {
-      return `Say that the loop waits on: ${change.value}`;
+      return `Say that the loop waits on: ${change.to}`;
     }
     case "add_label": {
       return `Add the label ${JSON.stringify(change.label.name)}`;
@@ -256,16 +252,16 @@ const recordedChange = (
 ): LoopRecordChange | null => {
   switch (change.kind) {
     case "set_title": {
-      return { kind: "set_title", value: loop.title };
+      return { kind: "set_title", to: loop.title };
     }
     case "set_priority": {
-      return loop.priority && { kind: "set_priority", value: loop.priority };
+      return loop.priority && { kind: "set_priority", to: loop.priority };
     }
     case "set_blocker": {
-      return loop.blocker && { kind: "set_blocker", value: loop.blocker };
+      return loop.blocker && { kind: "set_blocker", to: loop.blocker };
     }
     case "set_resolution": {
-      return { kind: "set_resolution", value: loop.resolution };
+      return { kind: "set_resolution", to: loop.resolution };
     }
     case "add_label": {
       return { kind: "remove_label", label: change.label };
@@ -299,7 +295,7 @@ const recordOf = (
   // How every loop starts.
   const isDefault =
     recorded.kind === "remove_label" ||
-    (recorded.kind === "set_resolution" && recorded.value === "unresolved");
+    (recorded.kind === "set_resolution" && recorded.to === "unresolved");
   return isDefault && !action ? null : { action, change: recorded };
 };
 
@@ -512,7 +508,7 @@ export const proposeActions = async ({
 
   root = settle(RESOLUTION);
   const standing =
-    root?.change.kind === RESOLUTION ? root.change.value : loop.resolution;
+    root?.change.kind === RESOLUTION ? root.change.to : loop.resolution;
   const isBeliefStanding = standing === snapshot.resolution.value;
   const isRootUpdated =
     root?.id === waiting.get(RESOLUTION)?.id &&

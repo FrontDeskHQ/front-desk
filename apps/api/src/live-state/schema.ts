@@ -12,6 +12,7 @@ import {
 } from "@live-state/sync";
 import type { SupportChannel } from "@workspace/schemas/early-access";
 import type { ThreadImportStatus } from "@workspace/schemas/integration/shared";
+import type { LoopHistoryEntry } from "@workspace/schemas/loop-history";
 import type {
   ConcernChange,
   ConcernPlacement,
@@ -392,6 +393,17 @@ const loopEvent = object("loopEvent", {
   organizationId: reference("organization.id").index(),
 });
 
+/** One thing that happened on a loop. Only ever added to. */
+const loopHistoryEntry = object("loopHistoryEntry", {
+  createdAt: timestamp(),
+  entry: json<LoopHistoryEntry>(),
+  /** When it happened: for a message, when it was sent. */
+  happenedAt: timestamp(),
+  /** Sorts by when it was recorded. */
+  id: id(),
+  loopId: reference("loop.id").index(),
+  organizationId: reference("organization.id").index(),
+});
 const organizationRelations = createRelations(organization, ({ many }) => ({
   authors: many(author, "organizationId"),
   concerns: many(concern, "organizationId"),
@@ -425,11 +437,16 @@ const threadRelations = createRelations(thread, ({ one, many }) => ({
 
 const loopRelations = createRelations(loop, ({ one, many }) => ({
   concerns: many(concern, "loopId"),
+  history: many(loopHistoryEntry, "loopId"),
   labels: many(loopLabel, "loopId"),
   organization: one(organization, "organizationId"),
   owner: one(user, "ownerUserId"),
 }));
 
+const loopHistoryEntryRelations = createRelations(
+  loopHistoryEntry,
+  ({ one }) => ({ loop: one(loop, "loopId") })
+);
 const loopLabelRelations = createRelations(loopLabel, ({ one }) => ({
   label: one(label, "labelId"),
   loop: one(loop, "loopId"),
@@ -556,6 +573,7 @@ export const schema = createSchema({
   loopRun,
   loopAction,
   loopEvent,
+  loopHistoryEntry,
   onboarding,
   documentationSource,
   externalEntity,
@@ -566,6 +584,7 @@ export const schema = createSchema({
   organizationRelations,
   threadRelations,
   loopRelations,
+  loopHistoryEntryRelations,
   loopLabelRelations,
   concernRelations,
   messageRelations,

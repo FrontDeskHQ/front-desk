@@ -4,7 +4,7 @@ import { readConcerns } from "../read-concerns";
 import { concernCases } from "./concerns.dataset";
 import type { ConcernCase } from "./concerns.dataset";
 import { toMessages } from "./conversation";
-import { matchConcerns } from "./judge";
+import { findBadLines, matchConcerns } from "./judge";
 
 const run = async ({ known = [], messages: lines, newCount }: ConcernCase) => {
   const messages = toMessages(lines);
@@ -35,11 +35,28 @@ const run = async ({ known = [], messages: lines, newCount }: ConcernCase) => {
 
 const evaluate = async (input: ConcernCase) => {
   const reading = await run(input);
-  const matches = await matchConcerns(
-    input.expected.new.map(({ about }) => about),
-    reading.newConcerns.map(({ gist, title }) => `${title}. ${gist}`)
+  const messages = toMessages(input.messages);
+  const updates = [...reading.changes, ...reading.newConcerns].flatMap(
+    (concern) => concern.updates
   );
-  return { matches, ...reading };
+  const [matches, badLines] = await Promise.all([
+    matchConcerns(
+      input.expected.new.map(({ about }) => about),
+      reading.newConcerns.map(({ gist, title }) => `${title}. ${gist}`)
+    ),
+    findBadLines(
+      input.messages,
+      updates.map(({ messageId, text }) => {
+        const index = messages.findIndex(({ id }) => id === messageId);
+        return {
+          author: messages[index]?.from ?? "",
+          message: input.messages[index] ?? "",
+          text,
+        };
+      })
+    ),
+  ]);
+  return { badLines, lineCount: updates.length, matches, ...reading };
 };
 
 type Output = Awaited<ReturnType<typeof evaluate>>;
@@ -84,6 +101,7 @@ for (const [name, cases] of Object.entries(suites)) {
         ),
       },
       { label: "Changes", value: output.changes },
+      { label: "Bad lines", value: output.badLines },
     ],
     data: cases.map((input) => ({ input })),
     scorers: [
@@ -132,6 +150,26 @@ for (const [name, cases] of Object.entries(suites)) {
               );
             })
           )
+      ),
+      scorer(
+        "Update types",
+        "The history says what the customer's last message did.",
+        ({ expected }, { changes }) =>
+          share(
+            Object.entries(expected.followedUpAs ?? {}).map(
+              ([index, type]) =>
+                changes
+                  .find(({ concernId }) => concernId === `known-${index}`)
+                  ?.updates.findLast((update) => update.type !== "team_replied")
+                  ?.type === type
+            )
+          )
+      ),
+      scorer(
+        "History lines",
+        "Each line says the substance of its message, and nothing else.",
+        (_, { badLines, lineCount }) =>
+          lineCount === 0 ? 1 : 1 - badLines.length / lineCount
       ),
       scorer(
         "Replies",

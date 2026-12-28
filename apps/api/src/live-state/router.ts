@@ -880,7 +880,7 @@ export const router = createRouter({
               onboardings: true,
               documentationSources: true,
               externalEntities: true,
-              loops: { include: { labels: true } },
+              loops: { include: { history: true, labels: true } },
               concerns: true,
             },
           },
