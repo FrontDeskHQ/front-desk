@@ -1,0 +1,92 @@
+apps/api/src/live-state/schema.ts
+  s_bcc330d5412d5e::t_5a670ff8612fde 59
+  s_bcc330d5412d5e::t_cd607dbefa8a14 58,278-279,283-284,291-292,377-378,383-386,393-394,454,462-464,606
+apps/loop-engine/src/loop-pipeline/judge-changes.ts
+  s_bcc330d5412d5e::t_2e544210588acc 62-64
+apps/api/src/lib/loops.ts
+  s_bcc330d5412d5e::t_2e544210588acc 16,134-144
+apps/loop-engine/src/loop-pipeline/eval/snapshot-input.ts
+  s_bcc330d5412d5e::t_531be3c35e7075 1,12
+apps/loop-engine/src/loop-pipeline/propose-actions.ts
+  s_bcc330d5412d5e::t_2e544210588acc 3,20,35-40,463-465
+apps/api/src/lib/send-reply.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 43,49,57-58,93-95,102
+apps/api/src/lib/loop-replies.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1-236,238-243,245-267,270-322
+  s_bcc330d5412d5e::t_8f18ec07964127 237,244,268-269
+apps/api/src/lib/loop-interventions.ts
+  s_bcc330d5412d5e::t_2e544210588acc 2-5,11-12,19-27,30-33,45-46,48,64-253,256-258
+apps/api/src/lib/loop-runs.ts
+  s_bcc330d5412d5e::t_2e544210588acc 33-35,117-119,123-130,133-148,151,156-164,177,180-181,187,229,243,267-269
+apps/api/src/live-state/router/loop.ts
+  s_bcc330d5412d5e::t_90abe4324d5940 59,64,69,100,105
+  s_bcc330d5412d5e::t_2e544210588acc 13-17,19-26,36,40-45,51,56-58,60-63,66-68,76-80,86-99,101-104
+apps/api/src/lib/queue.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 15,85-102
+  s_bcc330d5412d5e::t_2e544210588acc 11-14
+apps/api/src/live-state/router/loop-action.ts
+  s_bcc330d5412d5e::t_90abe4324d5940 60
+  s_bcc330d5412d5e::t_2e544210588acc 11,15-31,42-43,47,49,56-59,61
+packages/queue/package.json
+  s_bcc330d5412d5e::t_cd607dbefa8a14 9
+apps/loop-engine/src/send-replies.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1-62
+CLAUDE.md
+  ai_agent 108-109
+apps/loop-engine/src/loop-pipeline/eval/propose.eval.ts
+  s_bcc330d5412d5e::t_8f18ec07964127 3,87,102-107
+  s_bcc330d5412d5e::t_531be3c35e7075 113-120
+apps/loop-engine/src/loop-pipeline/eval/next-steps.eval.ts
+  s_bcc330d5412d5e::t_531be3c35e7075 18-19,28,58-59
+apps/loop-engine/src/index.ts
+  s_bcc330d5412d5e::t_2e544210588acc 6,22,60-61,64,75,77-86
+apps/api/src/lib/loop-events.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1-53
+apps/loop-engine/src/loop-pipeline/describe-loop.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1-2,38,63-72,86-88,113-117,119
+packages/schemas/src/loops.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 133-134,141-152
+apps/loop-engine/src/loop-pipeline/run.ts
+  s_bcc330d5412d5e::t_2e544210588acc 73,75
+CONTEXT.md
+  ai_agent 19,41,52,54,146,188
+apps/api/src/lib/loop-actions.ts
+  s_bcc330d5412d5e::t_2e544210588acc 31,49,232-253,669-677,713-719,722
+  s_bcc330d5412d5e::t_cd607dbefa8a14 5,16,109,121,130-131,135-139,146-147,150-154,411,414,426,433-439,441,458,482-485,489-496,499-501,511,551-554,603-604
+packages/schemas/src/loop-history.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 1,20-22,42-44,50-88,92-93,100-120
+  s_bcc330d5412d5e::t_f586caee19fa0e 94-99
+  s_bcc330d5412d5e::t_2e544210588acc 89-91
+apps/api/src/lib/thread-runs.ts
+  s_bcc330d5412d5e::t_f586caee19fa0e 272,276
+  s_bcc330d5412d5e::t_2e544210588acc 11,20,62-68,83-93,219-220,243-254,274-275,277-280,287,307-319,343,346,350,381,415-417,436
+apps/loop-engine/src/loop-pipeline/eval/next-steps.dataset.ts
+  s_bcc330d5412d5e::t_8f18ec07964127 1-4,366-400
+  s_bcc330d5412d5e::t_531be3c35e7075 13-14,16-21,25-26
+docs/adr/0027-two-pipelines-one-action-funnel.md
+  ai_agent 31-36
+packages/queue/src/loop-send.ts
+  s_bcc330d5412d5e::t_cd607dbefa8a14 1-34
+apps/api/src/live-state/router.ts
+  s_bcc330d5412d5e::t_2e544210588acc 883-885
+apps/loop-engine/src/loop-pipeline/propose-next-steps.ts
+  s_bcc330d5412d5e::t_2e544210588acc 1,25,28-30,43-44,56-59,61-63
+apps/loop-engine/src/loop-pipeline/eval/propose.dataset.ts
+  s_bcc330d5412d5e::t_8f18ec07964127 2,25-26,765-816
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a751af86d1bf76ce480059a50f0bf400145e5a7b",
+  "prompts": {},
+  "sessions": {
+    "s_bcc330d5412d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "129f6b79-a6ee-4e9b-854a-149ed9b8d992",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Pedro Costa <scosta.pedro.manoel@gmail.com>"
+    }
+  }
+}
